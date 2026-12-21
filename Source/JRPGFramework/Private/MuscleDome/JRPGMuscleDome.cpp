@@ -763,7 +763,7 @@ int32 AJRPGMuscleDome::GetCourseMaxPoints(FName CourseKey) const
 	// Cada round com todos os bônus no máximo, mais o bônus do fim com o HP cheio
 	const int64 Top = 100 + SpeedBonus + HealthBonus + PerfectBonus + FMath::Max3(HyperBonus, SuperBonus, MiracleBonus) + HitBonus;
 	int64 Sum = static_cast<int64>(ClearBonus) * Course->ScoreMultiplier;
-	for (int32 R = 1, Rounds = CountRounds(*Course); R <= Rounds; ++R)
+	for (int32 R = 1, CourseRounds = CountRounds(*Course); R <= CourseRounds; ++R)
 	{
 		Sum += static_cast<int64>(RoundBase) * R * Course->ScoreMultiplier * Top / 100;
 	}
