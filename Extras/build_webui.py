@@ -10,6 +10,7 @@ Entrada (Content/UI/WebUI/src/):
     shell.template.html  — esqueleto com os marcadores @@CSS@@, @@SECTIONS@@, @@SCRIPTS@@
     css/*.css            — concatenados em ordem alfabética (prefixo numérico)
     sections/*.html      — trechos de markup de cada tela, mesma ordenação
+    lang/*.js            — textos por idioma (um arquivo por idioma), no <script> antes dos js/
     js/*.js              — concatenados num único <script>, mesma ordenação
 
 Saída:
@@ -121,7 +122,8 @@ def main():
 
     css_files = read_sorted(SRC / "css", "*.css")
     section_files = read_sorted(SRC / "sections", "*.html")
-    js_files = read_sorted(SRC / "js", "*.js")
+    # lang/: um arquivo por idioma de cada tela (só registram tabelas de texto); entram antes dos scripts
+    js_files = read_sorted(SRC / "lang", "*.js") + read_sorted(SRC / "js", "*.js")
 
     validate_sources(css_files, section_files, js_files)
 

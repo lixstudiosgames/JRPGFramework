@@ -16,7 +16,7 @@ Status key: **Done** / **In progress** / **Open**.
 1. The build opens on the Muscle Dome map. **Welcome to the Muscle Dome!** slams in over black, the black fades out with
    it, and the camera is on the wall.
 2. The course plates come in (Beginner, Expert, Master, Boss; Custom is shown dimmed and cannot be picked). Under them,
-   a row with **Multiplayer — Coming soon** (grey, not usable) and **Options**.
+   a row with **Multiplayer — Coming soon** (grey, not usable), **Rankings** and **Options** (language, for now).
 3. After the course, the **character** is picked: Vahn, Noa or Gala. The fight is solo, like the original. The pick
    becomes the only party member, at the level set for that course.
 4. **ROUND 1 + FIGHT!** on the wall, then the cut to the Battle Arena. From round 2 on, only **ROUND X**, then the fight.
@@ -99,8 +99,11 @@ fights can be played without them.
 
 ### Part 3 — C++: the Muscle Dome on the WebUI and in the map · Open
 
+- Keep the ranking in the save: one entry `{course, fighter, points}` per **cleared** course (a game over records
+  nothing), sent to the UI with `ranks`.
 - `UWebUISubsystem`: Blueprint node `OpenMuscleDome`, state `EJRPGUIState::MuscleDomeOpen` (at the end of the enum), the
-  `onmuscledome` bridge, and the calls for the character pick, round card, tally, game over and close.
+  `onmuscledome` bridge (the actions in [WEBUI_API.md](Guides/WEBUI_API.md#muscle-dome)), and where the language
+  choice is saved.
 - `AJRPGMuscleDome` (placed in the map): the courses (name, stars, kind, waves file, level), the arena, the chain menu →
   character → round card → fight → tally → next round, the course end, and defeat → game over → menu. It reuses
   `AJRPGBattleWaves` for the fights.
@@ -108,32 +111,41 @@ fights can be played without them.
   SP full at the course start. No items and no magic in the fight.
 - No rewards in the dome: no EXP, no level gain, no gold, and no victory results screen (the tally replaces it).
 - Between fights the UI goes back to `hud_only`, since the battle menu only opens from there.
-- The language option reaches the C++ only to be saved (part 5).
 - One plugin build for the whole part; then check the look in Ultralight (part 0's risk).
 
-### Part 4 — WebUI: character pick, tally, final score, game over · Open
+### Part 4 — WebUI: character pick, tally, final score, game over · **Done**
 
-- Character pick after the course (Vahn, Noa, Gala), in the plates' style.
-- Score tally after each won round: the HP rows (round, turns, outcome) counting into the HP bar, and the points
-  counting into the total, with the tally sounds (the arena's `SFX_TallyCoin` / `SFX_TallyCoinLast`).
-- Final course score, then back to the plates.
-- **GAME OVER** in the slam lettering (voice: Baka Fighter's `VO_GameOver`, to copy into `Content/UI/SFX`).
+- **Character pick** after the course: three plates with the portrait (grey until picked), the name and the course
+  level (`level` of the course: one number, or one per fighter). Cancel goes back to the plates.
+- **Tally** after each won round: the three HP rows (round, turns, outcome) count up and fill the HP bar (capped at the
+  max), then the round's points and the running total. Confirm speeds it up. Sounds `SFX_MD_TallyCoin` per HP row and
+  `SFX_MD_TallyCoinLast` on the points.
+- **Course clear**: the slam and the final score counting up.
+- **GAME OVER**: the wall darkens and the words slam in with `VO_MD_GameOver` (Baka Fighter's announcer).
+- Each screen ends by telling the C++ (`'tally_done'`, `'clear_done'`, `'gameover_done'`); the C++ answers with the
+  next card or `menu()`. The round card closes the section itself before the fight (state `hud_only`), and the later
+  screens reopen it. Contract: [WEBUI_API.md](Guides/WEBUI_API.md#muscle-dome).
+- Tested in Chrome with `JRPGMuscleDome.preview()` (fake fights using the original's HP formula and made-up points),
+  16:9 and 21:9.
 
-Can be done before part 3, tested in the browser with `preview()`.
+### Part 5 — WebUI: the bottom row, options and languages · **Done**
 
-### Part 5 — WebUI: the bottom row, options and languages · Open
-
-- Under the plates, a horizontal row: a **Multiplayer — Coming soon** card (grey, never selectable) and an **Options**
-  card. Down / up moves between the plates and the row.
-- **Options** opens a horizontal options strip in the same style. The first option is the **language**; more options come
-  later.
-- **One file per language**, only for the Muscle Dome's texts (not the battle UI, not the rest of the shell). For
-  example `Content/UI/WebUI/src/lang/muscledome.en.js` and `muscledome.pt.js`, each one a table of the same keys. Adding a
-  language means copying the English file and translating it. `build_webui.py` has to pick the folder up.
-- Course and character names come from the language file too (the C++ sends keys, not text).
-- Where the chosen language is kept (the save, a config file) is decided in part 3.
-
-Can be done before part 3, tested in the browser.
+- Under the plates: **Multiplayer** with a "Coming soon" tag (grey, skipped by the cursor), **Rankings** and
+  **Options**. Down / up moves between the plates and the row.
+- **Rankings**: a scrap board with tabs, **All** first (every course, most points on top, with the course name) and then
+  one per course; Custom never counts. Each row is the place, the fighter's name and the points; six rows show, up / down
+  scroll the rest, left / right or Q / E (LB / RB) change tab. Local only for now (this player's runs); online comes with
+  multiplayer. The scores come from the C++ (`open({ranks})`, `setRanks()`), which keeps them in the save (part 3).
+- **Options**: a scrap board with **Language** (left / right cycles through the language files, applied at once) and
+  **Back**. The choice goes to the C++ as `'language'` to be saved and comes back in `open({lang})`; in the browser it is
+  also kept in `localStorage`.
+- **One file per language**: `Content/UI/WebUI/src/lang/muscledome.en.js` (reference: every key) and
+  `muscledome.pt.js`. A new language is a copy of the English file with the values translated; a missing key falls back
+  to English. `build_webui.py` now adds `src/lang/` to the script, before `src/js/`.
+- Course and fighter names come from the language file by key (`course_beginner`, `fighter_vahn`...), unless the C++
+  sends a `name`. The ROUND / FIGHT! cards stay in English in every language, like the announcer's voice.
+- The fonts are now loaded from the opening (`#md-fontload`): before that, the first title was measured with the
+  fallback font and shrank to 100px instead of 112px.
 
 ### Part 6 — The map and the build · Open
 
@@ -175,3 +187,8 @@ Can be done before part 3, tested in the browser.
 - 2026-12-21: every enemy is already in the game (models, animations, sounds); only VFX are missing.
 - 2026-12-21: a grey "Multiplayer — Coming soon" card and an Options card in a row under the plates; language is the first
   option, one file per language, Muscle Dome texts only.
+- 2026-12-21: cancel only steps back inside the menu (fighter → plates, options → plates), never out of it.
+- 2026-12-21: the ROUND / FIGHT! cards stay in English in every language, like the announcer.
+- 2026-12-21: a Rankings card between Multiplayer and Options. Local scores only (character name and points) until
+  multiplayer brings online ones; an All tab first, most points on top, then one tab per course; Custom does not count.
+- 2026-12-21: only a cleared course enters the ranking; a game over records nothing.

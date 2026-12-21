@@ -22,6 +22,8 @@
 }
 /* O Welcome abre sobre preto (no build do Muscle Dome ele vem antes do mapa aparecer) */
 #screen-muscledome.md-dark { background-color: #000; }
+/* GAME OVER: a parede escurece por baixo das letras */
+#screen-muscledome.md-dim { background-color: rgba(0, 0, 0, 0.62); }
 
 #md-stage {
     position: absolute;
@@ -37,6 +39,7 @@
 }
 
 #md-shake { position: absolute; inset: 0; }
+#md-fontload { position: absolute; left: 0; top: 0; opacity: 0; pointer-events: none; }
 #md-shake.md-shaking { animation: md-shake 320ms linear; }
 @keyframes md-shake {
     0%, 100% { transform: translate(0, 0); }
@@ -75,6 +78,8 @@
 .md-slam { opacity: 0; }
 .md-slam.md-hit { animation: md-slam-in 0.2s cubic-bezier(.55, 0, 1, .45) forwards; }
 @keyframes md-slam-in { from { opacity: 0; transform: scale(3.4); } 70% { opacity: 1; } to { opacity: 1; transform: scale(1); } }
+/* Já cravado: a tela voltou (display) sem nova batida, então a animação de entrada não pode recomeçar */
+.md-slam.md-still { animation: none; opacity: 1; }
 .md-slam.md-gone { animation: md-slam-out 0.35s ease-in forwards; }
 @keyframes md-slam-out { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(1.5); } }
 
@@ -214,11 +219,13 @@
 /* Placa desligada (Custom, até a customização completa existir): mais apagada e nunca escolhida */
 .md-plate.md-off { filter: brightness(0.45) saturate(0.3); }
 
-/* Dica do rodapé numa plaquinha parafusada */
+/* Dica do rodapé numa plaquinha parafusada (comum às telas que esperam o jogador) */
 #md-hint {
+    display: none;
     position: absolute;
+    z-index: 5;
     left: 50%;
-    bottom: 12px;
+    bottom: 8px;
     transform: translateX(-50%);
     padding: 7px 30px 6px;
     white-space: nowrap;
@@ -234,9 +241,242 @@
         var(--md-speck) 0 0 / 160px, linear-gradient(#5f5a54, #2f2b28);
 }
 #md-hint svg { width: 9px; height: 9px; fill: currentColor; vertical-align: 1px; }
+#md-hint.md-on { display: block; }
 #md-hint .md-l { transform: rotate(180deg); }
+#md-hint .md-u { transform: rotate(-90deg); }
+#md-hint .md-d { transform: rotate(90deg); }
 
 /* ---------- ROUND n / FIGHT! ---------- */
 #md-round-word { top: 80px; font-size: 70px; line-height: 100px; letter-spacing: 4px; }
 #md-round-num { top: 170px; font-size: 170px; line-height: 200px; }
 #md-fight { top: 160px; font-size: 120px; line-height: 170px; }
+
+/* ---------- Linha de baixo da escolha de curso: Multiplayer (em breve), Rankings e Options ---------- */
+#md-row { position: absolute; left: 0; right: 0; top: 398px; display: flex; justify-content: center; }
+.md-bar {
+    --tilt: 0deg;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 246px;
+    height: 34px;
+    padding: 0 22px;
+    white-space: nowrap;
+    box-sizing: border-box;
+    margin: 0 8px;
+    opacity: 0;
+    font: 20px 'Anton', sans-serif;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: #ddd5ca;
+    text-shadow: 0 2px 0 var(--md-ink), 0 0 6px rgba(0, 0, 0, 0.8);
+    border-radius: 8px;
+    corner-shape: bevel;
+    --inset: inset 0 0 0 2px #0d0a08, inset 0 0 0 3px #6d655c, inset 0 0 18px rgba(0, 0, 0, 0.7);
+    box-shadow: var(--inset), 0 0 0 0 transparent, 2px 4px 6px rgba(0, 0, 0, 0.8);
+    background:
+        radial-gradient(circle at 12px 50%, #d6cec2 0 2px, #4a3f36 3px, #0d0a08 4px, transparent 5px),
+        radial-gradient(circle at calc(100% - 12px) 50%, #d6cec2 0 2px, #4a3f36 3px, #0d0a08 4px, transparent 5px),
+        var(--md-speck) 0 0 / 160px, var(--md-scratch) 0 0 / 200px, var(--md-rust) 60px 0 / 240px,
+        linear-gradient(#7c776f, #45403b 55%, #2e2a26);
+    filter: brightness(0.72) saturate(0.75);
+    transition: transform 0.18s, filter 0.18s, box-shadow 0.18s;
+}
+.md-bar svg { flex: none; width: 18px; height: 18px; margin-right: 8px; fill: currentColor; filter: drop-shadow(0 2px 0 var(--md-ink)); }
+.md-bar.md-in { opacity: 1; animation: md-mount 0.22s cubic-bezier(.55, 0, 1, .45); }
+.md-bar.md-sel {
+    z-index: 2;
+    filter: none;
+    transform: translateY(-3px) scale(1.05);
+    box-shadow: var(--inset), 0 0 0 3px var(--md-pick), 4px 9px 10px rgba(0, 0, 0, 0.8);
+}
+.md-bar.md-off { filter: brightness(0.5) saturate(0); }
+/* Etiqueta "em breve" pregada no canto da placa, fora do fluxo (não come a largura do nome) */
+.md-bar .md-soon {
+    position: absolute;
+    right: 14px;
+    top: -9px;
+    transform: rotate(4deg);
+    padding: 1px 6px 0;
+    font: 9px/14px 'Bungee', sans-serif;
+    color: #b9b2a8;
+    text-shadow: none;
+    border-radius: 3px;
+    box-shadow: inset 0 0 0 1px #8a8279;
+    background: #2b2724;
+}
+.md-bar.md-fall { animation: md-fall 0.7s cubic-bezier(.5, 0, 1, .6) forwards; }
+
+/* ---------- Escolha do lutador ---------- */
+#md-fighter-tag { top: 34px; font-size: 76px; line-height: 110px; }
+#md-fighter-tag .md-fx { transform: rotate(-2deg) skewX(-9deg); }
+#md-fighters { position: absolute; left: 0; right: 0; top: 156px; height: 290px; display: flex; justify-content: center; }
+.md-plate.md-fplate { width: 186px; height: 262px; margin: 0 16px; }
+.md-fplate .md-portrait {
+    width: 146px;
+    height: 146px;
+    margin: 22px auto 0;
+    overflow: hidden;
+    border-radius: 4px;
+    box-shadow: 0 0 0 2px #0d0a08, 0 0 0 4px #6d655c, 0 0 0 6px #1b1511;
+    background: #1b1511;
+}
+.md-fplate .md-portrait img { display: block; width: 100%; height: 100%; filter: grayscale(0.85) brightness(0.75); transition: filter 0.18s; }
+.md-fplate.md-sel .md-portrait img { filter: none; }
+.md-fplate .md-name { margin-top: 10px; }
+.md-fplate .md-count { margin-top: 0; color: #ffc27a; }
+
+/* ---------- Quadros de sucata (pontos, placar final, opções) ---------- */
+.md-board {
+    position: absolute;
+    left: 50%;
+    width: 540px;
+    padding: 20px 40px 22px;
+    box-sizing: border-box;
+    opacity: 0;
+    transform: translateX(-50%) rotate(-1deg);
+    border-radius: 16px;
+    corner-shape: bevel;
+    box-shadow: inset 0 0 0 2px #0d0a08, inset 0 0 0 4px #6d655c, inset 0 0 0 6px #1b1511, inset 0 0 50px rgba(0, 0, 0, 0.85),
+        4px 8px 12px rgba(0, 0, 0, 0.8);
+    background:
+        radial-gradient(circle at 16px 16px, #d6cec2 0 2px, #4a3f36 3px, #0d0a08 4px, transparent 5px),
+        radial-gradient(circle at calc(100% - 16px) 16px, #d6cec2 0 2px, #4a3f36 3px, #0d0a08 4px, transparent 5px),
+        radial-gradient(circle at 16px calc(100% - 16px), #d6cec2 0 2px, #4a3f36 3px, #0d0a08 4px, transparent 5px),
+        radial-gradient(circle at calc(100% - 16px) calc(100% - 16px), #d6cec2 0 2px, #4a3f36 3px, #0d0a08 4px, transparent 5px),
+        var(--md-speck) 0 0 / 160px, var(--md-scratch) 0 0 / 200px, var(--md-rust) 90px 20px / 240px,
+        linear-gradient(170deg, #6f6a64, #3c3833 50%, #4f4a44 75%, #2b2724);
+}
+.md-board.md-in { opacity: 1; animation: md-board-in 0.24s cubic-bezier(.55, 0, 1, .45); }
+@keyframes md-board-in {
+    from { opacity: 0; transform: translateX(-50%) rotate(-1deg) scale(1.4); }
+    to { opacity: 1; transform: translateX(-50%) rotate(-1deg) scale(1); }
+}
+.md-board .md-lbl {
+    font: 22px/34px 'Anton', sans-serif;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: #ddd5ca;
+    text-shadow: 0 2px 0 var(--md-ink), 0 0 6px rgba(0, 0, 0, 0.8);
+}
+.md-tl { display: flex; justify-content: space-between; align-items: baseline; }
+.md-tl .md-val { font: 20px 'Bungee', sans-serif; color: #ffc27a; text-shadow: 2px 2px 0 var(--md-ink); }
+.md-tl.md-pts .md-val { color: #f3ede4; }
+.md-tl.md-tot .md-lbl { font-size: 28px; }
+.md-tl.md-tot .md-val { font-size: 30px; color: var(--md-pick); }
+.md-sep {
+    height: 2px;
+    margin: 10px 0 6px;
+    background: linear-gradient(90deg, transparent, #8a8279 15%, #8a8279 85%, transparent);
+    box-shadow: 0 1px 0 #000;
+}
+
+/* Barra de HP: enche com o HP recuperado de cada linha */
+.md-hp { display: flex; align-items: center; margin-top: 8px; }
+.md-hp .md-lbl { width: 46px; }
+.md-hpbar {
+    flex: 1;
+    height: 18px;
+    overflow: hidden;
+    border-radius: 3px;
+    box-shadow: inset 0 0 0 2px #0d0a08, inset 0 2px 6px rgba(0, 0, 0, 0.9);
+    background: #1b1511;
+}
+.md-hpfill {
+    height: 100%;
+    border-radius: 2px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 0 0 2px #0d0a08;
+    background: linear-gradient(#ffe0a3, #ff9b33 50%, #b4520e);
+}
+.md-hpv { min-width: 104px; text-align: right; font: 14px 'Bungee', sans-serif; color: #f3ede4; text-shadow: 2px 2px 0 var(--md-ink); }
+
+/* ---------- Pontos de um round ---------- */
+#md-tally-tag { top: 26px; font-size: 72px; line-height: 104px; }
+#md-tally-board { top: 146px; }
+
+/* ---------- Curso completo ---------- */
+#md-score-tag { top: 60px; font-size: 100px; line-height: 140px; }
+#md-score-board { top: 250px; width: 460px; }
+.md-tl.md-final { flex-direction: column; align-items: center; }
+.md-tl.md-final .md-lbl { font-size: 26px; }
+.md-tl.md-final .md-val { font-size: 52px; line-height: 70px; color: var(--md-pick); }
+
+/* ---------- GAME OVER ---------- */
+#md-over-tag { top: 150px; font-size: 140px; line-height: 180px; }
+
+/* ---------- Ranking ---------- */
+#md-ranks-tag { top: 22px; font-size: 80px; line-height: 110px; }
+#md-tabs { position: absolute; left: 0; right: 0; top: 134px; display: flex; justify-content: center; opacity: 0; }
+#md-tabs.md-in { opacity: 1; transition: opacity 0.2s; }
+.md-tab {
+    margin: 0 4px;
+    padding: 4px 14px 3px;
+    font: 16px/22px 'Anton', sans-serif;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: #b9b2a8;
+    text-shadow: 0 2px 0 var(--md-ink);
+    border-radius: 6px;
+    corner-shape: bevel;
+    box-shadow: inset 0 0 0 2px #0d0a08, inset 0 0 0 3px #6d655c, 0 0 0 0 transparent;
+    background: var(--md-speck) 0 0 / 160px, linear-gradient(#5f5a54, #2f2b28);
+    filter: brightness(0.75);
+    transition: transform 0.15s, filter 0.15s, box-shadow 0.15s;
+}
+.md-tab.md-sel {
+    color: #f3ede4;
+    filter: none;
+    transform: translateY(-2px);
+    box-shadow: inset 0 0 0 2px #0d0a08, inset 0 0 0 3px #6d655c, 0 0 0 2px var(--md-pick);
+}
+#md-ranks-board { top: 176px; width: 600px; height: 250px; padding: 18px 36px; }
+.md-rk { display: flex; align-items: baseline; height: 29px; white-space: nowrap; }
+.md-rk span { overflow: hidden; text-overflow: ellipsis; }
+.md-rk .md-rk-n { width: 46px; font: 18px 'Bungee', sans-serif; color: #ddd5ca; text-shadow: 2px 2px 0 var(--md-ink); }
+.md-rk .md-rk-who {
+    flex: 1;
+    font: 22px 'Anton', sans-serif;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: #ddd5ca;
+    text-shadow: 0 2px 0 var(--md-ink), 0 0 6px rgba(0, 0, 0, 0.8);
+}
+.md-rk .md-rk-course { width: 150px; font: 18px 'Anton', sans-serif; letter-spacing: 1px; text-transform: uppercase; color: #a9a196; text-shadow: 0 2px 0 var(--md-ink); }
+.md-rk .md-rk-pts { width: 110px; text-align: right; font: 18px 'Bungee', sans-serif; color: #ffc27a; text-shadow: 2px 2px 0 var(--md-ink); }
+.md-rk.md-rk-head { height: 26px; margin-bottom: 4px; border-bottom: 1px solid #6d655c; box-shadow: 0 1px 0 #000; }
+.md-rk.md-rk-head span { font: 11px 'Bungee', sans-serif; letter-spacing: 1px; color: #9a948c; text-shadow: 1px 1px 0 #000; }
+/* Pódio: ouro, prata e bronze no número */
+.md-rk.md-rk-1 .md-rk-n { color: #ffcf4a; }
+.md-rk.md-rk-2 .md-rk-n { color: #d9dde2; }
+.md-rk.md-rk-3 .md-rk-n { color: #d08a4a; }
+.md-rk-empty {
+    display: block;
+    margin-top: 86px;
+    text-align: center;
+    white-space: normal;
+    font: 22px 'Anton', sans-serif;
+    letter-spacing: 1px;
+    color: #b9b2a8;
+    text-shadow: 0 2px 0 var(--md-ink);
+}
+
+/* ---------- Opções ---------- */
+#md-options-tag { top: 40px; font-size: 90px; line-height: 124px; }
+#md-options-board { top: 190px; width: 520px; padding: 22px 30px; }
+.md-opt {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    height: 46px;
+    padding: 0 18px;
+    margin: 4px 0;
+    border-radius: 6px;
+    transition: box-shadow 0.15s, background-color 0.15s;
+}
+.md-opt.md-sel { background-color: rgba(0, 0, 0, 0.3); box-shadow: 0 0 0 3px var(--md-pick); }
+.md-opt.md-opt-back { justify-content: center; }
+.md-opt .md-pickv { display: flex; align-items: center; font: 18px 'Bungee', sans-serif; color: #ffc27a; text-shadow: 2px 2px 0 var(--md-ink); }
+.md-opt .md-pickv svg { width: 11px; height: 11px; margin: 0 12px; fill: currentColor; opacity: 0.35; }
+.md-opt.md-sel .md-pickv svg { opacity: 1; }
+.md-opt .md-pickv .md-l { transform: rotate(180deg); }

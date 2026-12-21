@@ -18,6 +18,13 @@
             <symbol id="md-i-gear" viewBox="0 0 24 24">
                 <path fill-rule="evenodd" d="M10.3 1.5h3.4l.6 3 2 .9 2.6-1.7 2.4 2.4-1.7 2.6.9 2 3 .6v3.4l-3 .6-.9 2 1.7 2.6-2.4 2.4-2.6-1.7-2 .9-.6 3h-3.4l-.6-3-2-.9-2.6 1.7-2.4-2.4 1.7-2.6-.9-2-3-.6v-3.4l3-.6.9-2-1.7-2.6 2.4-2.4 2.6 1.7 2-.9zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/>
             </symbol>
+            <symbol id="md-i-duo" viewBox="0 0 24 24">
+                <circle cx="8" cy="7" r="3.6"/><circle cx="16.5" cy="8" r="3"/>
+                <path d="M1.5 20.5c0-4.2 2.9-7 6.5-7s6.5 2.8 6.5 7z"/><path d="M15.6 20.5c0-2.4-.7-4.4-2-5.8.9-.6 1.9-.9 2.9-.9 3 0 5.5 2.4 5.5 6.7z"/>
+            </symbol>
+            <symbol id="md-i-cup" viewBox="0 0 24 24">
+                <path d="M6 2h12v2h3.5v2.5c0 3-2 5.2-4.8 5.6-.9 1.9-2.5 3.1-3.7 3.4V18h3.5v2.5h1v2H6.5v-2h1V18H11v-2.5c-1.2-.3-2.8-1.5-3.7-3.4C4.5 11.7 2.5 9.5 2.5 6.5V4H6zm-1.4 4v.5c0 1.6.9 2.9 2.1 3.4C6.3 8.8 6.1 7.5 6 6zm14.8 0H18c-.1 1.5-.3 2.8-.7 3.9 1.2-.5 2.1-1.8 2.1-3.4z"/>
+            </symbol>
             <symbol id="md-i-tri" viewBox="0 0 10 10">
                 <path d="M2 1l7 4-7 4z"/>
             </symbol>
@@ -26,6 +33,8 @@
 
     <!-- Palco de 480 de altura e largura pela proporção do widget (16:9 a 21:9), escalado para caber -->
     <div id="md-stage">
+        <!-- Usa as três fontes desde a abertura: o texto só é medido (para caber) depois que elas carregaram -->
+        <div id="md-fontload" aria-hidden="true"><span style="font-family: 'Anton'">A</span><span style="font-family: 'Bungee'">B</span><span style="font-family: 'Kaushan Script'">K</span></div>
         <!-- O tremor da batida fica num filho: o transform do palco é a escala -->
         <div id="md-shake">
 
@@ -36,7 +45,13 @@
             <div id="md-course" class="md-screen">
                 <div id="md-tag" class="md-line md-slam"><span class="md-fx"></span></div>
                 <div id="md-plates"></div>
-                <div id="md-hint"></div>
+                <!-- Linha de baixo: Multiplayer (em breve, nunca escolhível), Rankings e Options -->
+                <div id="md-row"></div>
+            </div>
+
+            <div id="md-fighter" class="md-screen">
+                <div id="md-fighter-tag" class="md-line md-slam"><span class="md-fx"></span></div>
+                <div id="md-fighters"></div>
             </div>
 
             <div id="md-round" class="md-screen">
@@ -44,6 +59,36 @@
                 <div id="md-round-num" class="md-line md-slam"><span class="md-fx"></span></div>
                 <div id="md-fight" class="md-line md-slam"><span class="md-fx"></span></div>
             </div>
+
+            <!-- Pontos depois de um round vencido: as três linhas de HP enchem a barra, depois os pontos -->
+            <div id="md-tally" class="md-screen">
+                <div id="md-tally-tag" class="md-line md-slam"><span class="md-fx"></span></div>
+                <div id="md-tally-board" class="md-board"></div>
+            </div>
+
+            <div id="md-score" class="md-screen">
+                <div id="md-score-tag" class="md-line md-slam"><span class="md-fx"></span></div>
+                <div id="md-score-board" class="md-board"></div>
+            </div>
+
+            <div id="md-over" class="md-screen">
+                <div id="md-over-tag" class="md-line md-slam"><span class="md-fx"></span></div>
+            </div>
+
+            <!-- Ranking local: uma aba geral (todos os cursos) e uma por curso; o Livre não entra -->
+            <div id="md-ranks" class="md-screen">
+                <div id="md-ranks-tag" class="md-line md-slam"><span class="md-fx"></span></div>
+                <div id="md-tabs"></div>
+                <div id="md-ranks-board" class="md-board"></div>
+            </div>
+
+            <div id="md-options" class="md-screen">
+                <div id="md-options-tag" class="md-line md-slam"><span class="md-fx"></span></div>
+                <div id="md-options-board" class="md-board"></div>
+            </div>
+
+            <!-- Dica do rodapé, comum a todas as telas que esperam o jogador -->
+            <div id="md-hint"></div>
 
         </div>
     </div>

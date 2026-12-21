@@ -195,29 +195,69 @@ is the one part that talks back to the bridge.
 
 ## Muscle Dome
 
-`98_muscledome.*`: the Muscle Dome's course choice and round cards (`muscledome_open`). The section has **no background**:
-in game it is drawn on a widget on a wall of the map and a camera films the wall, so the wall is the background. The
-stage is 480 tall and its width follows the widget (16:9 to 21:9). Opened only from `hud_only`. The C++ side is not wired
-yet: `bridge.onmuscledome` and the `EJRPGUIState` value do not exist; in the browser the bridge is offline and only logs.
+`98_muscledome.*`: the standalone Muscle Dome mode (`muscledome_open`; plan in [MUSCLE_DOME.md](../MUSCLE_DOME.md)). The
+section has **no background**: it is drawn over the camera that films a wall of the map, so the wall is the background.
+The stage is 480 tall and its width follows the screen (16:9 to 21:9). Opened only from `hud_only`. The C++ side is not
+wired yet: `bridge.onmuscledome` and the `EJRPGUIState` value do not exist; in the browser the bridge is offline and only
+logs.
+
+Flow: Welcome → course plates (with **Multiplayer**, grey and never selectable, **Rankings** and **Options** in a row
+under them) →
+fighter → `'start'` → round card → fight → tally → next round card ... → course clear or game over → plates again. There is
+no way out of the plates: the mode is the whole build. Cancel only steps back (fighter, rankings or options → plates).
 
 **C++ → JS**
 
-- `JRPGMuscleDome.open({courses: [{name, rounds, stars, kind}], intro})`: "Welcome to the Muscle Dome!" slams in over
-  black, the black fades out with it (the map shows), then the title and one plate per course. `intro: false` goes
-  straight to the plates (coming back from a fight or a game over). `kind` is `''`, `'boss'` (skull mark) or `'custom'`
-  (gear mark: drawn dimmed and skipped until the full customization exists). `stars` is the star count of a plain course.
-- `JRPGMuscleDome.roundCard(n)`: ROUND n before each fight; only round 1 adds FIGHT! (keeps the gap between fights
-  short). The card is gone before `'round_done'` goes out, since the UI draws over the battle fade.
-- `JRPGMuscleDome.close()` · `JRPGMuscleDome.preview()` (browser test only: sample courses, plays the C++ part).
+- `JRPGMuscleDome.open({courses, fighters, lang, intro})`: "Welcome to the Muscle Dome!" slams in over black, the black
+  fades out with it (the map shows), then the title, the course plates and the bottom row. `intro: false` skips the
+  Welcome.
+  - `courses`: `[{key, name?, rounds, stars, kind, level?}]`. `kind` is `''`, `'boss'` (skull mark) or `'custom'` (gear
+    mark: dimmed and skipped until the full customization exists). `stars` is the star count of a plain course. `level`
+    is a number or `{vahn, noa, gala}`; it only shows on the fighter plates.
+  - `fighters`: `[{key, name?}]`, default Vahn, Noa, Gala; the portrait is `images/<key>.png`.
+  - `lang`: the saved language code. Without it the JS uses its `localStorage`, then English.
+  - `ranks`: the saved scores of cleared courses, `[{course, fighter, points}]` (course and fighter are keys). The Rankings panel sorts
+    them, most points first: an **All** tab (every course) and one tab per course. Courses of kind `'custom'` never
+    count, even if sent.
+  - A missing `name` comes from the language file (`course_<key>`, `fighter_<key>`).
+- `JRPGMuscleDome.roundCard(n)`: ROUND n before each fight; only round 1 adds FIGHT!. When the card ends the section
+  closes itself (state `hud_only`, `closemenu`) so the battle can open, then sends `'round_done'`.
+- `JRPGMuscleDome.tally({round, hp, hpMax, rows: {round, turns, outcome}, points, total})`: after a won round. `hp` is
+  the HP before the restore, `rows` the HP each line restores (the bar fills with them, capped at `hpMax`), `points` the
+  round's points and `total` the running total already including them. Confirm speeds the count up.
+- `JRPGMuscleDome.courseClear({total})`: COURSE CLEAR! and the final score.
+- `JRPGMuscleDome.gameOver()`: GAME OVER over the darkened wall.
+- `JRPGMuscleDome.menu()`: back to the plates with the title slam, no Welcome.
+- `JRPGMuscleDome.setRanks(ranks)`: replaces the score list (after a run, before `menu()`).
+- `JRPGMuscleDome.close()` · `JRPGMuscleDome.preview({lose})` (browser test only: sample courses, plays the C++ part
+  with fake fights; `lose: n` loses round n).
 
-**JS → C++**, through `bridge.onmuscledome(action, a, b)`: `'course'`, index, rounds (the course picked) · `'cancel'` (left on the course choice; the screen closes and calls `closemenu`) ·
-`'round_done'`, n (the round card finished: the fight can start).
+`roundCard`, `tally`, `courseClear`, `gameOver` and `menu` reopen the section themselves when it is closed.
 
-Input: left / right pick the plate, confirm, cancel; keyboard locally in the JS (arrows /
-WASD, Enter / Space, Backspace, Escape through `triggerAnimateOutAndClose`), the gamepad through `handleUIInput`. No
-mouse (`pointer-events: none`). Sounds: `Next` / `Select` / `Cancel`, plus `SFX_MD_Hit`, `VO_MD_Welcome`,
-`VO_MD_Round_01`..`16` (no voice past 16) and `VO_MD_Fight` in `Content/UI/SFX`. The voice lengths are in `VO_MS` (the JS cannot hear when a
-sound ends). Fonts `Anton`, `Bungee`, `Kaushan Script` (`download_fonts.py`); textures in `images/muscledome/`.
+**JS → C++**, through `bridge.onmuscledome(action, a, b)`:
+
+| Action | a, b | C++ answers with |
+|---|---|---|
+| `'start'` | course index, fighter index | build the party, then `roundCard(1)` |
+| `'round_done'` | round | start the fight |
+| `'tally_done'` | round | `roundCard(n + 1)`, or `courseClear()` after the last |
+| `'clear_done'` | | save the run's score, `setRanks(...)`, then `menu()` |
+| `'gameover_done'` | | `menu()` (a lost run is not ranked) |
+| `'language'` | language code | save it (pass it back as `lang`) |
+
+**Languages**: one file per language in `src/lang/muscledome.<code>.js`, each registering a table on
+`window.JRPGMuscleDomeLang`. English is the reference; a missing key falls back to it. The options cycle through every
+registered language. `build_webui.py` puts `src/lang/` in the script before `src/js/`. Only the Muscle Dome's texts live
+there.
+
+Input: left / right / up / down, confirm, cancel, and `tab_prev` / `tab_next` on the Rankings tabs (Q / E, LB / RB);
+keyboard locally in the JS (arrows / WASD, Enter / Space, Backspace, Q / E,
+Escape through `triggerAnimateOutAndClose`), the gamepad through `handleUIInput`. No mouse (`pointer-events: none`).
+Sounds: `Next` / `Select` / `Cancel`, plus `SFX_MD_Hit`, `SFX_MD_TallyCoin`, `SFX_MD_TallyCoinLast`, `VO_MD_Welcome`,
+`VO_MD_Round_01`..`16` (no voice past 16), `VO_MD_Fight` and `VO_MD_GameOver` in `Content/UI/SFX`. The voice lengths are
+in `VO_MS` (the JS cannot hear when a sound ends). Fonts `Anton`, `Bungee`, `Kaushan Script` (`download_fonts.py`; a
+hidden `#md-fontload` uses them from the opening, so the text is measured with the real font); textures in
+`images/muscledome/`.
 
 ## Contracts C++ calls in JS (do not rename)
 
@@ -228,7 +268,7 @@ sound ends). Fonts `Anton`, `Bungee`, `Kaushan Script` (`download_fonts.py`); te
 `handleUIInput('<action>')` · `triggerAnimateOutAndClose()` (Escape) ·
 `JRPGBattle.open()` / `JRPGBattle.render(view)` / `JRPGBattle.close()` (the battle command menu, see above) ·
 `JRPGBattleHUD.intro(data)` / `JRPGBattleHUD.introHide()` (the battle HUD layer, see above) ·
-`JRPGMuscleDome.open(data)` / `JRPGMuscleDome.roundCard(n)` / `JRPGMuscleDome.close()` (see [Muscle Dome](#muscle-dome)) ·
+`JRPGMuscleDome.open(data)` / `.roundCard(n)` / `.tally(data)` / `.courseClear(data)` / `.gameOver()` / `.menu()` / `.close()` (see [Muscle Dome](#muscle-dome)) ·
 `updateCharacterStatus(charId, level, hpCur, hpMax, mpCur, mpMax, apCur, apMax)` ·
 `updateGoldTime(gold, playtimeSeconds)` (CoreSubsystem data; playtime in RAW SECONDS — JS
 formats it and keeps the seconds ticking while the menu is open) ·
