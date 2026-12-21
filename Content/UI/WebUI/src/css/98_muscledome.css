@@ -216,6 +216,48 @@
     text-transform: uppercase;
     text-shadow: 0 2px 0 var(--md-ink), 0 0 6px rgba(0, 0, 0, 0.8);
 }
+/* ---------- Curso Boss (difícil): aço em brasa; selecionado, queima como a aura dos VFX ---------- */
+/* A placa do Boss não pinta fundo: ele está na .md-face (z -1) e a aura fica atrás dela (z -2), vazando pelas bordas */
+.md-plate.md-boss {
+    overflow: visible;
+    background: none;
+    box-shadow: 0 0 0 0 transparent, 0 0 0 0 transparent, 3px 5px 8px rgba(0, 0, 0, 0.8);
+}
+.md-plate.md-boss.md-sel { box-shadow: none; }
+.md-plate.md-boss .md-face {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: 14px;
+    corner-shape: bevel;
+    box-shadow: var(--inset);
+    background:
+        radial-gradient(circle at 14px 14px, #f0d2b8 0 2px, #6a2a18 3px, #0d0a08 4px, transparent 5px),
+        radial-gradient(circle at calc(100% - 14px) 14px, #f0d2b8 0 2px, #6a2a18 3px, #0d0a08 4px, transparent 5px),
+        radial-gradient(circle at 14px calc(100% - 14px), #f0d2b8 0 2px, #6a2a18 3px, #0d0a08 4px, transparent 5px),
+        radial-gradient(circle at calc(100% - 14px) calc(100% - 14px), #f0d2b8 0 2px, #6a2a18 3px, #0d0a08 4px, transparent 5px),
+        var(--md-speck) 0 0 / 160px, var(--md-scratch) 0 0 / 200px, var(--md-rust) 30px 10px / 240px,
+        linear-gradient(165deg, #7a2416, #3a0d08 45%, #5a160c 70%, #200604);
+    transition: box-shadow 0.25s;
+}
+/* Selecionado: a borda vira metal incandescente e a brasa entra pelas beiradas */
+.md-plate.md-boss.md-sel .md-face {
+    box-shadow: inset 0 0 0 2px #ffd870, inset 0 0 4px 3px #ff9a20, inset 0 0 26px 6px rgba(255, 70, 0, 0.6), inset 0 0 60px 10px rgba(160, 20, 0, 0.45);
+}
+.md-plate.md-boss .md-mark { color: #ff8a3c; }
+
+/* O fogo (desenhado pelo JS num canvas) fica por cima do card, só nas bordas, e sobra para fora:
+   24 px dos lados, 46 em cima (as chamas sobem), 20 embaixo — igual ao AURA_BOX do JS */
+.md-plate .md-aura { position: absolute; left: -24px; right: -24px; top: -46px; bottom: -20px; z-index: 1; pointer-events: none; opacity: 0; transition: opacity 0.25s; }
+.md-plate.md-sel .md-aura { opacity: 1; }
+/* O glow faz o papel do bloom do jogo (lá a aura é aditiva com bloom) */
+.md-plate .md-aura canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    filter: drop-shadow(0 0 5px rgba(255, 140, 30, 0.8));
+}
+
 /* Placa desligada (Custom, até a customização completa existir): mais apagada e nunca escolhida */
 .md-plate.md-off { filter: brightness(0.45) saturate(0.3); }
 

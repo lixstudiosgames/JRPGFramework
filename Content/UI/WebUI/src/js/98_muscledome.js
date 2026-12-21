@@ -45,7 +45,7 @@ window.JRPGMuscleDome = (function () {
         { key: 'beginner', rounds: 8, stars: 1, kind: '', level: 10 },
         { key: 'expert', rounds: 8, stars: 2, kind: '', level: 20 },
         { key: 'master', rounds: 13, stars: 3, kind: '', level: 30 },
-        { key: 'boss', rounds: 5, stars: 0, kind: 'boss', level: 35 },
+        { key: 'boss', rounds: 15, stars: 0, kind: 'boss', level: 35 },
         { key: 'custom', rounds: 8, stars: 0, kind: 'custom' },
     ];
     // Só para o preview: pontuações inventadas para ver o painel cheio
@@ -277,11 +277,182 @@ window.JRPGMuscleDome = (function () {
         return icon('md-i-star').repeat(Math.max(1, c.stars || 1));
     }
 
+    // ---------- Aura do Boss: fogo em volta do card (ruído de chama do AnimeAura.ush dos VFX, em canvas) ----------
+    // Selecionado, o card do Boss pega fogo pelos quatro lados: línguas curtas e densas que saem para fora de cada
+    // borda e puxam para cima (mais altas no topo), miolo amarelo rente ao card e pontas vermelhas, um halo quente e
+    // fagulhas subindo. O ruído e o truque do ponto lido (que entra no card pelo ruído) vêm do AnimeAura.ush; a silhueta
+    // é o retângulo arredondado do card. A borda incandescente e a brasa por dentro são CSS (.md-face).
+    // O canvas fica POR CIMA do card: o fogo cobre uma faixa rasgada nas bordas (até INSET px para dentro) e o
+    // centro continua à mostra. Só anima com o Boss selecionado.
+    const PLATE_W = 146, PLATE_H = 182, PLATE_R = 14;     // .md-plate no CSS
+    const AURA_BOX = { l: 24, r: 24, t: 46, b: 20 };       // folga em volta do card (px do palco) = .md-aura no CSS
+    const AURA_RES = 1.25;                                 // pixels do canvas por pixel do palco (o palco é ampliado ~2x)
+    const INSET = 18;                                      // até onde o fogo entra no card (px do palco)
+    // size = raio da chama (px do palco); out/up = quanto a língua sai da borda e quanto puxa para cima
+    const AU = { size: 12, out: 0.95, up: 1.15, speed: 3.0, scale: 3.0, softness: 0.12, halo: 0.5 };
+    const AU_CORE = [255, 226, 120], AU_MAIN = [255, 128, 16], AU_TIP = [200, 30, 6], AU_HALO = [255, 80, 8];
+    const SPARKS = 22;                                     // fagulhas vivas ao mesmo tempo
+    const AURA = '<div class="md-face"></div><div class="md-aura"><canvas></canvas></div>';
+
+    // Value noise do VFXCommon.ush (hash numa tabela no lugar do sin, mais barato no JS)
+    const HASH = new Float32Array(256 * 256);
+    for (let i = 0; i < HASH.length; i++) {
+        const v = Math.sin(i * 127.1 + 311.7) * 43758.5453;
+        HASH[i] = v - Math.floor(v);
+    }
+    function vnoise(x, y) {
+        const ix = Math.floor(x), iy = Math.floor(y);
+        const fx = x - ix, fy = y - iy;
+        const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+        const x0 = ix & 255, x1 = (ix + 1) & 255, y0 = (iy & 255) << 8, y1 = ((iy + 1) & 255) << 8;
+        const a = HASH[x0 + y0], b = HASH[x1 + y0], c = HASH[x0 + y1], d = HASH[x1 + y1];
+        return (a + (b - a) * ux) + ((c + (d - c) * ux) - (a + (b - a) * ux)) * uy;
+    }
+    function fbm(x, y) {
+        let sum = 0, amp = 0.5;
+        for (let i = 0; i < 4; i++) {
+            sum += amp * vnoise(x, y);
+            x = x * 2.03 + 17.3;
+            y = y * 2.03 + 9.1;
+            amp *= 0.5;
+        }
+        return sum / 0.9375;
+    }
+    const sat = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+    const smooth = (e0, e1, v) => { const k = sat((v - e0) / (e1 - e0)); return k * k * (3 - 2 * k); };
+
+    let auraCanvas = null, auraCtx = null, auraImg = null, auraTimer = 0, auraMs = 0, auraLast = 0;
+    const auraT0 = Date.now();
+    const sparks = [];
+
+    function auraOn() {
+        return !!auraCanvas && auraCanvas.isConnected && phase !== 'closed' && screens.course.classList.contains('md-on') &&
+            auraCanvas.parentNode.parentNode.classList.contains('md-sel');
+    }
+
+    // Liga o laço se o Boss acabou de ser selecionado (chamado a cada mudança de seleção)
+    function auraUpdate() {
+        const boss = plates.filter((p) => p.classList.contains('md-boss'))[0];
+        const cv = boss ? boss.querySelector('.md-aura canvas') : null;
+        if (cv !== auraCanvas) {
+            auraCanvas = cv;
+            auraCtx = null;
+            if (cv) {
+                cv.width = Math.round((PLATE_W + AURA_BOX.l + AURA_BOX.r) * AURA_RES);
+                cv.height = Math.round((PLATE_H + AURA_BOX.t + AURA_BOX.b) * AURA_RES);
+                auraCtx = cv.getContext('2d');
+                auraImg = auraCtx ? auraCtx.createImageData(cv.width, cv.height) : null;
+            }
+        }
+        if (!auraTimer && auraCtx && auraOn()) { auraLast = Date.now(); drawAura(); }
+    }
+
+    // Fagulha nova: nasce na borda de cima ou nos lados (mais em cima) e sobe balançando
+    function newSpark(sp) {
+        const top = Math.random() < 0.6;
+        const side = Math.random() < 0.5 ? 0 : 1;
+        sp.x = AURA_BOX.l + (top ? Math.random() * PLATE_W : side * PLATE_W + (side ? 4 : -4));
+        sp.y = AURA_BOX.t + (top ? -4 : Math.random() * PLATE_H * 0.8);
+        sp.vx = (Math.random() - 0.5) * 30 + (top ? 0 : (side ? 18 : -18));
+        sp.vy = -(50 + Math.random() * 70);
+        sp.life = sp.max = 0.5 + Math.random() * 0.8;
+        sp.ph = Math.random() * 6.28;
+    }
+
+    function drawAura() {
+        auraTimer = 0;
+        if (!auraOn()) return;
+        const now = Date.now(), dt = Math.min(0.1, (now - auraLast) / 1000);
+        auraLast = now;
+        const cw = auraCanvas.width, ch = auraCanvas.height, px = auraImg.data;
+        const kx = (PLATE_W + AURA_BOX.l + AURA_BOX.r) / cw, ky = (PLATE_H + AURA_BOX.t + AURA_BOX.b) / ch;
+        const t = (now - auraT0) / 1000 * AU.speed;
+        const R = AU.size, soft = AU.softness;
+        const cx = AURA_BOX.l + PLATE_W / 2, cy = AURA_BOX.t + PLATE_H / 2;
+        const hx = PLATE_W / 2 - PLATE_R, hy = PLATE_H / 2 - PLATE_R;
+        const reach = R * (AU.out + AU.up + 1.2);          // além disso não há chama, só halo
+        const halo = AU.halo * (0.9 + 0.1 * Math.sin(t * 5.3) + 0.06 * Math.sin(t * 13.1));
+        const W = cw * kx, H = ch * ky;
+        let o = 0;
+        for (let j = 0; j < ch; j++) {
+            const sy = (j + 0.5) * ky;
+            const py = sy / 480 * AU.scale;
+            const ry = sy - cy, ay = Math.abs(ry), qy0 = ay - hy;
+            for (let i = 0; i < cw; i++, o += 4) {
+                const sx = (i + 0.5) * kx;
+                // distância do ponto ao card (sem deslocar) e a normal da borda mais perto
+                const rx = sx - cx, ax = Math.abs(rx), qx0 = ax - hx;
+                let nx, ny, d0;
+                if (qx0 > 0 && qy0 > 0) {
+                    const l = Math.sqrt(qx0 * qx0 + qy0 * qy0);
+                    d0 = l - PLATE_R; nx = qx0 / l; ny = qy0 / l;
+                } else if (qx0 > qy0) { d0 = qx0 - PLATE_R; nx = 1; ny = 0; } else { d0 = qy0 - PLATE_R; nx = 0; ny = 1; }
+                if (d0 < -INSET) { px[o + 3] = 0; continue; }         // centro do card: fica à mostra
+                if (rx < 0) nx = -nx;
+                if (ry < 0) ny = -ny;
+                // tudo some antes da beira do canvas (senão aparece o retângulo dele)
+                const win = smooth(0, 10, Math.min(sx, W - sx, sy, H - sy));
+                // halo: brilho quente que cai com a distância
+                const hd = sat(Math.max(d0, 0) / 20);
+                const hA = d0 < 0 ? 0 : halo * (1 - hd) * (1 - hd) * win;
+                if (d0 > reach) { px[o] = AU_HALO[0]; px[o + 1] = AU_HALO[1]; px[o + 2] = AU_HALO[2]; px[o + 3] = hA * 255; continue; }
+                // ruído de chama do AnimeAura: fino na horizontal, comprido na vertical, subindo
+                const pxn = sx / 480 * AU.scale;
+                const w = vnoise(pxn * 6.0, py * 3.0 + t * 1.3) - 0.5;
+                const n1 = fbm(pxn * 22.0 + w * 3.0, py * 6.0 + t * 3.0);
+                const n2 = fbm(pxn * 47.0 - w * 2.0 + 3.7, py * 12.0 + t * 5.2);
+                const n = sat(((n1 * 0.7 + n2 * 0.3) - 0.5) * 2.0 + 0.5);
+                // o ponto lido entra no card pela normal e desce, proporcional ao ruído: onde o ruído é alto a chama
+                // "alcança" a borda de mais longe -> línguas que saem de cada lado e puxam para cima
+                const lx = rx - nx * R * AU.out * n + w * R * 0.6;
+                const ly = ry - ny * R * AU.out * n + R * AU.up * n;
+                const qx = Math.abs(lx) - hx, qy = Math.abs(ly) - hy;
+                const ox = qx > 0 ? qx : 0, oy = qy > 0 ? qy : 0;
+                const dist = Math.sqrt(ox * ox + oy * oy) + Math.min(Math.max(qx, qy), 0) - PLATE_R;
+                const f = (1 - sat(dist / R)) + n * 0.5 - 0.62;
+                const fl = smooth(0.0, soft, f);
+                // cor de fogo: ponta vermelha, corpo laranja, miolo amarelo rente ao card
+                const m1 = smooth(0.0, 0.25, f), m2 = smooth(0.35, 0.75, f);
+                const flick = 0.9 + 0.1 * Math.sin(t * 7.0 + n * 6.0);
+                let r = AU_TIP[0] + (AU_MAIN[0] - AU_TIP[0]) * m1, g = AU_TIP[1] + (AU_MAIN[1] - AU_TIP[1]) * m1, b = AU_TIP[2] + (AU_MAIN[2] - AU_TIP[2]) * m1;
+                r += (AU_CORE[0] - r) * m2; g += (AU_CORE[1] - g) * m2; b += (AU_CORE[2] - b) * m2;
+                // dentro do card o fogo some numa beira rasgada pelo ruído (mais fundo onde o ruído é alto)
+                const inner = d0 >= 0 ? 1 : smooth(-INSET * (0.3 + 0.7 * n), -INSET * 0.05, d0);
+                const fa = fl * (0.7 + 0.3 * m1) * flick * win * inner;
+                // chama por cima do halo
+                const A = fa + hA * (1 - fa);
+                if (A <= 0.003) { px[o + 3] = 0; continue; }
+                px[o] = (r * fa + AU_HALO[0] * hA * (1 - fa)) / A;
+                px[o + 1] = (g * fa + AU_HALO[1] * hA * (1 - fa)) / A;
+                px[o + 2] = (b * fa + AU_HALO[2] * hA * (1 - fa)) / A;
+                px[o + 3] = A * 255;
+            }
+        }
+        auraCtx.putImageData(auraImg, 0, 0);
+        // fagulhas
+        while (sparks.length < SPARKS) { const sp = {}; newSpark(sp); sp.life *= Math.random(); sparks.push(sp); }
+        for (let i = 0; i < sparks.length; i++) {
+            const sp = sparks[i];
+            sp.life -= dt;
+            if (sp.life <= 0) newSpark(sp);
+            sp.x += (sp.vx + Math.sin(t * 2 + sp.ph) * 14) * dt;
+            sp.y += sp.vy * dt;
+            const k = sp.life / sp.max;
+            auraCtx.globalAlpha = Math.min(1, k * 1.6);
+            auraCtx.fillStyle = k > 0.5 ? '#fff0a0' : '#ff8a20';
+            const sz = k > 0.6 ? 2 : 1.5;
+            auraCtx.fillRect(sp.x / kx, sp.y / ky, sz, sz);
+        }
+        auraCtx.globalAlpha = 1;
+        auraMs = Date.now() - now;
+        auraTimer = setTimeout(drawAura, 33);
+    }
+
     function buildCourse() {
         el('md-tag').firstElementChild.textContent = T('title');
         const box = el('md-plates');
         box.innerHTML = courses.map((c) =>
-            `<div class="md-plate${c.kind ? ' md-' + c.kind : ''}${isOff(c) ? ' md-off' : ''}"><div class="md-brush"></div>` +
+            `<div class="md-plate${c.kind ? ' md-' + c.kind : ''}${isOff(c) ? ' md-off' : ''}">${c.kind === 'boss' ? AURA : ''}<div class="md-brush"></div>` +
             `<div class="md-name"></div><div class="md-mark${c.kind ? ' md-big' : ''}">${markHtml(c)}</div>` +
             `<div class="md-count"></div></div>`).join('');
         plates = Array.from(box.children);
@@ -305,6 +476,7 @@ window.JRPGMuscleDome = (function () {
     function renderCourseSel() {
         plates.forEach((p, i) => p.classList.toggle('md-sel', focus === 'plates' && i === sel));
         bars.forEach((b, i) => b.classList.toggle('md-sel', focus === 'row' && i === rowSel));
+        auraUpdate();
     }
 
     function courseHint() {
@@ -960,6 +1132,9 @@ window.JRPGMuscleDome = (function () {
             previewMode = Object.assign({ lose: 0 }, opts);
             api.open({ ranks: PREVIEW_RANKS });
         },
+
+        // Quanto custou o último quadro da aura do Boss (ms), para conferir no Ultralight
+        auraCost() { return auraMs; },
 
         forceCloseIfVisible() {
             if (section.classList.contains('active') && UIState.get() !== 'muscledome_open') api.reset();

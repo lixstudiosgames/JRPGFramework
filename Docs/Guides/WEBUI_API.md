@@ -213,7 +213,12 @@ no way out of the plates: the mode is the whole build. Cancel only steps back (f
   Welcome.
   - `courses`: `[{key, name?, rounds, stars, kind, level?}]`. `kind` is `''`, `'boss'` (skull mark) or `'custom'` (gear
     mark: dimmed and skipped until the full customization exists). `stars` is the star count of a plain course. `level`
-    is a number or `{vahn, noa, gala}`; it only shows on the fighter plates.
+    is a number or `{vahn, noa, gala}`; it only shows on the fighter plates. The `'boss'` plate is red-hot steel; selected,
+    it catches fire on all four sides: a `<canvas>` in `.md-aura`, over the plate, burning a ragged band along its
+    edges (up to 18 px in) and leaving the centre clear; the plate's face is in `.md-face`, whose rim glows when selected, drawn with the flame noise of the VFX Lab's `AnimeAura` shader around
+    the card's rounded rectangle, plus a halo and sparks. It draws every 33 ms
+    only while the Boss plate is selected on the course screen; `JRPGMuscleDome.auraCost()` gives the last frame's
+    cost in ms (about 9 ms in Chrome).
   - `fighters`: `[{key, name?}]`, default Vahn, Noa, Gala; the portrait is `images/<key>.png`.
   - `lang`: the saved language code. Without it the JS uses its `localStorage`, then English.
   - `ranks`: the saved scores of cleared courses, `[{course, fighter, points}]` (course and fighter are keys). The Rankings panel sorts

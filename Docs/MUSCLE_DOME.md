@@ -42,7 +42,7 @@ Monster ids (PROT 0977 round roster): Beginner `13 0D 10 49 62 4B 86 8B`, Expert
 `81 86 3C 49 4B 4D 8B 8A A4 A3 A2 A9 AA`. The Master course is shortened by story flags in the original; here it always
 runs its 13 rounds.
 
-**Boss course** is not in the original. Its line-up is our choice (open, see part 1).
+**Boss course** is not in the original: our own 15 story bosses, see part 1.
 
 ### Score and HP between rounds (`FUN_801D1184`)
 
@@ -82,15 +82,50 @@ implemented in the fight yet; equipment is, but there is no menu to equip it, so
 - Fonts Anton, Bungee and Kaushan Script; textures in `WebUI/images/muscledome/`.
 - Tested in Chrome only. Ultralight still has to show the text fills and the stacked shadows (part 3).
 
-### Part 1 — Course data from the RE · Open
+### Part 1 — Course data from the RE · **Done**
 
-- Read the score table (`muscle_dome::parse_score_table`, PROT 0977) for the per-round points of each course. The
-  original's points are used for now (see part 7 for our own).
-- Write one waves JSON per course (`Data/Waves/md_beginner.json`, `md_expert.json`, `md_master.json`, `md_boss.json`):
-  one wave per round, one fixed enemy (`alwaysJoins`, `countMin = countMax = 1`).
-- Map each opponent to its `DT_Enemies` key; settle the variants (Viguro Lv2, the three Delilas, which Caruban, Zeto
-  and Jette rows).
-- Decide the Boss course line-up.
+Done:
+
+- **Read from the disc** (PROT 0977, `0977_other_game.BIN`, the user's extraction): the course descriptors (`+0x31F0`),
+  the round roster (`+0x3108`, `{name_ptr, monster_id}`) and the score table (`+0x3048`, 3 × 16 `i32`). The 29
+  monster ids match `DT_Enemies.MonsterArchiveID` one to one, so every variant is pinned by its id. Some roster names
+  on the disc are development leftovers (Valkyrie, Thief, Mino, Ogre, Ronginus, Deroa); the ids resolve to the enemies
+  below.
+- **Waves files**, one fixed enemy per wave (`alwaysJoins`, `countMin = countMax = 1`, level 1: an enemy's level is
+  only a label, its stats are the fixed record), **in the repository**, `Content/Data/Waves/` of the plugin:
+  `md_beginner.json` (8), `md_expert.json` (8), `md_master.json` (13), `md_boss.json` (15). `party` is empty: the
+  fighter comes from the pick (part 3). The plugin build copies them with the rest of `Content`. Today
+  `AJRPGBattleWaves` only looks in the project's `Content` (part 3 adds the plugin as a fallback), and LegaiaStudio ›
+  Ondas edits the project's folder (`waves_dir` in `studio.config.json` can point it at the repository's).
+- All 21 enemies have a model and actions in the game.
+
+| Round | Beginner | pts | Expert | pts | Master | pts |
+|---|---|---|---|---|---|---|
+| 1 | `red_piura` | 1 | `black_piura` | 4 | `ironman` | 10 |
+| 2 | `skeleton` | 2 | `high_gomboo` | 8 | `viguro_lv2` | 20 |
+| 3 | `drake_ghost` | 5 | `dark_ogre` | 16 | `gold_bison` | 40 |
+| 4 | `caruban` | 10 | `gold_bison` | 32 | `caruban` | 60 |
+| 5 | `gola_gola` | 20 | `ironman` | 64 | `zeto` | 100 |
+| 6 | `zeto` | 30 | `caruban` | 128 | `berserker` | 200 |
+| 7 | `viguro_lv2` | 50 | `aluru` | 256 | `xain` | 400 |
+| 8 | `xain` | 700 | `xain` | 1024 | `dohati` | 800 |
+| 9 | | | | | `lu_delilas` | 1000 |
+| 10 | | | | | `che_delilas` | 1400 |
+| 11 | | | | | `gi_delilas` | 1800 |
+| 12 | | | | | `zora` | 3000 |
+| 13 | | | | | `jette` | 5000 |
+| **Sum** | | **818** | | **1532** | | **13830** |
+
+The points are not in the waves files: LegaiaStudio rewrites a waves file with the fields it knows, so extra fields
+would be lost on the next save. They go with the rest of each course's data (name, stars, kind, level, waves file) in
+the course list of the part 3 actor.
+
+**Boss course** (ours, not in the original; the hard one, 15 rounds): `caruban`, `songi_1st`, `zeto`, `berserker`,
+`xain`, `van_saryu`, `dohati`, `gaza_sim_seru` (the second Gaza), `che_delilas`, `lu_delilas`, `gi_delilas`, `zora`,
+`jette`, `cort` (not the Juggernaut), `lapis`. It has no points in the original: they come with our own score system
+(part 7). Its plate is dark red steel; selected, it catches fire on all four sides, over its edges with the centre
+left clear (short dense tongues, taller on top, yellow core and red tips, a warm halo and sparks), its rim glows white-hot and embers creep in from
+the edges. The flame noise comes from the VFX Lab's `AnimeAura` shader.
 
 ### Part 2 — The enemies in the game · **Done**
 
@@ -99,6 +134,8 @@ fights can be played without them.
 
 ### Part 3 — C++: the Muscle Dome on the WebUI and in the map · Open
 
+- `AJRPGBattleWaves::GetWavesFilePath`: when the file is not in the project's `Content`, look in the plugin's
+  (`Content/Data/Waves/md_*.json` ship with the plugin), like the DataTables fall back to `/JRPGFramework/Data/`.
 - Keep the ranking in the save: one entry `{course, fighter, points}` per **cleared** course (a game over records
   nothing), sent to the UI with `ranks`.
 - `UWebUISubsystem`: Blueprint node `OpenMuscleDome`, state `EJRPGUIState::MuscleDomeOpen` (at the end of the enum), the
@@ -154,8 +191,9 @@ fights can be played without them.
 - The map BeginPlay: Set View Target with Blend to the wall camera, `InitializeUIShell`, `OpenMuscleDome`.
 - Check that the Battle Arena works with no field character (the arena hides and freezes the field party; untested with
   none), and that the camera returns to the wall after each fight.
-- The build: a Project Launcher profile that cooks only this map and starts on it, plus `Data/Waves` in
-  *Additional Non-Asset Directories to Package*.
+- The build: a Project Launcher profile that cooks only this map and starts on it. The waves JSON must be staged:
+  `Data/Waves` in *Additional Non-Asset Directories to Package* covers the project's folder; check that the plugin's
+  `Content/Data/Waves` is staged too (or stage it the same way).
 - Set up and check the map through the Unreal MCP (after the plugin build).
 
 ### Part 7 — Balance: levels, HP recovery and our own score · Open
@@ -192,3 +230,7 @@ fights can be played without them.
 - 2026-12-21: a Rankings card between Multiplayer and Options. Local scores only (character name and points) until
   multiplayer brings online ones; an All tab first, most points on top, then one tab per course; Custom does not count.
 - 2026-12-21: only a cleared course enters the ranking; a game over records nothing.
+- 2026-12-21: the Boss course is 15 story bosses (Caruban to Lapis, list in part 1); it is the hard course, with a
+  red plate that catches fire when selected.
+- 2026-12-21: the course waves files live in the repository (`Content/Data/Waves/`), so the system always knows where
+  they are.
