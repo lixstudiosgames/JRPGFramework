@@ -1,0 +1,76 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/SaveGame.h"
+#include "JRPGMuscleDomeSave.generated.h"
+
+/** Uma corrida completa no ranking (game over não entra). */
+USTRUCT(BlueprintType)
+struct JRPGFRAMEWORK_API FJRPGMuscleDomeRank
+{
+	GENERATED_BODY()
+
+	/** A key do curso (FJRPGMuscleDomeCourse::Key). */
+	UPROPERTY(SaveGame, BlueprintReadOnly, Category = "JRPG|Muscle Dome")
+	FName Course;
+
+	/** A key do lutador no DT_Characters. */
+	UPROPERTY(SaveGame, BlueprintReadOnly, Category = "JRPG|Muscle Dome")
+	FName Fighter;
+
+	UPROPERTY(SaveGame, BlueprintReadOnly, Category = "JRPG|Muscle Dome")
+	int32 Points = 0;
+
+	/** Quando foi (UTC). */
+	UPROPERTY(SaveGame, BlueprintReadOnly, Category = "JRPG|Muscle Dome")
+	FDateTime Date;
+
+	/** Único por corrida: a mesma entrada copiada duas vezes no arquivo conta uma vez só. */
+	UPROPERTY(SaveGame, BlueprintReadOnly, Category = "JRPG|Muscle Dome")
+	FGuid Id;
+
+	/** HMAC-SHA1 (hex) dos campos acima. Mexeu em qualquer um, a entrada é descartada no load. */
+	UPROPERTY(SaveGame)
+	FString Signature;
+};
+
+/**
+ * UJRPGMuscleDomeSave
+ * O save do Muscle Dome, num slot só dele ("MuscleDome"): nunca toca nos slots da história (JRPGSave_N). Guarda o
+ * ranking local e o idioma escolhido nas opções do modo.
+ *
+ * O arquivo é binário (USaveGame) e cada entrada do ranking é assinada (Sign): editar os pontos, o curso ou o lutador
+ * invalida a assinatura. A chave junta um sal do plugin com o segredo do projeto (AJRPGMuscleDome::RankingSecret), que
+ * fica no mapa do jogo e não no código público. Não é à prova de quem desmonta o executável; é contra quem abre o arquivo
+ * e troca um número.
+ */
+UCLASS()
+class JRPGFRAMEWORK_API UJRPGMuscleDomeSave : public USaveGame
+{
+	GENERATED_BODY()
+
+public:
+	static constexpr const TCHAR* SlotName = TEXT("MuscleDome");
+
+	UPROPERTY(SaveGame)
+	int32 Version = 1;
+
+	/** O código do idioma ('en', 'pt'...); vazio = o padrão da UI. */
+	UPROPERTY(SaveGame)
+	FString Language;
+
+	UPROPERTY(SaveGame)
+	TArray<FJRPGMuscleDomeRank> Ranks;
+
+	/** A assinatura de uma entrada com esse segredo (o do projeto; vazio também assina, só que fraco). */
+	static FString Sign(const FJRPGMuscleDomeRank& Rank, const FString& Secret);
+
+	/** A assinatura bate com os campos. */
+	static bool IsSigned(const FJRPGMuscleDomeRank& Rank, const FString& Secret);
+
+	/** O save do disco, ou um novo se não há (ou se o arquivo não é um save do Muscle Dome). */
+	static UJRPGMuscleDomeSave* LoadOrCreate();
+
+	/** Grava no slot. False se o disco recusou. */
+	bool Write();
+};

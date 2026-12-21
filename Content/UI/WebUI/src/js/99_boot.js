@@ -37,7 +37,7 @@ window.triggerAnimateOutAndClose = function () {
             JRPGBattle.handleInput('cancel');
             break;
         case 'muscledome_open':
-            // Escape é o Cancel: na escolha de curso sai do Muscle Dome; nas animações é ignorado
+            // Escape é o Cancel (volta da escolha de lutador, fecha os painéis); o menu não tem saída
             JRPGMuscleDome.handleInput('cancel');
             break;
         case 'main_menu':

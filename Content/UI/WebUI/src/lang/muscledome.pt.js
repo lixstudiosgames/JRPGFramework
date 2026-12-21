@@ -58,4 +58,5 @@
     hint_change: 'Mudar',
     hint_skip: 'Pular',
     hint_browse: 'Navegar',
+    hint_back: 'Voltar',
 };

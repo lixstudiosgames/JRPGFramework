@@ -1432,6 +1432,10 @@ void UWebUISubsystem::HandleUIStateChangedFromJS(const FString& State)
 	{
 		NewState = EJRPGUIState::SaveLoadOpen;
 	}
+	else if (State == TEXT("muscledome_open"))
+	{
+		NewState = EJRPGUIState::MuscleDomeOpen;
+	}
 	else
 	{
 		UE_LOG(LogTemp, Warning, TEXT("WebUISubsystem: onuistatechanged('%s') não reconhecido — ignorado."), *State);
@@ -1823,6 +1827,7 @@ const TCHAR* UWebUISubsystem::UIStateToJS(EJRPGUIState State)
 	case EJRPGUIState::ShopOpen:       return TEXT("shop_open");
 	case EJRPGUIState::MainMenuOpen:   return TEXT("main_menu");
 	case EJRPGUIState::BattleOpen:     return TEXT("battle_open");
+	case EJRPGUIState::MuscleDomeOpen: return TEXT("muscledome_open");
 	case EJRPGUIState::HudOnly:
 	default:                           return TEXT("hud_only");
 	}
@@ -2084,6 +2089,38 @@ void UWebUISubsystem::CloseBattleUI()
 	// O C++ fecha na hora (a rodada vai tocar): o JS só esconde a seção e não chama closemenu de volta
 	DispatchJS(TEXT("JRPGBattle.close();"));
 	HandleCloseRequestFromJS();
+}
+
+bool UWebUISubsystem::CallMuscleDome(const FString& JSCall)
+{
+	if (JSCall.IsEmpty())
+	{
+		return false;
+	}
+	if (CurrentState != EJRPGUIState::MuscleDomeOpen)
+	{
+		if (CurrentState != EJRPGUIState::HudOnly)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("WebUISubsystem: Muscle Dome '%s' ignorado — estado atual '%s' não permite abrir."),
+				*JSCall, UIStateToJS(CurrentState));
+			return false;
+		}
+		if (!EnsureShellWidget())
+		{
+			return false;
+		}
+		// A seção se abre sozinha no JS (ensureOpen) com a primeira tela que chega
+		ApplyUIFocus();
+		SetStateInternal(EJRPGUIState::MuscleDomeOpen);
+	}
+	DispatchJS(FString::Printf(TEXT("if (window.JRPGMuscleDome) { JRPGMuscleDome.%s; }"), *JSCall));
+	return true;
+}
+
+void UWebUISubsystem::HandleMuscleDomeFromJS(const FString& Action, const FString& A, const FString& B)
+{
+	// Sem filtro de estado aqui: o 'round_done' chega depois do closemenu (já em hud_only). Quem confere a fase é o ator.
+	OnMuscleDomeAction.Broadcast(Action, A, B);
 }
 
 void UWebUISubsystem::CallBattleHUD(const FString& JSCall)

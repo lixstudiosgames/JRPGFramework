@@ -132,26 +132,46 @@ the edges. The flame noise comes from the VFX Lab's `AnimeAura` shader.
 Every opponent is already imported: models, battle animations and sounds. Only their effects (VFX) are missing, and the
 fights can be played without them.
 
-### Part 3 — C++: the Muscle Dome on the WebUI and in the map · Open
+### Part 3 — C++: the Muscle Dome on the WebUI and in the map · **Written, waiting for the build**
 
-- `AJRPGBattleWaves::GetWavesFilePath`: when the file is not in the project's `Content`, look in the plugin's
-  (`Content/Data/Waves/md_*.json` ship with the plugin), like the DataTables fall back to `/JRPGFramework/Data/`.
-- Keep the ranking in the save: one entry `{course, fighter, points}` per **cleared** course (a game over records
-  nothing), sent to the UI with `ranks`.
-- `UWebUISubsystem`: Blueprint node `OpenMuscleDome`, state `EJRPGUIState::MuscleDomeOpen` (at the end of the enum), the
-  `onmuscledome` bridge (the actions in [WEBUI_API.md](Guides/WEBUI_API.md#muscle-dome)), and where the language
-  choice is saved.
-- `AJRPGMuscleDome` (placed in the map): the courses (name, stars, kind, waves file, level), the arena, the chain menu →
-  character → round card → fight → tally → next round, the course end, and defeat → game over → menu. It reuses
-  `AJRPGBattleWaves` for the fights.
-- The course's level and bonus per fighter (part 7). Master and Boss raise the level cap (`SetMaxLevel`) and the stat caps
-  (`SetStatCap`: HP 99999, the rest 9999) for the run and put them back after; the bonus multiplies HP, ATK, UDF, LDF and
-  SPD. Send both, and the fighters' `traits`, to the UI. The battle HUD must show five-digit HP.
-- Solo party: the picked character alone in the party at the course level, bare (no equipment, no accessories), HP / MP /
-  SP full at the course start. No items and no magic in the fight.
-- No rewards in the dome: no EXP, no level gain, no gold, and no victory results screen (the tally replaces it).
-- Between fights the UI goes back to `hud_only`, since the battle menu only opens from there.
-- One plugin build for the whole part; then check the look in Ultralight (part 0's risk).
+The code is in; nothing has been compiled or played yet (one plugin build for the whole part, then the checks below).
+
+- **`AJRPGMuscleDome`** (`Source/.../MuscleDome/`), placed in the mode's map. Opens the menu on play (`bOpenOnBeginPlay`,
+  `OpenMenu`) and drives each run: `'start'` → round card → fight → tally → next round → course clear or game over →
+  menu. Every action from the JS is checked against the run's phase and the round number (rule 22); the rest is refused.
+  - `Courses`: key, kind, stars, waves file, points per round, level and bonus per fighter, `bRaiseStatCaps`. The
+    defaults are the four courses with the part 7 levels and bonuses, and Custom (dimmed).
+  - `Fighters` (Vahn, Noa, Gala), `RaSeruLevel` (1, as the simulator), `Waves` / `Arena` / `BattleMusic`, `AfterFightDelay`.
+  - The fights run on an `AJRPGBattleWaves`: the one in `Waves` (with `bAutoStart` off) or one it spawns.
+- **The fighter**: the story party is kept at the start of the run and comes back at its end (also when play stops mid-run),
+  with the level cap and the stat caps. During the run the party is the fighter alone, rebuilt from `DT_Characters` up
+  to the course level (`SetMaxLevel` past 99 when needed), with the course bonus on HP, ATK, UDF, LDF and SPD; Master
+  and Boss raise the caps to HP 99999 and 9999 for the rest (AGL stays 280). No equipment, every Art of the hero, the
+  Ra-Seru at level 1, full HP and MP, no AP.
+- **Between rounds** (the original's `FUN_801D1184`): the round, turns and outcome rows heal the fighter, the round's points
+  add up. Turns = the battle's round count. The outcome index (`[8, 12, 4, 2]`) is not decoded in the RE yet: every win
+  uses 8%.
+- **No rewards**: `AJRPGBattleWaves::bNoRewards` → `FJRPGBattleSetup::bNoRewards` (no EXP, no Gold, no results screen).
+- **Waves files**: `AJRPGBattleWaves::ResolveWavesFilePath` tries the project's `Content`, then the plugin's.
+- **WebUI**: `EJRPGUIState::MuscleDomeOpen`, `UWebUISubsystem::CallMuscleDome` (takes the focus from `hud_only`; a screen
+  that comes while the fight's UI is still closing waits and retries), and the `bridge.onmuscledome` callback
+  (`OnMuscleDomeAction`).
+- **Its own save** (`UJRPGMuscleDomeSave`, slot `MuscleDome`, never the story's `JRPGSave_N`): the ranking and the language.
+  Each ranking entry carries an id and an HMAC-SHA1 of its fields. On load an entry is dropped when its signature fails,
+  its course or fighter is unknown, its points are above the course's maximum (the sum of its table) or it repeats an id
+  already read. The key mixes a salt in the plugin with **`RankingSecret`**, set on the actor in the game's map: the
+  plugin's code is public, so the secret must live in the game project. It stops editing the file; it does not stop
+  someone who takes the executable apart. Up to `MaxRanksPerCourse` (50) per course, highest first.
+- **Boss points are provisional** (50 … 12000, 34800 in all) until our own score system (part 7).
+- The battle HUD shows five-digit HP and three-digit levels (checked in the browser).
+
+To check after the build:
+
+- Play the map: Welcome, plates, a Beginner run won and one lost; the tally numbers; the ranking after the clear and
+  after a restart of the game; the language kept.
+- The battle starts and ends from the dome; the input comes back to the UI after each fight.
+- Edit `Saved/SaveGames/MuscleDome.sav` (change a byte): the entry is dropped and the log says so.
+- A run stopped mid-way (Stop in PIE) leaves the story party and the caps as they were.
 
 ### Part 4 — WebUI: character pick, tally, final score, game over · **Done**
 
@@ -289,6 +309,8 @@ the level, the bonus seal and each fighter's strong and weak points ([WEBUI_API.
 - 2026-12-21: balance by buffing the fighter, never the opponents: a level per fighter and course, and for Master / Boss
   levels past 99 with raised caps (Boss adds a % bonus). Lapis stays as in the story. Targets 85 / 70 / 45 / 25%.
 - 2026-12-21: the fighter pick shows the level, the course bonus and the fighter's strong / weak points (icon + text).
+- 2026-12-21: the Muscle Dome saves in its own slot (`MuscleDome`), apart from the story's. Ranking entries are signed
+  (HMAC-SHA1 with the game's `RankingSecret`) and checked on load; a tampered entry is dropped.
 - 2026-12-21: score system instead of EXP. The end-of-fight screen shows the HP restored and the points; no level
   progression.
 - 2026-12-21: after the course the player picks Vahn, Noa or Gala; the pick fights alone at the course's level.

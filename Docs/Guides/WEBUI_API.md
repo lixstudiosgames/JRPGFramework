@@ -197,9 +197,10 @@ is the one part that talks back to the bridge.
 
 `98_muscledome.*`: the standalone Muscle Dome mode (`muscledome_open`; plan in [MUSCLE_DOME.md](../MUSCLE_DOME.md)). The
 section has **no background**: it is drawn over the camera that films a wall of the map, so the wall is the background.
-The stage is 480 tall and its width follows the screen (16:9 to 21:9). Opened only from `hud_only`. The C++ side is not
-wired yet: `bridge.onmuscledome` and the `EJRPGUIState` value do not exist; in the browser the bridge is offline and only
-logs.
+The stage is 480 tall and its width follows the screen (16:9 to 21:9). Opened only from `hud_only`. The C++ side is
+`AJRPGMuscleDome` (placed in the map): it calls the screens through `UWebUISubsystem::CallMuscleDome`, which takes the focus
+and enters `EJRPGUIState::MuscleDomeOpen` when the section is closed; each `release()` (before a fight) gives the input back
+with `closemenu`. In the browser the bridge is offline and only logs.
 
 Flow: Welcome → course plates (with **Multiplayer**, grey and never selectable, **Rankings** and **Options** in a row
 under them) →
@@ -243,7 +244,8 @@ no way out of the plates: the mode is the whole build. Cancel only steps back (f
 
 `roundCard`, `tally`, `courseClear`, `gameOver` and `menu` reopen the section themselves when it is closed.
 
-**JS → C++**, through `bridge.onmuscledome(action, a, b)`:
+**JS → C++**, through `bridge.onmuscledome(action, a, b)` (both arguments reach the C++ as text; `AJRPGMuscleDome` checks
+every one against the run's phase and refuses the rest):
 
 | Action | a, b | C++ answers with |
 |---|---|---|
@@ -260,8 +262,10 @@ registered language. `build_webui.py` puts `src/lang/` in the script before `src
 there.
 
 Input: left / right / up / down, confirm, cancel, and `tab_prev` / `tab_next` on the Rankings tabs (Q / E, LB / RB);
-keyboard locally in the JS (arrows / WASD, Enter / Space, Backspace, Q / E,
-Escape through `triggerAnimateOutAndClose`), the gamepad through `handleUIInput`. No mouse (`pointer-events: none`).
+keyboard locally in the JS (arrows / WASD, Enter / Space, Backspace or Escape, Q / E; in the game Escape comes through
+`triggerAnimateOutAndClose`), the gamepad through `handleUIInput`. No mouse (`pointer-events: none`). Cancel goes back from
+the fighter pick to the plates (the course stays selected) and closes Rankings and Options; the hint bar shows **Back** on
+those three. The plates have no way out.
 Sounds: `Next` / `Select` / `Cancel`, plus `SFX_MD_Hit`, `SFX_MD_TallyCoin`, `SFX_MD_TallyCoinLast`, `VO_MD_Welcome`,
 `VO_MD_Round_01`..`16` (no voice past 16), `VO_MD_Fight` and `VO_MD_GameOver` in `Content/UI/SFX`. The voice lengths are
 in `VO_MS` (the JS cannot hear when a sound ends). Fonts `Anton`, `Bungee`, `Kaushan Script` (`download_fonts.py`; a

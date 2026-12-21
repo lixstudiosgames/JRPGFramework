@@ -1,0 +1,217 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "Battle/BattleTypes.h"
+#include "Party/JRPGPartyTypes.h"
+#include "MuscleDome/JRPGMuscleDomeSave.h"
+#include "JRPGMuscleDome.generated.h"
+
+class AJRPGBattleArena;
+class AJRPGBattleWaves;
+class UBillboardComponent;
+
+UENUM(BlueprintType)
+enum class EJRPGMuscleDomeCourseKind : uint8
+{
+	/** Curso comum: as estrelas na placa. */
+	Plain,
+	/** O curso dos chefes: a placa de aço em brasa (caveira). */
+	Boss,
+	/** Montado pelo jogador: a placa apagada, ainda não escolhível. */
+	Custom
+};
+
+/** Um curso do Muscle Dome: a placa, as lutas (o arquivo de ondas), os pontos e o reforço de cada lutador. */
+USTRUCT(BlueprintType)
+struct JRPGFRAMEWORK_API FJRPGMuscleDomeCourse
+{
+	GENERATED_BODY()
+
+	/** A key ('beginner'): o nome na placa vem do idioma (course_<key>) e o ranking guarda por ela. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Muscle Dome")
+	FName Key;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Muscle Dome")
+	EJRPGMuscleDomeCourseKind Kind = EJRPGMuscleDomeCourseKind::Plain;
+
+	/** As estrelas da placa de um curso comum. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Muscle Dome", meta = (ClampMin = "0", ClampMax = "5"))
+	int32 Stars = 1;
+
+	/** As ondas, um inimigo por round (AJRPGBattleWaves::WavesFile: o do projeto, senão o do plugin). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Muscle Dome")
+	FString WavesFile;
+
+	/** Os pontos de cada round vencido, na ordem (a tabela do original nos cursos dele). Faltando, o round vale 0. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Muscle Dome")
+	TArray<int32> Points;
+
+	/** O level de cada lutador neste curso (key do DT_Characters). Sem a linha, o lutador entra no level 1. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Muscle Dome")
+	TMap<FName, int32> Levels;
+
+	/** O reforço em % no HP, ATK, UDF, LDF e SPD de cada lutador (0 ou sem a linha = nenhum). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Muscle Dome")
+	TMap<FName, int32> Bonus;
+
+	/** Sobe os tetos de atributo durante o curso: HP 99999, os outros 9999 (a AGL fica em 280). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Muscle Dome")
+	bool bRaiseStatCaps = false;
+
+	/** Os rounds de um curso sem arquivo de ondas (o Custom), só para a placa. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Muscle Dome", meta = (ClampMin = "1"))
+	int32 RoundsWithoutWaves = 8;
+};
+
+/**
+ * AJRPGMuscleDome
+ * O modo Muscle Dome (Docs/MUSCLE_DOME.md): arraste para o mapa do modo. Abre o menu da WebUI (98_muscledome) e conduz
+ * cada corrida: curso → lutador → cartão do round → luta → contagem → próximo round; no fim, o placar e de volta ao menu;
+ * na derrota, game over e o menu. As lutas são de um AJRPGBattleWaves (o de Waves, ou um criado aqui).
+ *
+ * O lutador entra sozinho, no level do curso, com o reforço do curso, sem equipamento, com todas as Arts dele e o Ra-Seru
+ * no level 1. A party da história é guardada no começo da corrida e volta no fim (e os tetos de level e atributo também).
+ * As lutas não pagam nada (sem EXP, Gold ou tela de resultados): a contagem do Muscle Dome as substitui.
+ *
+ * O ranking e o idioma ficam no save próprio do modo (UJRPGMuscleDomeSave, slot "MuscleDome"), com cada entrada
+ * assinada. Defina RankingSecret no mapa do jogo: é ele que impede alguém de reassinar um ranking editado.
+ */
+UCLASS(Blueprintable)
+class JRPGFRAMEWORK_API AJRPGMuscleDome : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	AJRPGMuscleDome();
+
+#if WITH_EDITORONLY_DATA
+	UPROPERTY()
+	TObjectPtr<UBillboardComponent> EditorIcon;
+#endif
+
+	/** Os cursos, na ordem das placas. O padrão: Beginner, Expert, Master e Boss (os levels da parte 7) e o Custom. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Muscle Dome")
+	TArray<FJRPGMuscleDomeCourse> Courses;
+
+	/** Os lutadores da escolha (keys do DT_Characters); a foto da UI é images/<key em minúsculas>.png. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Muscle Dome")
+	TArray<FName> Fighters;
+
+	/** O level do Ra-Seru do lutador (1 = o primeiro; o simulador da parte 7 balanceou com ele). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Muscle Dome", meta = (ClampMin = "0"))
+	int32 RaSeruLevel = 1;
+
+	/** Quem roda as lutas. Vazio = um AJRPGBattleWaves criado aqui, com a Arena e a música abaixo. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Muscle Dome")
+	TObjectPtr<AJRPGBattleWaves> Waves;
+
+	/** A arena das lutas (só com Waves vazio). Vazia = a arena escolhida pela posição deste ator. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Muscle Dome")
+	TObjectPtr<AJRPGBattleArena> Arena;
+
+	/** A música das lutas (só com Waves vazio): RowName no DT_BattleMusic. None = a automática. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Muscle Dome")
+	FName BattleMusic;
+
+	/** Abre o menu sozinho ao dar play (com o "Welcome to the Muscle Dome!"). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Muscle Dome")
+	bool bOpenOnBeginPlay = true;
+
+	/** Espera antes de abrir o menu ao dar play (o shell da WebUI carregando). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Muscle Dome", meta = (ClampMin = "0.0"))
+	float OpenDelay = 0.5f;
+
+	/** Espera entre o fim da luta e a contagem (ou o game over): a cena da luta ainda está saindo. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Muscle Dome", meta = (ClampMin = "0.0"))
+	float AfterFightDelay = 1.5f;
+
+	/**
+	 * O segredo do ranking: entra na chave que assina cada pontuação. Defina no mapa do jogo (fica no projeto, fora do
+	 * repositório público do plugin) e não troque depois de lançar: trocar invalida os rankings já gravados.
+	 */
+	UPROPERTY(EditAnywhere, Category = "Muscle Dome|Ranking", meta = (PasswordField = true))
+	FString RankingSecret;
+
+	/** Quantas corridas o ranking guarda por curso (as de mais pontos). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Muscle Dome|Ranking", meta = (ClampMin = "1"))
+	int32 MaxRanksPerCourse = 50;
+
+	/** Abre o menu do Muscle Dome (as placas). Ignorado com uma corrida em andamento. */
+	UFUNCTION(BlueprintCallable, Category = "JRPG|Muscle Dome")
+	void OpenMenu(bool bWithIntro = true);
+
+	/** Há uma corrida em andamento (do 'start' até voltar ao menu). */
+	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "JRPG|Muscle Dome")
+	bool IsRunActive() const { return bRunActive; }
+
+	/** O ranking válido (o que o save tinha, sem as entradas adulteradas, mais as corridas desta sessão). */
+	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "JRPG|Muscle Dome")
+	TArray<FJRPGMuscleDomeRank> GetRanks() const;
+
+	/** O máximo de pontos de um curso (a soma da tabela): pontuação acima disso no save é descartada. */
+	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "JRPG|Muscle Dome")
+	int32 GetCourseMaxPoints(FName CourseKey) const;
+
+protected:
+	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+
+private:
+	enum class EPhase : uint8 { Closed, Menu, RoundCard, Fighting, Tally, Result };
+
+	void HandleUIAction(const FString& Action, const FString& A, const FString& B);
+	UFUNCTION()
+	void HandleBattleEnded(EJRPGBattleResult Result);
+
+	bool StartRun(int32 CourseIndex, int32 FighterIndex);
+	bool BuildFighter(const FJRPGMuscleDomeCourse& Course, FName Fighter);
+	void StartFight();
+	void ShowTally();
+	void NextRoundOrClear();
+	void RecordRank();
+	void EndRun();
+
+	/** Chama JRPGMuscleDome.<JSCall>; se a UI ainda não pode abrir (a luta fechando), tenta de novo por alguns segundos. */
+	void ShowScreen(const FString& JSCall);
+	void RetryScreen();
+
+	void LoadSave();
+	void SaveLanguage(const FString& Code);
+	AJRPGBattleWaves* GetWaves() const;
+	int32 CountRounds(const FJRPGMuscleDomeCourse& Course) const;
+	FString BuildOpenPayloadJS(bool bWithIntro) const;
+	FString BuildRanksJS() const;
+	const FJRPGMuscleDomeCourse* FindCourse(FName Key) const;
+	bool IsKnownFighter(FName Key) const;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UJRPGMuscleDomeSave> Save;
+
+	/** O Waves criado aqui (com Waves vazio). */
+	UPROPERTY(Transient)
+	TObjectPtr<AJRPGBattleWaves> OwnWaves;
+
+	EPhase Phase = EPhase::Closed;
+	bool bRunActive = false;
+	bool bCleared = false;
+	int32 CourseIndex = -1;
+	FName Fighter;
+	int32 Round = 0;
+	int32 Rounds = 0;
+	int32 Total = 0;
+
+	/** A contagem do round vencido, montada no fim da luta e mostrada depois do AfterFightDelay. */
+	FString PendingTallyJS;
+
+	/** O que a corrida mexeu e volta no fim: a party da história, o teto de level e os tetos de atributo. */
+	TArray<FJRPGPartyMember> SavedRoster;
+	int32 SavedMaxLevel = 0;
+	TMap<FName, int32> SavedStatCaps;
+
+	FString PendingScreenJS;
+	int32 ScreenRetries = 0;
+	FTimerHandle ScreenTimer;
+	FTimerHandle FightTimer;
+	FDelegateHandle UIActionHandle;
+};

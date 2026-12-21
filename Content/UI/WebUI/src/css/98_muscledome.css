@@ -283,6 +283,9 @@
         var(--md-speck) 0 0 / 160px, linear-gradient(#5f5a54, #2f2b28);
 }
 #md-hint svg { width: 9px; height: 9px; fill: currentColor; vertical-align: 1px; }
+/* O "Voltar": separado por um traço */
+#md-hint .md-back { margin-left: 22px; padding-left: 22px; background: linear-gradient(#0d0a08, #0d0a08) 0 50% / 2px 14px no-repeat; }
+#md-hint .md-back svg { width: 12px; height: 12px; vertical-align: -1px; }
 #md-hint.md-on { display: block; }
 #md-hint .md-l { transform: rotate(180deg); }
 #md-hint .md-u { transform: rotate(-90deg); }

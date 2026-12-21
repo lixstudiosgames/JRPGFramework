@@ -56,9 +56,9 @@ public:
 #endif
 
 	/**
-	 * O JSON das ondas, relativo à pasta Content do projeto ("Data/Waves/muscle_dome.json").
-	 * Vazio = usar as propriedades abaixo. Para o JSON ir no build: Project Settings > Packaging >
-	 * Additional Non-Asset Directories to Package > Data/Waves.
+	 * O JSON das ondas, relativo à pasta Content do projeto ("Data/Waves/muscle_dome.json"); sem ele lá, o da pasta
+	 * Content do plugin (o Muscle Dome traz Data/Waves/md_*.json). Vazio = usar as propriedades abaixo. Para o JSON ir no
+	 * build: Project Settings > Packaging > Additional Non-Asset Directories to Package > Data/Waves.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Battle Waves")
 	FString WavesFile;
@@ -82,6 +82,10 @@ public:
 	/** As lutas mantêm a música que toca (FJRPGBattleSetup::bKeepCurrentMusic). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Battle Waves|Sound")
 	bool bKeepCurrentMusic = false;
+
+	/** As lutas não pagam nada: sem EXP, sem Gold e sem a tela de resultados (FJRPGBattleSetup::bNoRewards). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Battle Waves")
+	bool bNoRewards = false;
 
 	/** Começar sozinho ao dar play. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Battle Waves")
@@ -143,8 +147,11 @@ public:
 	UFUNCTION(CallInEditor, Category = "Battle Waves")
 	void ImportWavesFile();
 
-	/** O caminho completo do WavesFile no disco. */
-	FString GetWavesFilePath() const;
+	/** O caminho completo do WavesFile no disco: o do projeto, senão o do plugin (o do projeto se nenhum existe). */
+	FString GetWavesFilePath() const { return ResolveWavesFilePath(WavesFile); }
+
+	/** O caminho completo de um arquivo de ondas relativo à pasta Content: o do projeto, senão o do plugin. */
+	static FString ResolveWavesFilePath(const FString& RelativePath);
 
 protected:
 	virtual void BeginPlay() override;

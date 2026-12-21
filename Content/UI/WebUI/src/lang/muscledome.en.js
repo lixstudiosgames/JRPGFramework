@@ -62,4 +62,5 @@
     hint_change: 'Change',
     hint_skip: 'Skip',
     hint_browse: 'Browse',
+    hint_back: 'Back',
 };

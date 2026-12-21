@@ -7,6 +7,7 @@
 #include "Engine/GameInstance.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
+#include "Interfaces/IPluginManager.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Serialization/JsonReader.h"
@@ -104,9 +105,23 @@ void AJRPGBattleWaves::EndPlay(const EEndPlayReason::Type EndPlayReason)
 // JSON
 // ---------------------------------------------------------------------------------------------
 
-FString AJRPGBattleWaves::GetWavesFilePath() const
+FString AJRPGBattleWaves::ResolveWavesFilePath(const FString& RelativePath)
 {
-	return FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectContentDir(), WavesFile));
+	const FString InProject = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectContentDir(), RelativePath));
+	if (FPaths::FileExists(InProject))
+	{
+		return InProject;
+	}
+	// As ondas que vêm com o plugin (as do Muscle Dome), como as DataTables caem para /JRPGFramework/Data/
+	if (const TSharedPtr<IPlugin> Plugin = IPluginManager::Get().FindPlugin(TEXT("JRPGFramework")))
+	{
+		const FString InPlugin = FPaths::ConvertRelativePathToFull(FPaths::Combine(Plugin->GetContentDir(), RelativePath));
+		if (FPaths::FileExists(InPlugin))
+		{
+			return InPlugin;
+		}
+	}
+	return InProject;
 }
 
 bool AJRPGBattleWaves::LoadWavesFile(FString& OutError)
@@ -256,6 +271,7 @@ bool AJRPGBattleWaves::StartWave(int32 WaveIndex)
 	Setup.FormationAdvantage = 0;
 	Setup.BattleMusic = BattleMusic;
 	Setup.bKeepCurrentMusic = bKeepCurrentMusic;
+	Setup.bNoRewards = bNoRewards;
 	const AActor* Where = Arena ? static_cast<const AActor*>(Arena.Get()) : this;
 	Setup.Location = Where->GetActorLocation();
 	Setup.FacingYaw = Where->GetActorRotation().Yaw;

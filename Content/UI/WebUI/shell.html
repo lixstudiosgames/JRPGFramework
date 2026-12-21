@@ -6276,6 +6276,9 @@ html.kbd-mode #screen-dev * {
         var(--md-speck) 0 0 / 160px, linear-gradient(#5f5a54, #2f2b28);
 }
 #md-hint svg { width: 9px; height: 9px; fill: currentColor; vertical-align: 1px; }
+/* O "Voltar": separado por um traço */
+#md-hint .md-back { margin-left: 22px; padding-left: 22px; background: linear-gradient(#0d0a08, #0d0a08) 0 50% / 2px 14px no-repeat; }
+#md-hint .md-back svg { width: 12px; height: 12px; vertical-align: -1px; }
 #md-hint.md-on { display: block; }
 #md-hint .md-l { transform: rotate(180deg); }
 #md-hint .md-u { transform: rotate(-90deg); }
@@ -7729,6 +7732,10 @@ html.kbd-mode #screen-dev * {
             <symbol id="md-i-bal" viewBox="0 0 24 24">
                 <path d="M11 2h2v2.3l6.6 1.9-.5 1.6-.6-.2 3 6.4c0 2-1.7 3.2-3.6 3.2s-3.6-1.2-3.6-3.2l2.9-6.9-4.2-1.2V19h4.5v2.5h-11V19H11V5.9L6.8 7.1l2.9 6.9c0 2-1.7 3.2-3.6 3.2S2.5 16 2.5 14l3-6.4-.6.2-.5-1.6L11 4.3zm-4.9 7.2L4.5 13.4h3.2zm11.8 0l-1.6 4.2h3.2z"/>
             </symbol>
+            <!-- O "Voltar" da dica: a seta que dá a volta -->
+            <symbol id="md-i-back" viewBox="0 0 24 24">
+                <path d="M9.5 3.5L2 10l7.5 6.5V12h5.2c2.9 0 4.8 1.9 4.8 4.4 0 2.2-1.6 3.9-4 4.1v2.5c4-.2 6.5-3.1 6.5-6.6 0-3.9-3-6.9-7.3-6.9H9.5z"/>
+            </symbol>
             <symbol id="md-i-tri" viewBox="0 0 10 10">
                 <path d="M2 1l7 4-7 4z"/>
             </symbol>
@@ -7863,6 +7870,7 @@ html.kbd-mode #screen-dev * {
     hint_change: 'Change',
     hint_skip: 'Skip',
     hint_browse: 'Browse',
+    hint_back: 'Back',
 };
 ;
 // ==== muscledome.pt.js ====
@@ -7926,6 +7934,7 @@ html.kbd-mode #screen-dev * {
     hint_change: 'Mudar',
     hint_skip: 'Pular',
     hint_browse: 'Navegar',
+    hint_back: 'Voltar',
 };
 ;
 // ==== 00_core.js ====
@@ -14152,10 +14161,12 @@ window.JRPGMuscleDome = (function () {
     const icon = (id, cls) => `<svg${cls ? ` class="${cls}"` : ''}><use href="#${id}"/></svg>`;
     const ARROWS = { l: ['md-i-tri', 'md-l'], r: ['md-i-tri', ''], u: ['md-i-tri', 'md-u'], d: ['md-i-tri', 'md-d'] };
 
-    function setHint(dirs, key) {
+    // back: mostra também o "Voltar" (o cancelar: B, Esc ou Backspace)
+    function setHint(dirs, key, back) {
         const h = el('md-hint');
         if (!key) { h.classList.remove('md-on'); return; }
-        h.innerHTML = dirs.split('').map((c) => icon(ARROWS[c][0], ARROWS[c][1])).join(' ') + ' ' + T(key);
+        h.innerHTML = `<span>${dirs.split('').map((c) => icon(ARROWS[c][0], ARROWS[c][1])).join(' ')} ${T(key)}</span>` +
+            (back ? `<span class="md-back">${icon('md-i-back', '')} ${T('hint_back')}</span>` : '');
         h.classList.add('md-on');
     }
 
@@ -14634,7 +14645,7 @@ window.JRPGMuscleDome = (function () {
         if (myRun !== run) return;
         if (fsel >= fplates.length) fsel = 0;
         renderFighterSel();
-        setHint('lr', 'hint_choose');
+        setHint('lr', 'hint_choose', true);
         phase = 'fighter';
     }
 
@@ -14725,7 +14736,7 @@ window.JRPGMuscleDome = (function () {
     }
 
     function ranksHint(list) {
-        setHint(list.length > RANK_ROWS ? 'lrud' : 'lr', 'hint_browse');
+        setHint(list.length > RANK_ROWS ? 'lrud' : 'lr', 'hint_browse', true);
     }
 
     async function openRanks() {
@@ -14793,7 +14804,7 @@ window.JRPGMuscleDome = (function () {
 
     function renderOptionSel() {
         optRows.forEach((r, i) => r.classList.toggle('md-sel', i === osel));
-        setHint(osel === 0 ? 'udlr' : 'ud', osel === 0 ? 'hint_change' : 'hint_choose');
+        setHint(osel === 0 ? 'udlr' : 'ud', osel === 0 ? 'hint_change' : 'hint_choose', true);
     }
 
     async function openOptions() {
@@ -15165,11 +15176,12 @@ window.JRPGMuscleDome = (function () {
         }
     };
 
-    // --- Teclado local (mesmas ações semânticas do controle, que o C++ traduz; Escape chega pelo 99_boot.js) ---
+    // --- Teclado local (mesmas ações semânticas do controle, que o C++ traduz). No jogo o Escape não chega aqui (o C++ o
+    // troca pelo triggerAnimateOutAndClose do 99_boot.js, que dá no mesmo cancelar); no navegador, chega ---
     const KEYS = {
         ArrowUp: 'up', w: 'up', W: 'up', ArrowDown: 'down', s: 'down', S: 'down',
         ArrowLeft: 'left', a: 'left', A: 'left', ArrowRight: 'right', d: 'right', D: 'right',
-        Enter: 'confirm', ' ': 'confirm', Backspace: 'cancel',
+        Enter: 'confirm', ' ': 'confirm', Backspace: 'cancel', Escape: 'cancel',
         q: 'tab_prev', Q: 'tab_prev', e: 'tab_next', E: 'tab_next',
     };
     window.addEventListener('keydown', (event) => {
@@ -15221,7 +15233,7 @@ window.triggerAnimateOutAndClose = function () {
             JRPGBattle.handleInput('cancel');
             break;
         case 'muscledome_open':
-            // Escape é o Cancel: na escolha de curso sai do Muscle Dome; nas animações é ignorado
+            // Escape é o Cancel (volta da escolha de lutador, fecha os painéis); o menu não tem saída
             JRPGMuscleDome.handleInput('cancel');
             break;
         case 'main_menu':

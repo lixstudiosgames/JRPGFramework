@@ -275,11 +275,16 @@ in Phase 3.
 `AJRPGBattleWaves` runs fights in a row. Drag one into the map:
 
 - `WavesFile`: the JSON with the waves, relative to the project's `Content` folder —
-  `Data/Waves/muscle_dome.json`. It is read **on every play**: edit in the Studio, save, play.
-  Empty, the actor uses the `Waves` / `Party` properties in the Details panel. "Import Waves
-  File" copies the file into those properties (saved with the map).
+  `Data/Waves/muscle_dome.json`. Not there, the plugin's `Content` folder is tried (the Muscle Dome
+  courses ship there: `Data/Waves/md_*.json`). It is read **on every play**: edit in the Studio,
+  save, play. Empty, the actor uses the `Waves` / `Party` properties in the Details panel. "Import
+  Waves File" copies the file into those properties (saved with the map).
 - `Arena`: where. Empty = the arena picked from the actor's position.
 - `bAutoStart`.
+- `bNoRewards`: the fights pay nothing (no EXP, no Gold, no results screen).
+
+The real Muscle Dome mode is `AJRPGMuscleDome` ([MUSCLE_DOME.md](../MUSCLE_DOME.md)): it drives one of
+these (its own, or the one in its `Waves` field, with `bAutoStart` off) wave by wave.
 
 Winning a wave calls the next one; losing, escaping or aborting stops them. It runs on the
 field GameMode: the party stands in the ring between waves.

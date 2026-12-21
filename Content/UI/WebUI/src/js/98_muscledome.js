@@ -169,10 +169,12 @@ window.JRPGMuscleDome = (function () {
     const icon = (id, cls) => `<svg${cls ? ` class="${cls}"` : ''}><use href="#${id}"/></svg>`;
     const ARROWS = { l: ['md-i-tri', 'md-l'], r: ['md-i-tri', ''], u: ['md-i-tri', 'md-u'], d: ['md-i-tri', 'md-d'] };
 
-    function setHint(dirs, key) {
+    // back: mostra também o "Voltar" (o cancelar: B, Esc ou Backspace)
+    function setHint(dirs, key, back) {
         const h = el('md-hint');
         if (!key) { h.classList.remove('md-on'); return; }
-        h.innerHTML = dirs.split('').map((c) => icon(ARROWS[c][0], ARROWS[c][1])).join(' ') + ' ' + T(key);
+        h.innerHTML = `<span>${dirs.split('').map((c) => icon(ARROWS[c][0], ARROWS[c][1])).join(' ')} ${T(key)}</span>` +
+            (back ? `<span class="md-back">${icon('md-i-back', '')} ${T('hint_back')}</span>` : '');
         h.classList.add('md-on');
     }
 
@@ -651,7 +653,7 @@ window.JRPGMuscleDome = (function () {
         if (myRun !== run) return;
         if (fsel >= fplates.length) fsel = 0;
         renderFighterSel();
-        setHint('lr', 'hint_choose');
+        setHint('lr', 'hint_choose', true);
         phase = 'fighter';
     }
 
@@ -742,7 +744,7 @@ window.JRPGMuscleDome = (function () {
     }
 
     function ranksHint(list) {
-        setHint(list.length > RANK_ROWS ? 'lrud' : 'lr', 'hint_browse');
+        setHint(list.length > RANK_ROWS ? 'lrud' : 'lr', 'hint_browse', true);
     }
 
     async function openRanks() {
@@ -810,7 +812,7 @@ window.JRPGMuscleDome = (function () {
 
     function renderOptionSel() {
         optRows.forEach((r, i) => r.classList.toggle('md-sel', i === osel));
-        setHint(osel === 0 ? 'udlr' : 'ud', osel === 0 ? 'hint_change' : 'hint_choose');
+        setHint(osel === 0 ? 'udlr' : 'ud', osel === 0 ? 'hint_change' : 'hint_choose', true);
     }
 
     async function openOptions() {
@@ -1182,11 +1184,12 @@ window.JRPGMuscleDome = (function () {
         }
     };
 
-    // --- Teclado local (mesmas ações semânticas do controle, que o C++ traduz; Escape chega pelo 99_boot.js) ---
+    // --- Teclado local (mesmas ações semânticas do controle, que o C++ traduz). No jogo o Escape não chega aqui (o C++ o
+    // troca pelo triggerAnimateOutAndClose do 99_boot.js, que dá no mesmo cancelar); no navegador, chega ---
     const KEYS = {
         ArrowUp: 'up', w: 'up', W: 'up', ArrowDown: 'down', s: 'down', S: 'down',
         ArrowLeft: 'left', a: 'left', A: 'left', ArrowRight: 'right', d: 'right', D: 'right',
-        Enter: 'confirm', ' ': 'confirm', Backspace: 'cancel',
+        Enter: 'confirm', ' ': 'confirm', Backspace: 'cancel', Escape: 'cancel',
         q: 'tab_prev', Q: 'tab_prev', e: 'tab_next', E: 'tab_next',
     };
     window.addEventListener('keydown', (event) => {

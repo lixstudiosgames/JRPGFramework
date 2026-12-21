@@ -145,6 +145,11 @@ JRPGFramework/
 │   │   │                                           Owns the RULES: writes into the Party record,
 │   │   │                                           holds no state of its own
 │   │   │
+│   │   ├── MuscleDome/ 🟡                       ← THE STANDALONE MUSCLE DOME MODE (Docs/MUSCLE_DOME.md; not built yet)
+│   │   │   ├── JRPGMuscleDome.h 🟡              ← AJRPGMuscleDome: the courses, the run (menu → fighter → round card →
+│   │   │   │                                       fight → tally), the fighter's level and bonus, the ranking
+│   │   │   └── JRPGMuscleDomeSave.h 🟡          ← UJRPGMuscleDomeSave: its own slot ("MuscleDome"), signed ranking + language
+│   │   │
 │   │   ├── Arts/ ✅                             ← Phase 6; played in a fight with Phase 5
 │   │   │   ├── ArtsData.h ✅                    ← FJRPGArtData (DT_Arts row: buttons, AP gain/cost,
 │   │   │   │                                       clip, per-hit power and target, Sequence for
@@ -255,6 +260,7 @@ JRPGFramework/
 │       │                      Ultralight SDK headers never appear under Public/
 │       ├── Party/ ✅       (PartySubsystem.cpp ✅)
 │       ├── Status/ ✅      (StatusSubsystem.cpp ✅)
+│       ├── MuscleDome/ 🟡  (JRPGMuscleDome.cpp 🟡, JRPGMuscleDomeSave.cpp 🟡)
 │       ├── Arts/ ✅        (ArtsSubsystem.cpp ✅, JRPGArtsRules.cpp ✅, JRPGArtsValidator.cpp ✅,
 │       │                    JRPGArtSequence.cpp ✅, JRPGArtTester.cpp ✅)
 │       ├── Tests/ ✅       (JRPGArtsTests.cpp ✅ — the JRPG.Arts.* automation tests, no map;
