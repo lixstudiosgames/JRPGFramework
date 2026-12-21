@@ -353,12 +353,12 @@
 /* ---------- Escolha do lutador ---------- */
 #md-fighter-tag { top: 34px; font-size: 76px; line-height: 110px; }
 #md-fighter-tag .md-fx { transform: rotate(-2deg) skewX(-9deg); }
-#md-fighters { position: absolute; left: 0; right: 0; top: 156px; height: 290px; display: flex; justify-content: center; }
-.md-plate.md-fplate { width: 186px; height: 262px; margin: 0 16px; }
+#md-fighters { position: absolute; left: 0; right: 0; top: 152px; height: 290px; display: flex; justify-content: center; }
+.md-plate.md-fplate { width: 196px; height: 280px; margin: 0 14px; }
 .md-fplate .md-portrait {
-    width: 146px;
-    height: 146px;
-    margin: 22px auto 0;
+    width: 126px;
+    height: 126px;
+    margin: 18px auto 0;
     overflow: hidden;
     border-radius: 4px;
     box-shadow: 0 0 0 2px #0d0a08, 0 0 0 4px #6d655c, 0 0 0 6px #1b1511;
@@ -366,8 +366,41 @@
 }
 .md-fplate .md-portrait img { display: block; width: 100%; height: 100%; filter: grayscale(0.85) brightness(0.75); transition: filter 0.18s; }
 .md-fplate.md-sel .md-portrait img { filter: none; }
-.md-fplate .md-name { margin-top: 10px; }
-.md-fplate .md-count { margin-top: 0; color: #ffc27a; }
+.md-fplate .md-name { margin-top: 8px; }
+.md-fplate .md-count { margin-top: -2px; color: #ffc27a; }
+
+/* O selo do bônus do curso: uma etiqueta de brasa colada no canto do retrato, torta como o "Coming soon" */
+.md-fplate .md-bonus {
+    position: absolute;
+    right: 12px;
+    top: 12px;
+    transform: rotate(7deg);
+    padding: 3px 7px 2px;
+    text-align: center;
+    border-radius: 3px;
+    background: linear-gradient(170deg, #c7441d, #7e1d0c);
+    box-shadow: inset 0 0 0 1px #ffb070, 0 0 0 2px #1b0b06, 2px 3px 0 rgba(0, 0, 0, 0.6);
+}
+.md-fplate .md-bonus i { display: block; font: normal 8px/10px 'Bungee', sans-serif; color: #ffd9b0; letter-spacing: 1px; text-transform: uppercase; }
+.md-fplate .md-bonus b { display: block; font: 20px/22px 'Anton', sans-serif; color: #fff4dc; text-shadow: 0 2px 0 #3a0c04; }
+
+/* O forte e o fraco: plaquinhas parafusadas com ícone e texto; + em verde, - em vermelho, o neutro em âmbar */
+.md-fplate .md-traits { display: flex; justify-content: center; margin-top: 7px; }
+.md-trait {
+    display: flex;
+    align-items: center;
+    margin: 0 2px;
+    padding: 2px 5px 1px 4px;
+    border-radius: 3px;
+    background: #1d1916;
+    box-shadow: inset 0 0 0 1px #5d554d, 0 1px 0 rgba(0, 0, 0, 0.6);
+    white-space: nowrap;
+}
+.md-trait svg { width: 13px; height: 13px; margin-right: 3px; fill: currentColor; }
+.md-trait b { font: normal 13px/17px 'Anton', sans-serif; letter-spacing: 0.5px; text-transform: uppercase; }
+.md-trait.md-up { color: #9fe36a; }
+.md-trait.md-down { color: #ff6b4f; }
+.md-trait.md-even { color: #ffc27a; }
 
 /* ---------- Quadros de sucata (pontos, placar final, opções) ---------- */
 .md-board {

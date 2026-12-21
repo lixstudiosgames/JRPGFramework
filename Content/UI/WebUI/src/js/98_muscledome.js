@@ -39,13 +39,20 @@ window.JRPGMuscleDome = (function () {
     const MAX_ROUNDS = 16;
     // Durações das falas (segundos * 1000): o som toca pela ponte e o JS não sabe quando ele acaba
     const VO_MS = { welcome: 3650, round: 2450, fight: 1950, gameover: 2240 };
+    // O forte e o fraco de cada lutador (o crescimento deles: a Gala bate e aguenta mas é lenta, a Noa é rápida e tem mais
+    // blocos de Arts mas pouco HP, o Vahn bate e corre acima da média mas defende um pouco abaixo). [stat, +1 / -1 / 0]
+    const DEFAULT_TRAITS = {
+        vahn: [['atk', 1], ['spd', 1], ['def', -1]],
+        noa: [['spd', 1], ['agl', 1], ['hp', -1]],
+        gala: [['atk', 1], ['hp', 1], ['spd', -1]],
+    };
     const DEFAULT_FIGHTERS = [{ key: 'vahn' }, { key: 'noa' }, { key: 'gala' }];
-    // Só para o preview: os levels são provisórios (o balanceamento é a parte 7)
+    // Só para o preview: os levels e bônus achados pelo Extras/muscle_dome_sim.py (parte 7 do MUSCLE_DOME.md)
     const PREVIEW_COURSES = [
-        { key: 'beginner', rounds: 8, stars: 1, kind: '', level: 10 },
-        { key: 'expert', rounds: 8, stars: 2, kind: '', level: 20 },
-        { key: 'master', rounds: 13, stars: 3, kind: '', level: 30 },
-        { key: 'boss', rounds: 15, stars: 0, kind: 'boss', level: 35 },
+        { key: 'beginner', rounds: 8, stars: 1, kind: '', level: { vahn: 44, noa: 43, gala: 41 } },
+        { key: 'expert', rounds: 8, stars: 2, kind: '', level: { vahn: 44, noa: 43, gala: 42 } },
+        { key: 'master', rounds: 13, stars: 3, kind: '', level: { vahn: 143, noa: 174, gala: 133 } },
+        { key: 'boss', rounds: 15, stars: 0, kind: 'boss', level: 300, bonus: { vahn: 80, noa: 95, gala: 65 } },
         { key: 'custom', rounds: 8, stars: 0, kind: 'custom' },
     ];
     // Só para o preview: pontuações inventadas para ver o painel cheio
@@ -582,9 +589,25 @@ window.JRPGMuscleDome = (function () {
     }
 
     // ---------- Lutador ----------
+    // Um campo do curso que vale para todos (número) ou por lutador ({vahn, noa, gala})
+    function perFighter(field, f) {
+        const v = courses[sel] && courses[sel][field];
+        return v && typeof v === 'object' ? v[f.key] : v;
+    }
+
     function fighterLevel(f) {
-        const lv = courses[sel] && courses[sel].level;
-        return lv && typeof lv === 'object' ? lv[f.key] : lv;
+        return perFighter('level', f);
+    }
+
+    // As plaquinhas do forte e do fraco: ícone + "+ATK" / "-HP" (ou "Equilibrado")
+    function traitsHtml(f) {
+        const list = f.traits || DEFAULT_TRAITS[f.key] || [];
+        return list.slice(0, 3).map((t) => {
+            const stat = Array.isArray(t) ? t[0] : t.stat, sign = Array.isArray(t) ? t[1] : t.sign;
+            const cls = sign > 0 ? 'md-up' : sign < 0 ? 'md-down' : 'md-even';
+            const text = (sign > 0 ? '+' : sign < 0 ? '\u2212' : '') + T('stat_' + stat);
+            return `<span class="md-trait ${cls}"><svg><use href="#md-i-${stat}"/></svg><b></b></span>`.replace('<b></b>', `<b>${text}</b>`);
+        }).join('');
     }
 
     function buildFighters() {
@@ -592,12 +615,18 @@ window.JRPGMuscleDome = (function () {
         const box = el('md-fighters');
         box.innerHTML = fighters.map((f) =>
             `<div class="md-plate md-fplate"><div class="md-portrait"><img src="images/${f.key}.png" alt=""></div>` +
-            `<div class="md-name"></div><div class="md-count"></div></div>`).join('');
+            `<div class="md-bonus"><i></i><b></b></div>` +
+            `<div class="md-name"></div><div class="md-count"></div><div class="md-traits">${traitsHtml(f)}</div></div>`).join('');
         fplates = Array.from(box.children);
         fplates.forEach((p, i) => {
-            const f = fighters[i], lv = fighterLevel(f);
+            const f = fighters[i], lv = fighterLevel(f), bonus = perFighter('bonus', f);
             p.querySelector('.md-name').textContent = f.name || T('fighter_' + f.key);
             p.querySelector('.md-count').textContent = lv ? T('level', { n: lv }) : '';
+            // O reforço do curso (Master / Boss): um selo no canto do retrato
+            const tag = p.querySelector('.md-bonus');
+            tag.style.display = bonus ? '' : 'none';
+            tag.querySelector('i').textContent = T('bonus');
+            tag.querySelector('b').textContent = `+${bonus || 0}%`;
         });
     }
 

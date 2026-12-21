@@ -27,6 +27,13 @@
     fighter_noa: 'Noa',
     fighter_gala: 'Gala',
     level: 'Lv {n}',
+    bonus: 'Bonus',
+    stat_hp: 'HP',
+    stat_atk: 'ATK',
+    stat_def: 'DEF',
+    stat_spd: 'SPD',
+    stat_agl: 'AGL',
+    stat_bal: 'Balanced',
 
     round: 'Round',
     fight: 'Fight!',

@@ -144,6 +144,9 @@ fights can be played without them.
 - `AJRPGMuscleDome` (placed in the map): the courses (name, stars, kind, waves file, level), the arena, the chain menu →
   character → round card → fight → tally → next round, the course end, and defeat → game over → menu. It reuses
   `AJRPGBattleWaves` for the fights.
+- The course's level and bonus per fighter (part 7). Master and Boss raise the level cap (`SetMaxLevel`) and the stat caps
+  (`SetStatCap`: HP 99999, the rest 9999) for the run and put them back after; the bonus multiplies HP, ATK, UDF, LDF and
+  SPD. Send both, and the fighters' `traits`, to the UI. The battle HUD must show five-digit HP.
 - Solo party: the picked character alone in the party at the course level, bare (no equipment, no accessories), HP / MP /
   SP full at the course start. No items and no magic in the fight.
 - No rewards in the dome: no EXP, no level gain, no gold, and no victory results screen (the tally replaces it).
@@ -196,7 +199,79 @@ fights can be played without them.
   `Content/Data/Waves` is staged too (or stage it the same way).
 - Set up and check the map through the Unreal MCP (after the plugin build).
 
-### Part 7 — Balance: levels, HP recovery and our own score · Open
+### Part 7 — Balance: levels, HP recovery and our own score · **In progress**
+
+**Simulator**: `Extras/muscle_dome_sim.py` runs each course many times per fighter and level and prints the chance to clear
+it (and the average rounds won). It ports `BattleFormulas.cpp` (the hit, block, initiative and the enemy's swing queue)
+and reads the growth, Arts, swings, enemies and enemy actions from `Docs/Data`. The fighter is bare, knows every Art and
+plays like a careful player: it never uses a swing or Art that misses the target's height class, fires the special that
+deals the most, fills the gauge with the Regular Arts that deal the most per gauge, and above half the Miracle's AP it
+saves for the Miracle (Spirit when +32 AP closes it). The battle is per turn, not per frame: juggle and the block window
+are approximated. Options: `--heal N` (N % of max HP per won round instead of the original rows), `--boss-profile A`
+(bosses as ordinary fights instead of scripted), `--detail` (one run, round by round).
+
+First results (2026-12-21, 200 runs per cell, the original HP recovery):
+
+| Course | 0% → ~100% clear | The wall |
+|---|---|---|
+| Beginner | lv 35 → 45 (lv 40: Vahn 38%, Noa 60%, Gala 80%) | Xain (round 8, 9511 HP) |
+| Expert | lv 40 → 45 (lv 40: 4% / 24% / 24%) | Dark Ogre, Gold Bison, then Xain |
+| Master | 0% even at lv 95 | Zora (round 12, 22422 HP) and Jette (34567 HP) |
+| Boss | 0% even at lv 95 | Zora, Jette, Cort (50000 HP), Lapis (UDF 1950: melee only chips) |
+
+- Gala clears at a few levels lower than Noa, and Noa lower than Vahn: Gala's HP and defence carry a solo fight.
+- More HP recovery (50% or a full heal per round) does **not** open Master or Boss: a level-90 fighter at full HP beats
+  Zora only about half the time, and no level touches Lapis. Those two courses need the dome to scale its opponents.
+- Reference, not a target: in the original, Beginner allowed equipment and magic and Expert allowed magic, so both were
+  easier at the same level than here; Master was bare plus accessories, close to these numbers.
+
+**Approach chosen (2026-12-21): buff the fighter, not the opponents.** Beginner and Expert pick a level per fighter;
+Master and Boss use level 95 with its normal stats plus a % bonus on HP, ATK, UDF, LDF and SPD (AGL is the gauge and stays;
+the game's caps still apply: HP 9999, the others 999). `--bonus N`, `--find level|bonus --target R`. Working targets:
+Beginner 85%, Expert 70%, Master 45%, Boss 25%.
+
+| Course | Vahn | Noa | Gala | Measured |
+|---|---|---|---|---|
+| Beginner (85%) | lv 44 | lv 43 | lv 41 | 90–92% (one level less falls well below) |
+| Expert (70%) | lv 44 | lv 43 | lv 42 | 78–85% |
+| Master (45%) | lv 95 +35% | lv 95 +45% | lv 95 +30% | 59–70% (5% steps; the rate jumps) |
+| Boss (25%), Lapis as is | — | — | — | 0% even at +400% |
+
+Lapis cannot be balanced from the fighter's side: she lands about 10 hits a turn and kills a 9999-HP fighter in two
+turns, and the fighter is already at the HP and defence caps. Boss bonus found with Lapis changed (level 95, 25%):
+
+| Lapis in the dome | Vahn | Noa | Gala |
+|---|---|---|---|
+| Left out (the course ends at Cort, 14 rounds) | +80% | +80% | +65% |
+| 50% HP and ATK | +125% | +115% | +105% |
+| 40% HP and ATK | +100% | +95% | +80% |
+
+**Keeping Lapis as she is: levels past 99 with raised caps.** The framework already goes to level 500
+(`UCoreSubsystem::AbsoluteMaxLevel`, `SetMaxLevel`) and raises stat caps with `SetStatCap` (what New Game+ uses; AGL stays
+at 280). Past 99 the growth keeps its late-game rate. The simulator clamps to the game's caps (not the growth table's
+`MaxValue`); `--raise-caps` (HP 99999, the rest 9999), `--max-level 500`. Lapis untouched:
+
+| Course (target) | Vahn | Noa | Gala | Measured |
+|---|---|---|---|---|
+| Master (45%), level only | lv 143 | lv 174 | lv 133 | 43–50% |
+| Boss (25%), level only | — | — | — | 0–7% even at lv 500 |
+| Boss (25%), lv 200 + bonus | +150% | +175% | +135% | 28–50% |
+| Boss (25%), lv 300 + bonus | +80% | +100% | +70% | 31–58% |
+
+Open: the battle HUD and status screens must show HP past 9999 (five digits) before this lands.
+
+**Chosen (2026-12-21)**, checked with 400 runs each:
+
+| Course (target) | Vahn | Noa | Gala | Measured |
+|---|---|---|---|---|
+| Beginner (85%) | lv 44 | lv 43 | lv 41 | 91% / 96% / 92% |
+| Expert (70%) | lv 44 | lv 43 | lv 42 | 76% / 89% / 85% |
+| Master (45%) | lv 143 | lv 174 | lv 133 | 50% / 42% / 45% |
+| Boss (25%) | lv 300 +80% | lv 300 +95% | lv 300 +65% | 29% / 27% / 22% |
+
+Master and Boss raise the level cap and the stat caps for the run (HP 99999, the rest 9999; AGL stays 280). Almost every
+loss is to the course's last boss (Xain, Jette, Lapis): the rounds before are safe at these levels. The fighter pick shows
+the level, the bonus seal and each fighter's strong and weak points ([WEBUI_API.md](Guides/WEBUI_API.md#muscle-dome)).
 
 - With the waves in place, pick a starting level per course (per character if needed) and simulate fights to see the
   difficulty.
@@ -211,6 +286,9 @@ fights can be played without them.
 ## Decisions
 
 - 2026-12-21: no back / cancel on the menu; a cleared course goes back to the menu.
+- 2026-12-21: balance by buffing the fighter, never the opponents: a level per fighter and course, and for Master / Boss
+  levels past 99 with raised caps (Boss adds a % bonus). Lapis stays as in the story. Targets 85 / 70 / 45 / 25%.
+- 2026-12-21: the fighter pick shows the level, the course bonus and the fighter's strong / weak points (icon + text).
 - 2026-12-21: score system instead of EXP. The end-of-fight screen shows the HP restored and the points; no level
   progression.
 - 2026-12-21: after the course the player picks Vahn, Noa or Gala; the pick fights alone at the course's level.

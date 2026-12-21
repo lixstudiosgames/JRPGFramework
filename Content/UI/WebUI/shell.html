@@ -6346,12 +6346,12 @@ html.kbd-mode #screen-dev * {
 /* ---------- Escolha do lutador ---------- */
 #md-fighter-tag { top: 34px; font-size: 76px; line-height: 110px; }
 #md-fighter-tag .md-fx { transform: rotate(-2deg) skewX(-9deg); }
-#md-fighters { position: absolute; left: 0; right: 0; top: 156px; height: 290px; display: flex; justify-content: center; }
-.md-plate.md-fplate { width: 186px; height: 262px; margin: 0 16px; }
+#md-fighters { position: absolute; left: 0; right: 0; top: 152px; height: 290px; display: flex; justify-content: center; }
+.md-plate.md-fplate { width: 196px; height: 280px; margin: 0 14px; }
 .md-fplate .md-portrait {
-    width: 146px;
-    height: 146px;
-    margin: 22px auto 0;
+    width: 126px;
+    height: 126px;
+    margin: 18px auto 0;
     overflow: hidden;
     border-radius: 4px;
     box-shadow: 0 0 0 2px #0d0a08, 0 0 0 4px #6d655c, 0 0 0 6px #1b1511;
@@ -6359,8 +6359,41 @@ html.kbd-mode #screen-dev * {
 }
 .md-fplate .md-portrait img { display: block; width: 100%; height: 100%; filter: grayscale(0.85) brightness(0.75); transition: filter 0.18s; }
 .md-fplate.md-sel .md-portrait img { filter: none; }
-.md-fplate .md-name { margin-top: 10px; }
-.md-fplate .md-count { margin-top: 0; color: #ffc27a; }
+.md-fplate .md-name { margin-top: 8px; }
+.md-fplate .md-count { margin-top: -2px; color: #ffc27a; }
+
+/* O selo do bônus do curso: uma etiqueta de brasa colada no canto do retrato, torta como o "Coming soon" */
+.md-fplate .md-bonus {
+    position: absolute;
+    right: 12px;
+    top: 12px;
+    transform: rotate(7deg);
+    padding: 3px 7px 2px;
+    text-align: center;
+    border-radius: 3px;
+    background: linear-gradient(170deg, #c7441d, #7e1d0c);
+    box-shadow: inset 0 0 0 1px #ffb070, 0 0 0 2px #1b0b06, 2px 3px 0 rgba(0, 0, 0, 0.6);
+}
+.md-fplate .md-bonus i { display: block; font: normal 8px/10px 'Bungee', sans-serif; color: #ffd9b0; letter-spacing: 1px; text-transform: uppercase; }
+.md-fplate .md-bonus b { display: block; font: 20px/22px 'Anton', sans-serif; color: #fff4dc; text-shadow: 0 2px 0 #3a0c04; }
+
+/* O forte e o fraco: plaquinhas parafusadas com ícone e texto; + em verde, - em vermelho, o neutro em âmbar */
+.md-fplate .md-traits { display: flex; justify-content: center; margin-top: 7px; }
+.md-trait {
+    display: flex;
+    align-items: center;
+    margin: 0 2px;
+    padding: 2px 5px 1px 4px;
+    border-radius: 3px;
+    background: #1d1916;
+    box-shadow: inset 0 0 0 1px #5d554d, 0 1px 0 rgba(0, 0, 0, 0.6);
+    white-space: nowrap;
+}
+.md-trait svg { width: 13px; height: 13px; margin-right: 3px; fill: currentColor; }
+.md-trait b { font: normal 13px/17px 'Anton', sans-serif; letter-spacing: 0.5px; text-transform: uppercase; }
+.md-trait.md-up { color: #9fe36a; }
+.md-trait.md-down { color: #ff6b4f; }
+.md-trait.md-even { color: #ffc27a; }
 
 /* ---------- Quadros de sucata (pontos, placar final, opções) ---------- */
 .md-board {
@@ -7677,6 +7710,25 @@ html.kbd-mode #screen-dev * {
             <symbol id="md-i-cup" viewBox="0 0 24 24">
                 <path d="M6 2h12v2h3.5v2.5c0 3-2 5.2-4.8 5.6-.9 1.9-2.5 3.1-3.7 3.4V18h3.5v2.5h1v2H6.5v-2h1V18H11v-2.5c-1.2-.3-2.8-1.5-3.7-3.4C4.5 11.7 2.5 9.5 2.5 6.5V4H6zm-1.4 4v.5c0 1.6.9 2.9 2.1 3.4C6.3 8.8 6.1 7.5 6 6zm14.8 0H18c-.1 1.5-.3 2.8-.7 3.9 1.2-.5 2.1-1.8 2.1-3.4z"/>
             </symbol>
+            <!-- Os traços do lutador (o forte e o fraco de cada um, na escolha do lutador) -->
+            <symbol id="md-i-hp" viewBox="0 0 24 24">
+                <path d="M12 21.2s-7.6-4.7-9.7-9.5C.8 8.2 3 4.3 6.7 4.3c2.2 0 3.7 1.3 4.5 2.7l.8 1.4.8-1.4c.8-1.4 2.3-2.7 4.5-2.7 3.7 0 5.9 3.9 4.4 7.4-2.1 4.8-9.7 9.5-9.7 9.5z"/>
+            </symbol>
+            <symbol id="md-i-atk" viewBox="0 0 24 24">
+                <path d="M20.6 1.8l1.6 1.6-10.4 11.6 1.5 1.5-1.5 1.5-1.5-1.5-2.6 2.6 1.3 1.3-1.4 1.4L3.4 17.6l1.4-1.4 1.3 1.3 2.6-2.6-1.5-1.5 1.5-1.5 1.5 1.5z"/>
+            </symbol>
+            <symbol id="md-i-def" viewBox="0 0 24 24">
+                <path d="M12 1.5l8.6 3.1v6.1c0 5.5-3.6 10-8.6 11.8-5-1.8-8.6-6.3-8.6-11.8V4.6z"/>
+            </symbol>
+            <symbol id="md-i-spd" viewBox="0 0 24 24">
+                <path d="M14 1.2L3.8 13.6h6.6l-1.6 9.2L19.2 10h-6.7z"/>
+            </symbol>
+            <symbol id="md-i-agl" viewBox="0 0 24 24">
+                <path d="M2.5 4.5h4.3l6.5 7.5-6.5 7.5H2.5L9 12zm8.5 0h4.3l6.5 7.5-6.5 7.5H11l6.5-7.5z"/>
+            </symbol>
+            <symbol id="md-i-bal" viewBox="0 0 24 24">
+                <path d="M11 2h2v2.3l6.6 1.9-.5 1.6-.6-.2 3 6.4c0 2-1.7 3.2-3.6 3.2s-3.6-1.2-3.6-3.2l2.9-6.9-4.2-1.2V19h4.5v2.5h-11V19H11V5.9L6.8 7.1l2.9 6.9c0 2-1.7 3.2-3.6 3.2S2.5 16 2.5 14l3-6.4-.6.2-.5-1.6L11 4.3zm-4.9 7.2L4.5 13.4h3.2zm11.8 0l-1.6 4.2h3.2z"/>
+            </symbol>
             <symbol id="md-i-tri" viewBox="0 0 10 10">
                 <path d="M2 1l7 4-7 4z"/>
             </symbol>
@@ -7776,6 +7828,13 @@ html.kbd-mode #screen-dev * {
     fighter_noa: 'Noa',
     fighter_gala: 'Gala',
     level: 'Lv {n}',
+    bonus: 'Bonus',
+    stat_hp: 'HP',
+    stat_atk: 'ATK',
+    stat_def: 'DEF',
+    stat_spd: 'SPD',
+    stat_agl: 'AGL',
+    stat_bal: 'Balanced',
 
     round: 'Round',
     fight: 'Fight!',
@@ -7832,6 +7891,13 @@ html.kbd-mode #screen-dev * {
     fighter_noa: 'Noa',
     fighter_gala: 'Gala',
     level: 'Nv {n}',
+    bonus: 'Bônus',
+    stat_hp: 'HP',
+    stat_atk: 'ATQ',
+    stat_def: 'DEF',
+    stat_spd: 'VEL',
+    stat_agl: 'AGI',
+    stat_bal: 'Equilibrado',
 
     round: 'Round',
     fight: 'Fight!',
@@ -13956,13 +14022,20 @@ window.JRPGMuscleDome = (function () {
     const MAX_ROUNDS = 16;
     // Durações das falas (segundos * 1000): o som toca pela ponte e o JS não sabe quando ele acaba
     const VO_MS = { welcome: 3650, round: 2450, fight: 1950, gameover: 2240 };
+    // O forte e o fraco de cada lutador (o crescimento deles: a Gala bate e aguenta mas é lenta, a Noa é rápida e tem mais
+    // blocos de Arts mas pouco HP, o Vahn bate e corre acima da média mas defende um pouco abaixo). [stat, +1 / -1 / 0]
+    const DEFAULT_TRAITS = {
+        vahn: [['atk', 1], ['spd', 1], ['def', -1]],
+        noa: [['spd', 1], ['agl', 1], ['hp', -1]],
+        gala: [['atk', 1], ['hp', 1], ['spd', -1]],
+    };
     const DEFAULT_FIGHTERS = [{ key: 'vahn' }, { key: 'noa' }, { key: 'gala' }];
-    // Só para o preview: os levels são provisórios (o balanceamento é a parte 7)
+    // Só para o preview: os levels e bônus achados pelo Extras/muscle_dome_sim.py (parte 7 do MUSCLE_DOME.md)
     const PREVIEW_COURSES = [
-        { key: 'beginner', rounds: 8, stars: 1, kind: '', level: 10 },
-        { key: 'expert', rounds: 8, stars: 2, kind: '', level: 20 },
-        { key: 'master', rounds: 13, stars: 3, kind: '', level: 30 },
-        { key: 'boss', rounds: 15, stars: 0, kind: 'boss', level: 35 },
+        { key: 'beginner', rounds: 8, stars: 1, kind: '', level: { vahn: 44, noa: 43, gala: 41 } },
+        { key: 'expert', rounds: 8, stars: 2, kind: '', level: { vahn: 44, noa: 43, gala: 42 } },
+        { key: 'master', rounds: 13, stars: 3, kind: '', level: { vahn: 143, noa: 174, gala: 133 } },
+        { key: 'boss', rounds: 15, stars: 0, kind: 'boss', level: 300, bonus: { vahn: 80, noa: 95, gala: 65 } },
         { key: 'custom', rounds: 8, stars: 0, kind: 'custom' },
     ];
     // Só para o preview: pontuações inventadas para ver o painel cheio
@@ -14499,9 +14572,25 @@ window.JRPGMuscleDome = (function () {
     }
 
     // ---------- Lutador ----------
+    // Um campo do curso que vale para todos (número) ou por lutador ({vahn, noa, gala})
+    function perFighter(field, f) {
+        const v = courses[sel] && courses[sel][field];
+        return v && typeof v === 'object' ? v[f.key] : v;
+    }
+
     function fighterLevel(f) {
-        const lv = courses[sel] && courses[sel].level;
-        return lv && typeof lv === 'object' ? lv[f.key] : lv;
+        return perFighter('level', f);
+    }
+
+    // As plaquinhas do forte e do fraco: ícone + "+ATK" / "-HP" (ou "Equilibrado")
+    function traitsHtml(f) {
+        const list = f.traits || DEFAULT_TRAITS[f.key] || [];
+        return list.slice(0, 3).map((t) => {
+            const stat = Array.isArray(t) ? t[0] : t.stat, sign = Array.isArray(t) ? t[1] : t.sign;
+            const cls = sign > 0 ? 'md-up' : sign < 0 ? 'md-down' : 'md-even';
+            const text = (sign > 0 ? '+' : sign < 0 ? '\u2212' : '') + T('stat_' + stat);
+            return `<span class="md-trait ${cls}"><svg><use href="#md-i-${stat}"/></svg><b></b></span>`.replace('<b></b>', `<b>${text}</b>`);
+        }).join('');
     }
 
     function buildFighters() {
@@ -14509,12 +14598,18 @@ window.JRPGMuscleDome = (function () {
         const box = el('md-fighters');
         box.innerHTML = fighters.map((f) =>
             `<div class="md-plate md-fplate"><div class="md-portrait"><img src="images/${f.key}.png" alt=""></div>` +
-            `<div class="md-name"></div><div class="md-count"></div></div>`).join('');
+            `<div class="md-bonus"><i></i><b></b></div>` +
+            `<div class="md-name"></div><div class="md-count"></div><div class="md-traits">${traitsHtml(f)}</div></div>`).join('');
         fplates = Array.from(box.children);
         fplates.forEach((p, i) => {
-            const f = fighters[i], lv = fighterLevel(f);
+            const f = fighters[i], lv = fighterLevel(f), bonus = perFighter('bonus', f);
             p.querySelector('.md-name').textContent = f.name || T('fighter_' + f.key);
             p.querySelector('.md-count').textContent = lv ? T('level', { n: lv }) : '';
+            // O reforço do curso (Master / Boss): um selo no canto do retrato
+            const tag = p.querySelector('.md-bonus');
+            tag.style.display = bonus ? '' : 'none';
+            tag.querySelector('i').textContent = T('bonus');
+            tag.querySelector('b').textContent = `+${bonus || 0}%`;
         });
     }
 

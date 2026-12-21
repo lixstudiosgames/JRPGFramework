@@ -23,6 +23,13 @@
     fighter_noa: 'Noa',
     fighter_gala: 'Gala',
     level: 'Nv {n}',
+    bonus: 'Bônus',
+    stat_hp: 'HP',
+    stat_atk: 'ATQ',
+    stat_def: 'DEF',
+    stat_spd: 'VEL',
+    stat_agl: 'AGI',
+    stat_bal: 'Equilibrado',
 
     round: 'Round',
     fight: 'Fight!',
