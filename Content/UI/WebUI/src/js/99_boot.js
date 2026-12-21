@@ -36,6 +36,10 @@ window.triggerAnimateOutAndClose = function () {
             // Escape é o Cancel do menu da luta (volta um passo); quem fecha a tela é o C++
             JRPGBattle.handleInput('cancel');
             break;
+        case 'muscledome_open':
+            // Escape é o Cancel: na escolha de curso sai do Muscle Dome; nas animações é ignorado
+            JRPGMuscleDome.handleInput('cancel');
+            break;
         case 'main_menu':
             // Tela raiz: Escape não fecha o main menu
             break;
@@ -51,6 +55,7 @@ window.triggerAnimateOutAndClose = function () {
             if (window.JRPGParty) JRPGParty.forceCloseIfVisible();
             if (window.JRPGItems) JRPGItems.forceCloseIfVisible();
             if (window.JRPGBattle) JRPGBattle.forceCloseIfVisible();
+            if (window.JRPGMuscleDome) JRPGMuscleDome.forceCloseIfVisible();
             break;
     }
 };

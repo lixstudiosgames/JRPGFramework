@@ -1,0 +1,50 @@
+<!-- ============ SEÇÃO: MUSCLE DOME (as lutas em sequência) ============ -->
+<!-- SEM fundo: no jogo a seção é desenhada num widget na parede do mapa, e a parede é o fundo.
+     Os textos e as placas vêm do 98_muscledome.js; aqui só o esqueleto e os ícones. -->
+<div id="screen-muscledome" class="ui-section">
+
+    <!-- Ícones (selo das placas e setas da dica). Uso: <svg><use href="#md-i-star"/></svg> -->
+    <svg width="0" height="0" style="position: absolute;" aria-hidden="true">
+        <defs>
+            <symbol id="md-i-star" viewBox="0 0 24 24">
+                <path d="M12 1.5l3.1 6.6 7.2.9-5.3 5 1.4 7.1L12 17.6l-6.4 3.5L7 14l-5.3-5 7.2-.9z"/>
+            </symbol>
+            <symbol id="md-i-skull" viewBox="0 0 24 24">
+                <path d="M3.2 17.2l17.6 4.6M3.2 21.8l17.6-4.6" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+                <path d="M12 1.8c-4.6 0-7.6 3-7.6 7 0 2.4 1.1 4.1 2.6 5v2.4h10v-2.4c1.5-.9 2.6-2.6 2.6-5 0-4-3-7-7.6-7z"/>
+                <circle cx="8.9" cy="9.4" r="2" fill="#110b07"/><circle cx="15.1" cy="9.4" r="2" fill="#110b07"/>
+                <path d="M12 11.6l-1.2 2.2h2.4z" fill="#110b07"/>
+            </symbol>
+            <symbol id="md-i-gear" viewBox="0 0 24 24">
+                <path fill-rule="evenodd" d="M10.3 1.5h3.4l.6 3 2 .9 2.6-1.7 2.4 2.4-1.7 2.6.9 2 3 .6v3.4l-3 .6-.9 2 1.7 2.6-2.4 2.4-2.6-1.7-2 .9-.6 3h-3.4l-.6-3-2-.9-2.6 1.7-2.4-2.4 1.7-2.6-.9-2-3-.6v-3.4l3-.6.9-2-1.7-2.6 2.4-2.4 2.6 1.7 2-.9zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/>
+            </symbol>
+            <symbol id="md-i-tri" viewBox="0 0 10 10">
+                <path d="M2 1l7 4-7 4z"/>
+            </symbol>
+        </defs>
+    </svg>
+
+    <!-- Palco de 480 de altura e largura pela proporção do widget (16:9 a 21:9), escalado para caber -->
+    <div id="md-stage">
+        <!-- O tremor da batida fica num filho: o transform do palco é a escala -->
+        <div id="md-shake">
+
+            <div id="md-intro" class="md-screen">
+                <div id="md-welcome" class="md-line md-slam md-script"><span class="md-fx"></span></div>
+            </div>
+
+            <div id="md-course" class="md-screen">
+                <div id="md-tag" class="md-line md-slam"><span class="md-fx"></span></div>
+                <div id="md-plates"></div>
+                <div id="md-hint"></div>
+            </div>
+
+            <div id="md-round" class="md-screen">
+                <div id="md-round-word" class="md-line md-slam"><span class="md-fx"></span></div>
+                <div id="md-round-num" class="md-line md-slam"><span class="md-fx"></span></div>
+                <div id="md-fight" class="md-line md-slam"><span class="md-fx"></span></div>
+            </div>
+
+        </div>
+    </div>
+</div>

@@ -20,6 +20,7 @@ New here? Read [`ARCHITECTURE.md`](ARCHITECTURE.md), then
 | [STRUCTURE.md](STRUCTURE.md) | File-by-file tree: what exists (✅), what is a stub (🟡), what is planned (⬜) |
 | [BATTLE_ROADMAP.md](BATTLE_ROADMAP.md) | The battle system in 9 phases (0–8): 0 to 6 done, 7 in progress |
 | [BATTLE_PHASE5_BUGS.md](BATTLE_PHASE5_BUGS.md) | Every bug found playing the fight, its fix, and the ones still open |
+| [MUSCLE_DOME.md](MUSCLE_DOME.md) | The standalone Muscle Dome mode: the RE facts it uses, the work split in parts and their status |
 
 ## Guides — how to use each system
 

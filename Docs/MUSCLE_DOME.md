@@ -1,0 +1,177 @@
+# Muscle Dome — work plan
+
+The Muscle Dome as a standalone mode: its own map and its own build. A wall with a camera, the course menu drawn by the
+WebUI over it, and the fights in the Battle Arena that is already in the same map. Done in parts; each part gets its
+status and a short note of what was done. Add decisions at the end of [Decisions](#decisions).
+
+RE = the `legend-of-legaia-re` clone (`docs/subsystems/minigame-muscle-dome.md`, `data/gamedata/casino.toml`). Disc
+numbers below were read from the user's own extraction; only what the code needs goes into the repository.
+
+Status key: **Done** / **In progress** / **Open**.
+
+---
+
+## Flow (target)
+
+1. The build opens on the Muscle Dome map. **Welcome to the Muscle Dome!** slams in over black, the black fades out with
+   it, and the camera is on the wall.
+2. The course plates come in (Beginner, Expert, Master, Boss; Custom is shown dimmed and cannot be picked). Under them,
+   a row with **Multiplayer — Coming soon** (grey, not usable) and **Options**.
+3. After the course, the **character** is picked: Vahn, Noa or Gala. The fight is solo, like the original. The pick
+   becomes the only party member, at the level set for that course.
+4. **ROUND 1 + FIGHT!** on the wall, then the cut to the Battle Arena. From round 2 on, only **ROUND X**, then the fight.
+5. Winning a round shows the **score tally** instead of the usual victory results screen: the HP restored and the points
+   gained. There is no EXP, no level gain and no gold.
+6. Clearing the last round shows the course's final score, then the plates come back without the Welcome.
+7. Losing shows **GAME OVER**, then the plates come back.
+8. There is no way back or out of the menu: the mode is the whole build.
+
+---
+
+## RE facts the parts use
+
+### Course ladder: one fixed monster per round
+
+| Course | Rounds | Opponents, round order | Clear score |
+|---|---|---|---|
+| Beginner | 8 | Red Piura, Skeleton, Drake Ghost, Caruban, Gola Gola, Zeto, Viguro Lv2, Xain | 818 |
+| Expert | 8 | Black Piura, High Gomboo, Dark Ogre, Gold Bison, Ironman, Caruban, Aluru, Xain | 1532 |
+| Master | 13 | Ironman, Viguro Lv2, Gold Bison, Caruban, Zeto, Berserker, Xain, Dohati, Lu Delilas, Che Delilas, Gi Delilas, Zora, Jette | 13830 |
+
+Monster ids (PROT 0977 round roster): Beginner `13 0D 10 49 62 4B 86 8B`, Expert `14 06 6D 3C 81 49 50 8B`, Master
+`81 86 3C 49 4B 4D 8B 8A A4 A3 A2 A9 AA`. The Master course is shortened by story flags in the original; here it always
+runs its 13 rounds.
+
+**Boss course** is not in the original. Its line-up is our choice (open, see part 1).
+
+### Score and HP between rounds (`FUN_801D1184`)
+
+After a won round the original drains four counters. Three of them heal the fighter (a percent of max HP), and only the
+last one is points:
+
+| Row | Value |
+|---|---|
+| Round | `round * 2 * max_hp / 100` HP |
+| Turns | `min(turns_taken, 8) * max_hp / 100` HP |
+| Outcome | `[8, 12, 4, 2][min(outcome, 3)] * max_hp / 100` HP |
+| Score | `score_table[course][round - 1]` points (a table read from the disc) |
+
+The restore raises **current** HP only, never past the max, so a later round can open hurt. HP, MP and SP are refilled
+once, at the start of the course. In the original, a cleared contest pays the whole score; a lost one pays half; running
+away pays nothing.
+
+### Restrictions
+
+The original: Beginner no items; Expert no items, no equipment; Master no items, no equipment, no magic.
+
+**This remake: every course is no items, no magic, no equipment, no accessories.** Items, magic and accessories are not
+implemented in the fight yet; equipment is, but there is no menu to equip it, so the fighter goes in bare.
+
+---
+
+## Parts
+
+### Part 0 — The course menu on the WebUI · **Done**
+
+- `98_muscledome.*` in `Content/UI/WebUI/src/`: Welcome over black, title + plates, round cards, the stage fits 16:9 to
+  21:9, no background (the camera on the wall is the background). The contract is in
+  [WEBUI_API.md](Guides/WEBUI_API.md#muscle-dome).
+- Input only through `handleUIInput` (keyboard locally in the JS, gamepad translated by the C++), so the remaps apply.
+- Custom is dimmed and skipped until the full customization exists. FIGHT! only on round 1.
+- The sounds are in `Content/UI/SFX`: `SFX_MD_Hit`, `VO_MD_Welcome`, `VO_MD_Round_01..16`, `VO_MD_Fight`.
+- Fonts Anton, Bungee and Kaushan Script; textures in `WebUI/images/muscledome/`.
+- Tested in Chrome only. Ultralight still has to show the text fills and the stacked shadows (part 3).
+
+### Part 1 — Course data from the RE · Open
+
+- Read the score table (`muscle_dome::parse_score_table`, PROT 0977) for the per-round points of each course. The
+  original's points are used for now (see part 7 for our own).
+- Write one waves JSON per course (`Data/Waves/md_beginner.json`, `md_expert.json`, `md_master.json`, `md_boss.json`):
+  one wave per round, one fixed enemy (`alwaysJoins`, `countMin = countMax = 1`).
+- Map each opponent to its `DT_Enemies` key; settle the variants (Viguro Lv2, the three Delilas, which Caruban, Zeto
+  and Jette rows).
+- Decide the Boss course line-up.
+
+### Part 2 — The enemies in the game · **Done**
+
+Every opponent is already imported: models, battle animations and sounds. Only their effects (VFX) are missing, and the
+fights can be played without them.
+
+### Part 3 — C++: the Muscle Dome on the WebUI and in the map · Open
+
+- `UWebUISubsystem`: Blueprint node `OpenMuscleDome`, state `EJRPGUIState::MuscleDomeOpen` (at the end of the enum), the
+  `onmuscledome` bridge, and the calls for the character pick, round card, tally, game over and close.
+- `AJRPGMuscleDome` (placed in the map): the courses (name, stars, kind, waves file, level), the arena, the chain menu →
+  character → round card → fight → tally → next round, the course end, and defeat → game over → menu. It reuses
+  `AJRPGBattleWaves` for the fights.
+- Solo party: the picked character alone in the party at the course level, bare (no equipment, no accessories), HP / MP /
+  SP full at the course start. No items and no magic in the fight.
+- No rewards in the dome: no EXP, no level gain, no gold, and no victory results screen (the tally replaces it).
+- Between fights the UI goes back to `hud_only`, since the battle menu only opens from there.
+- The language option reaches the C++ only to be saved (part 5).
+- One plugin build for the whole part; then check the look in Ultralight (part 0's risk).
+
+### Part 4 — WebUI: character pick, tally, final score, game over · Open
+
+- Character pick after the course (Vahn, Noa, Gala), in the plates' style.
+- Score tally after each won round: the HP rows (round, turns, outcome) counting into the HP bar, and the points
+  counting into the total, with the tally sounds (the arena's `SFX_TallyCoin` / `SFX_TallyCoinLast`).
+- Final course score, then back to the plates.
+- **GAME OVER** in the slam lettering (voice: Baka Fighter's `VO_GameOver`, to copy into `Content/UI/SFX`).
+
+Can be done before part 3, tested in the browser with `preview()`.
+
+### Part 5 — WebUI: the bottom row, options and languages · Open
+
+- Under the plates, a horizontal row: a **Multiplayer — Coming soon** card (grey, never selectable) and an **Options**
+  card. Down / up moves between the plates and the row.
+- **Options** opens a horizontal options strip in the same style. The first option is the **language**; more options come
+  later.
+- **One file per language**, only for the Muscle Dome's texts (not the battle UI, not the rest of the shell). For
+  example `Content/UI/WebUI/src/lang/muscledome.en.js` and `muscledome.pt.js`, each one a table of the same keys. Adding a
+  language means copying the English file and translating it. `build_webui.py` has to pick the folder up.
+- Course and character names come from the language file too (the C++ sends keys, not text).
+- Where the chosen language is kept (the save, a config file) is decided in part 3.
+
+Can be done before part 3, tested in the browser.
+
+### Part 6 — The map and the build · Open
+
+- A GameMode with no default pawn (a child of the field GameMode, as the map's World Settings override). The
+  PlayerController stays: it carries the UI input.
+- The map BeginPlay: Set View Target with Blend to the wall camera, `InitializeUIShell`, `OpenMuscleDome`.
+- Check that the Battle Arena works with no field character (the arena hides and freezes the field party; untested with
+  none), and that the camera returns to the wall after each fight.
+- The build: a Project Launcher profile that cooks only this map and starts on it, plus `Data/Waves` in
+  *Additional Non-Asset Directories to Package*.
+- Set up and check the map through the Unreal MCP (after the plugin build).
+
+### Part 7 — Balance: levels, HP recovery and our own score · Open
+
+- With the waves in place, pick a starting level per course (per character if needed) and simulate fights to see the
+  difficulty.
+- The HP recovery between rounds starts from the original's formula and is tuned per course, **after** the simulations.
+- How to simulate is open: PIE with `JRPG.Battle.Auto` through the MCP, or a C++ automation test that runs the battle
+  resolver headless over many seeds.
+- Later: our own score system, replacing the original's table.
+- Record the chosen levels, recovery values and the win rates found here.
+
+---
+
+## Decisions
+
+- 2026-12-21: no back / cancel on the menu; a cleared course goes back to the menu.
+- 2026-12-21: score system instead of EXP. The end-of-fight screen shows the HP restored and the points; no level
+  progression.
+- 2026-12-21: after the course the player picks Vahn, Noa or Gala; the pick fights alone at the course's level.
+- 2026-12-21: Custom stays visible but unusable until the full customization (level, enemies, ...) exists.
+- 2026-12-21: FIGHT! only on round 1.
+- 2026-12-21: the menu is the shell over the wall camera (like the main menu), not a widget in the world.
+- 2026-12-21: the Muscle Dome sounds (disc-derived) go into the repo's `Content/UI/SFX`, by the user's decision, against
+  [ARCHITECTURE.md](ARCHITECTURE.md) rule 48.
+- 2026-12-21: points use the original's table for now; our own score system comes later (part 7).
+- 2026-12-21: every course is no items, no magic, no equipment, no accessories (not implemented / no equip menu yet).
+- 2026-12-21: the HP recovery uses the original's formula, tuned per course after simulating.
+- 2026-12-21: every enemy is already in the game (models, animations, sounds); only VFX are missing.
+- 2026-12-21: a grey "Multiplayer — Coming soon" card and an Options card in a row under the plates; language is the first
+  option, one file per language, Muscle Dome texts only.
