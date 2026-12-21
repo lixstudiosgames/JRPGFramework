@@ -7,6 +7,10 @@
 @font-face { font-family: 'Anton'; src: url('fonts/Anton-Regular.ttf') format('truetype'); }
 @font-face { font-family: 'Bungee'; src: url('fonts/Bungee-Regular.ttf') format('truetype'); }
 @font-face { font-family: 'Kaushan Script'; src: url('fonts/KaushanScript-Regular.ttf') format('truetype'); }
+/* O Cinzel em negrito como família própria: o font: das regras volta o peso ao normal, e assim o normal já é o negrito */
+@font-face { font-family: 'MD Cinzel'; src: url('fonts/Cinzel-Bold.ttf') format('truetype'); }
+/* Os números: o Cinzel Black, o do número do LV no menu do shell (.party-lv b) */
+@font-face { font-family: 'MD Cinzel Black'; src: url('fonts/Cinzel-Black.ttf') format('truetype'); }
 
 #screen-muscledome {
     position: fixed;
@@ -33,7 +37,12 @@
     height: 480px;
     transform-origin: center;
     color: #ddd5ca;
-    font-family: 'Bungee', sans-serif;
+    /* O texto usa a fonte do resto do shell (Cinzel, em negrito); ficam na Anton os títulos (.md-fx) e os nomes nas
+       placas (curso e lutador). --md-text nas palavras, --md-num nos números e etiquetas */
+    --md-text: 'MD Cinzel', serif;
+    --md-num: 'MD Cinzel', serif;
+    --md-digits: 'MD Cinzel Black', serif;
+    font-family: var(--md-num);
     user-select: none;
     transition: opacity 0.3s linear;
 }
@@ -211,7 +220,7 @@
 .md-plate .md-mark.md-big svg { width: 38px; height: 38px; }
 .md-plate .md-count {
     margin-top: 8px;
-    font: 17px 'Anton', sans-serif;
+    font: 17px var(--md-text);
     letter-spacing: 1px;
     text-transform: uppercase;
     text-shadow: 0 2px 0 var(--md-ink), 0 0 6px rgba(0, 0, 0, 0.8);
@@ -271,7 +280,7 @@
     transform: translateX(-50%);
     padding: 7px 30px 6px;
     white-space: nowrap;
-    font: 12px 'Bungee', sans-serif;
+    font: 12px var(--md-num);
     color: #c9ccd0;
     text-shadow: 2px 2px 0 #000;
     border-radius: 8px;
@@ -284,6 +293,11 @@
 }
 #md-hint svg { width: 9px; height: 9px; fill: currentColor; vertical-align: 1px; }
 /* O "Voltar": separado por um traço */
+#md-hint .md-page { margin-left: 22px; padding-left: 22px; background: linear-gradient(#0d0a08, #0d0a08) 0 50% / 2px 14px no-repeat; }
+#md-hint .md-page i { display: inline-block; margin-right: 3px; padding: 0 4px; font: 9px/13px var(--md-num); font-style: normal; border-radius: 3px; background: #0d0a08; color: #ddd5ca; }
+#md-hint .md-page b { font-family: var(--md-digits); font-weight: normal; color: var(--md-pick); }
+/* O número dentro de "8 Rounds" / "LV 44" nas placas */
+.md-count .md-n { font-family: var(--md-digits); font-weight: normal; }
 #md-hint .md-back { margin-left: 22px; padding-left: 22px; background: linear-gradient(#0d0a08, #0d0a08) 0 50% / 2px 14px no-repeat; }
 #md-hint .md-back svg { width: 12px; height: 12px; vertical-align: -1px; }
 #md-hint.md-on { display: block; }
@@ -311,7 +325,7 @@
     box-sizing: border-box;
     margin: 0 8px;
     opacity: 0;
-    font: 20px 'Anton', sans-serif;
+    font: 20px var(--md-text);
     letter-spacing: 1px;
     text-transform: uppercase;
     color: #ddd5ca;
@@ -344,7 +358,7 @@
     top: -9px;
     transform: rotate(4deg);
     padding: 1px 6px 0;
-    font: 9px/14px 'Bungee', sans-serif;
+    font: 9px/14px var(--md-num);
     color: #b9b2a8;
     text-shadow: none;
     border-radius: 3px;
@@ -384,8 +398,8 @@
     background: linear-gradient(170deg, #c7441d, #7e1d0c);
     box-shadow: inset 0 0 0 1px #ffb070, 0 0 0 2px #1b0b06, 2px 3px 0 rgba(0, 0, 0, 0.6);
 }
-.md-fplate .md-bonus i { display: block; font: normal 8px/10px 'Bungee', sans-serif; color: #ffd9b0; letter-spacing: 1px; text-transform: uppercase; }
-.md-fplate .md-bonus b { display: block; font: 20px/22px 'Anton', sans-serif; color: #fff4dc; text-shadow: 0 2px 0 #3a0c04; }
+.md-fplate .md-bonus i { display: block; font: normal 8px/10px var(--md-num); color: #ffd9b0; letter-spacing: 1px; text-transform: uppercase; }
+.md-fplate .md-bonus b { display: block; font: 20px/22px var(--md-digits); color: #fff4dc; text-shadow: 0 2px 0 #3a0c04; }
 
 /* O forte e o fraco: plaquinhas parafusadas com ícone e texto; + em verde, - em vermelho, o neutro em âmbar */
 .md-fplate .md-traits { display: flex; justify-content: center; margin-top: 7px; }
@@ -400,7 +414,7 @@
     white-space: nowrap;
 }
 .md-trait svg { width: 13px; height: 13px; margin-right: 3px; fill: currentColor; }
-.md-trait b { font: normal 13px/17px 'Anton', sans-serif; letter-spacing: 0.5px; text-transform: uppercase; }
+.md-trait b { font: normal 13px/17px var(--md-text); letter-spacing: 0.5px; text-transform: uppercase; }
 .md-trait.md-up { color: #9fe36a; }
 .md-trait.md-down { color: #ff6b4f; }
 .md-trait.md-even { color: #ffc27a; }
@@ -432,14 +446,14 @@
     to { opacity: 1; transform: translateX(-50%) rotate(-1deg) scale(1); }
 }
 .md-board .md-lbl {
-    font: 22px/34px 'Anton', sans-serif;
+    font: 22px/34px var(--md-text);
     letter-spacing: 1px;
     text-transform: uppercase;
     color: #ddd5ca;
     text-shadow: 0 2px 0 var(--md-ink), 0 0 6px rgba(0, 0, 0, 0.8);
 }
 .md-tl { display: flex; justify-content: space-between; align-items: baseline; }
-.md-tl .md-val { font: 20px 'Bungee', sans-serif; color: #ffc27a; text-shadow: 2px 2px 0 var(--md-ink); }
+.md-tl .md-val { font: 20px var(--md-digits); color: #ffc27a; text-shadow: 2px 2px 0 var(--md-ink); }
 .md-tl.md-pts .md-val { color: #f3ede4; }
 .md-tl.md-tot .md-lbl { font-size: 28px; }
 .md-tl.md-tot .md-val { font-size: 30px; color: var(--md-pick); }
@@ -467,7 +481,7 @@
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 0 0 2px #0d0a08;
     background: linear-gradient(#ffe0a3, #ff9b33 50%, #b4520e);
 }
-.md-hpv { min-width: 104px; text-align: right; font: 14px 'Bungee', sans-serif; color: #f3ede4; text-shadow: 2px 2px 0 var(--md-ink); }
+.md-hpv { min-width: 104px; text-align: right; font: 14px var(--md-digits); color: #f3ede4; text-shadow: 2px 2px 0 var(--md-ink); }
 
 /* ---------- Pontos de um round ---------- */
 #md-tally-tag { top: 26px; font-size: 72px; line-height: 104px; }
@@ -490,7 +504,7 @@
 .md-tab {
     margin: 0 4px;
     padding: 4px 14px 3px;
-    font: 16px/22px 'Anton', sans-serif;
+    font: 16px/22px var(--md-text);
     letter-spacing: 1px;
     text-transform: uppercase;
     color: #b9b2a8;
@@ -508,22 +522,68 @@
     transform: translateY(-2px);
     box-shadow: inset 0 0 0 2px #0d0a08, inset 0 0 0 3px #6d655c, 0 0 0 2px var(--md-pick);
 }
-#md-ranks-board { top: 176px; width: 600px; height: 250px; padding: 18px 36px; }
-.md-rk { display: flex; align-items: baseline; height: 29px; white-space: nowrap; }
+#md-ranks-board { top: 176px; width: 700px; height: 250px; padding: 16px 30px; }
+.md-rk { display: flex; align-items: baseline; height: 23px; white-space: nowrap; }
+/* Com o rodapé do jogador (online) as linhas encolhem para as 8 + o rodapé caberem na mesma placa */
+#md-ranks-board.md-has-me .md-rk { height: 21px; }
+#md-ranks-board.md-has-me .md-rk.md-rk-head { height: 20px; }
+/* A linha do jogador: na lista e no rodapé, uma faixa laranja por trás e a borda da esquerda */
+.md-rk.md-rk-mine, .md-rk.md-rk-me {
+    margin: 0 -10px;
+    padding: 0 10px;
+    background: linear-gradient(90deg, rgba(255, 140, 40, 0.32), rgba(255, 140, 40, 0.08));
+    box-shadow: inset 3px 0 0 var(--md-pick);
+}
+.md-rk.md-rk-me { position: absolute; left: 30px; right: 30px; bottom: 14px; height: 24px; align-items: center; }
+/* A área do rodapé fixo: do traço separador até a moldura de baixo do quadro, mais escura (a faixa fica igual à da
+   lista). Fica atrás da faixa (z-index -1 dentro do quadro, que já é um contexto por causa do rotate) */
+.md-rk.md-rk-me::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    left: -14px;
+    right: -14px;
+    top: -6px;
+    bottom: -8px;
+    border-top: 1px solid #6d655c;
+    box-shadow: 0 -1px 0 #000;
+    border-radius: 0 0 10px 10px;
+    corner-shape: bevel;
+    background: linear-gradient(rgba(10, 7, 5, 0.62), rgba(10, 7, 5, 0.5));
+}
+.md-rk-me-none { flex: 1; text-align: center; font: 15px var(--md-text); letter-spacing: 1px; color: #c9c1b6; text-shadow: 0 2px 0 var(--md-ink); }
 .md-rk span { overflow: hidden; text-overflow: ellipsis; }
-.md-rk .md-rk-n { width: 46px; font: 18px 'Bungee', sans-serif; color: #ddd5ca; text-shadow: 2px 2px 0 var(--md-ink); }
-.md-rk .md-rk-who {
+.md-rk .md-rk-n { width: 42px; font: 14px var(--md-digits); color: #ddd5ca; text-shadow: 2px 2px 0 var(--md-ink); }
+.md-rk .md-rk-name {
     flex: 1;
-    font: 22px 'Anton', sans-serif;
+    min-width: 172px;          /* 12 caracteres largos (WWWWWWWWWWWW) cabem */
+    font: 15px var(--md-text);
+    letter-spacing: 1px;
+    color: #f3ede4;
+    text-shadow: 0 2px 0 var(--md-ink), 0 0 6px rgba(0, 0, 0, 0.8);
+}
+.md-rk .md-rk-name.md-rk-none { color: #8d867d; }
+.md-rk .md-rk-who {
+    width: 62px;
+    font: 14px var(--md-text);
     letter-spacing: 1px;
     text-transform: uppercase;
     color: #ddd5ca;
     text-shadow: 0 2px 0 var(--md-ink), 0 0 6px rgba(0, 0, 0, 0.8);
 }
-.md-rk .md-rk-course { width: 150px; font: 18px 'Anton', sans-serif; letter-spacing: 1px; text-transform: uppercase; color: #a9a196; text-shadow: 0 2px 0 var(--md-ink); }
-.md-rk .md-rk-pts { width: 110px; text-align: right; font: 18px 'Bungee', sans-serif; color: #ffc27a; text-shadow: 2px 2px 0 var(--md-ink); }
-.md-rk.md-rk-head { height: 26px; margin-bottom: 4px; border-bottom: 1px solid #6d655c; box-shadow: 0 1px 0 #000; }
-.md-rk.md-rk-head span { font: 11px 'Bungee', sans-serif; letter-spacing: 1px; color: #9a948c; text-shadow: 1px 1px 0 #000; }
+.md-rk .md-rk-course { width: 104px; font: 14px var(--md-text); letter-spacing: 1px; text-transform: uppercase; color: #a9a196; text-shadow: 0 2px 0 var(--md-ink); }
+/* Tempo e hit: dados de apoio, menores e mais apagados que os pontos */
+.md-rk .md-rk-time { width: 64px; text-align: right; font: 13px var(--md-digits); color: #c9c1b6; text-shadow: 1px 1px 0 var(--md-ink); }
+.md-rk .md-rk-hits { width: 58px; text-align: right; font: 13px var(--md-digits); color: #c9c1b6; text-shadow: 1px 1px 0 var(--md-ink); }
+.md-rk .md-rk-pts { width: 96px; text-align: right; font: 15px var(--md-digits); color: #ffc27a; text-shadow: 2px 2px 0 var(--md-ink); }
+.md-rk.md-rk-head { height: 22px; margin-bottom: 4px; border-bottom: 1px solid #6d655c; box-shadow: 0 1px 0 #000; }
+.md-rk.md-rk-head span { font: 9px var(--md-num); letter-spacing: 1px; color: #9a948c; text-shadow: 1px 1px 0 #000; }
+/* O font: de cada coluna volta o line-height ao normal (o da Anton passa de 21px e o texto escorrega para baixo da
+   faixa da linha): aqui toda célula fica com a altura da linha */
+#md-ranks-board .md-rk:not(.md-rk-head) { align-items: center; }
+#md-ranks-board .md-rk:not(.md-rk-head) span { line-height: 23px; }
+#md-ranks-board.md-has-me .md-rk:not(.md-rk-head) span { line-height: 21px; }
+#md-ranks-board .md-rk.md-rk-me span { line-height: 24px; }
 /* Pódio: ouro, prata e bronze no número */
 .md-rk.md-rk-1 .md-rk-n { color: #ffcf4a; }
 .md-rk.md-rk-2 .md-rk-n { color: #d9dde2; }
@@ -533,7 +593,7 @@
     margin-top: 86px;
     text-align: center;
     white-space: normal;
-    font: 22px 'Anton', sans-serif;
+    font: 22px var(--md-text);
     letter-spacing: 1px;
     color: #b9b2a8;
     text-shadow: 0 2px 0 var(--md-ink);
@@ -554,7 +614,7 @@
 }
 .md-opt.md-sel { background-color: rgba(0, 0, 0, 0.3); box-shadow: 0 0 0 3px var(--md-pick); }
 .md-opt.md-opt-back { justify-content: center; }
-.md-opt .md-pickv { display: flex; align-items: center; font: 18px 'Bungee', sans-serif; color: #ffc27a; text-shadow: 2px 2px 0 var(--md-ink); }
+.md-opt .md-pickv { display: flex; align-items: center; font: 18px var(--md-num); color: #ffc27a; text-shadow: 2px 2px 0 var(--md-ink); }
 .md-opt .md-pickv svg { width: 11px; height: 11px; margin: 0 12px; fill: currentColor; opacity: 0.35; }
 .md-opt.md-sel .md-pickv svg { opacity: 1; }
 .md-opt .md-pickv .md-l { transform: rotate(180deg); }

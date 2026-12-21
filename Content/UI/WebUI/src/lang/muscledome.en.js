@@ -53,6 +53,10 @@
     ranks_all: 'All',
     ranks_fighter: 'Fighter',
     ranks_course: 'Course',
+    ranks_name: 'Name',
+    ranks_time: 'Time',
+    ranks_me_none: 'You have no score on this course yet.',
+    ranks_hits: 'Max hit',
     ranks_empty: 'No scores yet. Play a course to get on the board.',
 
     language: 'Language',
@@ -62,5 +66,6 @@
     hint_change: 'Change',
     hint_skip: 'Skip',
     hint_browse: 'Browse',
+    hint_page: 'Page',
     hint_back: 'Back',
 };

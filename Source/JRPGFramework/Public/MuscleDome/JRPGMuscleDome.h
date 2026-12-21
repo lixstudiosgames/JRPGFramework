@@ -22,7 +22,18 @@ enum class EJRPGMuscleDomeCourseKind : uint8
 	Custom
 };
 
-/** Um curso do Muscle Dome: a placa, as lutas (o arquivo de ondas), os pontos e o reforço de cada lutador. */
+/** O par de turnos de cada round de um lutador (a mediana do jogador esperto no simulador: muscle_dome_sim.py --par). */
+USTRUCT(BlueprintType)
+struct JRPGFRAMEWORK_API FJRPGMuscleDomePar
+{
+	GENERATED_BODY()
+
+	/** Um por round, na ordem; faltando, o par é 1. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Muscle Dome")
+	TArray<int32> Turns;
+};
+
+/** Um curso do Muscle Dome: a placa, as lutas (o arquivo de ondas), a pontuação e o reforço de cada lutador. */
 USTRUCT(BlueprintType)
 struct JRPGFRAMEWORK_API FJRPGMuscleDomeCourse
 {
@@ -43,9 +54,13 @@ struct JRPGFRAMEWORK_API FJRPGMuscleDomeCourse
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Muscle Dome")
 	FString WavesFile;
 
-	/** Os pontos de cada round vencido, na ordem (a tabela do original nos cursos dele). Faltando, o round vale 0. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Muscle Dome")
-	TArray<int32> Points;
+	/** O peso do curso na pontuação: a base de cada round é RoundBase * round * isto (Iniciante 1, Experiente 2...). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Muscle Dome|Score", meta = (ClampMin = "0"))
+	int32 ScoreMultiplier = 1;
+
+	/** O par de turnos de cada round, por lutador (key do DT_Characters). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Muscle Dome|Score")
+	TMap<FName, FJRPGMuscleDomePar> Par;
 
 	/** O level de cada lutador neste curso (key do DT_Characters). Sem a linha, o lutador entra no level 1. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Muscle Dome")
@@ -133,6 +148,45 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Muscle Dome|Ranking", meta = (PasswordField = true))
 	FString RankingSecret;
 
+	// A pontuação de cada round vencido (o espelho de Extras/muscle_dome_sim.py: score_round; mudou lá, muda aqui):
+	// base = RoundBase * round * ScoreMultiplier do curso; pontos = base * (100 + velocidade + vida + sem dano + estilo + hits) / 100.
+	// No fim do curso, + ClearBonus * ScoreMultiplier * % do HP que sobrou / 100.
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Muscle Dome|Score", meta = (ClampMin = "0"))
+	int32 RoundBase = 100;
+
+	/** % com a luta em 0 turnos: 100% no par do round, 0 no dobro do par. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Muscle Dome|Score", meta = (ClampMin = "0"))
+	int32 SpeedBonus = 200;
+
+	/** % com o HP cheio depois da luta (proporcional ao que sobrou). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Muscle Dome|Score", meta = (ClampMin = "0"))
+	int32 HealthBonus = 100;
+
+	/** % por vencer sem levar dano. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Muscle Dome|Score", meta = (ClampMin = "0"))
+	int32 PerfectBonus = 50;
+
+	/** % pela maior Art especial do round: Hyper, Super, Miracle. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Muscle Dome|Score", meta = (ClampMin = "0"))
+	int32 HyperBonus = 10;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Muscle Dome|Score", meta = (ClampMin = "0"))
+	int32 SuperBonus = 20;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Muscle Dome|Score", meta = (ClampMin = "0"))
+	int32 MiracleBonus = 40;
+
+	/** % com a maior combo do round (o HIT do ComboTotal) no HitCap do lutador; proporcional abaixo dele. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Muscle Dome|Score", meta = (ClampMin = "0"))
+	int32 HitBonus = 100;
+
+	/** A maior combo de cada lutador (key do DT_Characters): a Noa encadeia mais golpes por turno. Faltando, 14. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Muscle Dome|Score")
+	TMap<FName, int32> HitCap;
+
+	/** Pontos no fim do curso com o HP cheio (vezes o ScoreMultiplier). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Muscle Dome|Score", meta = (ClampMin = "0"))
+	int32 ClearBonus = 1000;
+
 	/** Quantas corridas o ranking guarda por curso (as de mais pontos). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Muscle Dome|Ranking", meta = (ClampMin = "1"))
 	int32 MaxRanksPerCourse = 50;
@@ -149,7 +203,7 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "JRPG|Muscle Dome")
 	TArray<FJRPGMuscleDomeRank> GetRanks() const;
 
-	/** O máximo de pontos de um curso (a soma da tabela): pontuação acima disso no save é descartada. */
+	/** O teto teórico de pontos de um curso (cada round com todos os bônus): pontuação acima disso no save é descartada. */
 	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "JRPG|Muscle Dome")
 	int32 GetCourseMaxPoints(FName CourseKey) const;
 
@@ -167,6 +221,12 @@ private:
 	bool StartRun(int32 CourseIndex, int32 FighterIndex);
 	bool BuildFighter(const FJRPGMuscleDomeCourse& Course, FName Fighter);
 	void StartFight();
+	/** Os pontos do round que acabou de ser vencido (Turns da luta, HP depois dela, o dano levado, a maior especial). */
+	int32 ScoreRound(int32 Turns, int32 HP, int32 MaxHP, int32 Taken) const;
+	/** O bônus % da maior Art especial que o lutador fez nesta luta (o log de eventos da luta). */
+	int32 StyleBonusThisFight() const;
+	/** A maior combo (golpes que acertaram numa ação) do lutador nesta luta. */
+	int32 BestComboThisFight() const;
 	void ShowTally();
 	void NextRoundOrClear();
 	void RecordRank();
@@ -200,6 +260,16 @@ private:
 	int32 Round = 0;
 	int32 Rounds = 0;
 	int32 Total = 0;
+	/** O HP do lutador no começo da luta em andamento (o dano levado = isto - o HP no fim). */
+	int32 HPBeforeFight = 0;
+	/** O HP e o HP máximo no fim da última luta vencida (o bônus do fim do curso). */
+	int32 LastFightHP = 0;
+	int32 LastFightMaxHP = 0;
+	/** O relógio do começo da luta em andamento e o tempo das lutas da corrida (o TimeMs do ranking). */
+	double FightStartTime = 0.0;
+	double RunFightSeconds = 0.0;
+	/** A maior combo da corrida (o MaxHit do ranking). */
+	int32 RunMaxHit = 0;
 
 	/** A contagem do round vencido, montada no fim da luta e mostrada depois do AfterFightDelay. */
 	FString PendingTallyJS;

@@ -139,7 +139,7 @@ The code is in; nothing has been compiled or played yet (one plugin build for th
 - **`AJRPGMuscleDome`** (`Source/.../MuscleDome/`), placed in the mode's map. Opens the menu on play (`bOpenOnBeginPlay`,
   `OpenMenu`) and drives each run: `'start'` → round card → fight → tally → next round → course clear or game over →
   menu. Every action from the JS is checked against the run's phase and the round number (rule 22); the rest is refused.
-  - `Courses`: key, kind, stars, waves file, points per round, level and bonus per fighter, `bRaiseStatCaps`. The
+  - `Courses`: key, kind, stars, waves file, score multiplier and par per fighter, level and bonus per fighter, `bRaiseStatCaps`. The
     defaults are the four courses with the part 7 levels and bonuses, and Custom (dimmed).
   - `Fighters` (Vahn, Noa, Gala), `RaSeruLevel` (1, as the simulator), `Waves` / `Arena` / `BattleMusic`, `AfterFightDelay`.
   - The fights run on an `AJRPGBattleWaves`: the one in `Waves` (with `bAutoStart` off) or one it spawns.
@@ -149,7 +149,7 @@ The code is in; nothing has been compiled or played yet (one plugin build for th
   and Boss raise the caps to HP 99999 and 9999 for the rest (AGL stays 280). No equipment, every Art of the hero, the
   Ra-Seru at level 1, full HP and MP, no AP.
 - **Between rounds** (the original's `FUN_801D1184`): the round, turns and outcome rows heal the fighter, the round's points
-  add up. Turns = the battle's round count. The outcome index (`[8, 12, 4, 2]`) is not decoded in the RE yet: every win
+  (our own score, part 7) add up. Turns = the battle's round count. The outcome index (`[8, 12, 4, 2]`) is not decoded in the RE yet: every win
   uses 8%.
 - **No rewards**: `AJRPGBattleWaves::bNoRewards` → `FJRPGBattleSetup::bNoRewards` (no EXP, no Gold, no results screen).
 - **Waves files**: `AJRPGBattleWaves::ResolveWavesFilePath` tries the project's `Content`, then the plugin's.
@@ -157,12 +157,12 @@ The code is in; nothing has been compiled or played yet (one plugin build for th
   that comes while the fight's UI is still closing waits and retries), and the `bridge.onmuscledome` callback
   (`OnMuscleDomeAction`).
 - **Its own save** (`UJRPGMuscleDomeSave`, slot `MuscleDome`, never the story's `JRPGSave_N`): the ranking and the language.
-  Each ranking entry carries an id and an HMAC-SHA1 of its fields. On load an entry is dropped when its signature fails,
-  its course or fighter is unknown, its points are above the course's maximum (the sum of its table) or it repeats an id
+  Each ranking entry carries the points, the fights' time (`TimeMs`), the longest combo (`MaxHit`), the date, an id and
+  an HMAC-SHA1 of all of them (signature `v2`; a `v1` entry no longer passes). On load an entry is dropped when its signature fails,
+  its course or fighter is unknown, its points are above the course's maximum (every round with every bonus) or it repeats an id
   already read. The key mixes a salt in the plugin with **`RankingSecret`**, set on the actor in the game's map: the
   plugin's code is public, so the secret must live in the game project. It stops editing the file; it does not stop
   someone who takes the executable apart. Up to `MaxRanksPerCourse` (50) per course, highest first.
-- **Boss points are provisional** (50 … 12000, 34800 in all) until our own score system (part 7).
 - The battle HUD shows five-digit HP and three-digit levels (checked in the browser).
 
 To check after the build:
@@ -298,8 +298,66 @@ the level, the bonus seal and each fighter's strong and weak points ([WEBUI_API.
 - The HP recovery between rounds starts from the original's formula and is tuned per course, **after** the simulations.
 - How to simulate is open: PIE with `JRPG.Battle.Auto` through the MCP, or a C++ automation test that runs the battle
   resolver headless over many seeds.
-- Later: our own score system, replacing the original's table.
 - Record the chosen levels, recovery values and the win rates found here.
+
+#### Our own score (2026-12-21)
+
+The original's points table is gone: each won round scores on how it was won. `AJRPGMuscleDome::ScoreRound` and
+`muscle_dome_sim.py`'s `score_round` are the same formula; a change in one goes in the other.
+
+```
+base   = RoundBase (100) × round × the course's ScoreMultiplier (Beginner 1, Expert 2, Master 4, Boss 8)
+points = base × (100 + speed + health + no damage + style + hits) / 100
+```
+
+| Bonus | Up to | How |
+|---|---|---|
+| Speed | +200% | 0 turns would be 200%, the round's par 100%, twice the par 0 (linear) |
+| Health | +100% | the HP left after the fight, in % of the max |
+| No damage | +50% | the fighter took no damage in the fight |
+| Style | +10 / 20 / 40% | the biggest special Art done in the fight: Hyper / Super / Miracle (`ArtRecognized` + `DT_Arts` Kind) |
+| Hits | +100% | the longest combo of the fight (the `ComboTotal` HIT count) over the fighter's `HitCap` (Vahn 14, Noa 18, Gala 14) |
+
+Clearing the course adds `ClearBonus` (1000) × the multiplier × the HP left after the last fight. Every weight is a
+property on the actor (`Muscle Dome|Score`).
+
+- **Par**: the median turns of the smart player per round and fighter at the course levels (`--par` rebuilds them; they
+  live in the course's `Par`). Fast fights score well, but a fighter is never compared with another's pace.
+- **Hits per fighter**: Noa chains more hits per turn; over a fixed cap she ended 7% above the others in Master. Over her
+  own cap the three medians are within 3%.
+- **Max** (what the ranking accepts on load): every round with every bonus, plus the clear bonus with full HP.
+
+`python Extras/muscle_dome_sim.py --score --runs 300`, courses that close (smart player / a casual one that picks at
+random, never saves AP for a Miracle and never uses Spirit), median points:
+
+| Course | Max | Vahn | Noa | Gala | Casual (median) |
+|---|---|---|---|---|---|
+| Beginner | 22240 | 14345 | 14652 | 14315 | ~13200 |
+| Expert | 44480 | 26056 | 27491 | 26433 | ~23500 |
+| Master | 218760 | 142329 | 146456 | 144901 | ~130000 (closes 0–2%) |
+| Boss | 574400 | 391556 | 394390 | 397536 | ~380000 (closes ≤ 1%) |
+
+Each course's range sits above the one before, so the **All** ranking orders by course first, then by how it was played.
+
+The Rankings board shows, per run: place, player name (12 characters wide; the online board sends it, local runs show a
+dash for now), fighter, course (on All), time, max hit and points; eight rows per page, up to 100 per tab. Ties go to
+the faster run, then the older one (the board and the save's trim per course). LB / RB jump a page. Online, the
+player's best run per tab sits in a fixed footer row with its place (`#214`), and their own rows in the list are
+highlighted.
+
+- **Time** = the fights only, from the start of each fight to its end, on the world's real-time clock; the round cards
+  and tallies between fights do not count. It is shown, not scored.
+
+#### Cheats (Cheat Engine)
+
+- **Speedhack faster**: changes nothing. The score uses turns, HP, damage taken, Arts and hits, never the clock; and the
+  speedhack speeds up the game's clock too, so a fight still measures the same game time.
+- **Speedhack slower**: the command input has no timer in battle, so slow motion gives no edge in the score. It only
+  shrinks the shown time (thinking time in slow motion counts less). If time ever counts, compare the game clock with
+  the system clock per fight to catch it.
+- **Memory editing** (HP, damage, the total) is the real hole: anything local can be changed while the game runs, and
+  the run is then signed as valid. The save signature only stops editing the file. For the online board the answer is
+  the server re-running the fights from the inputs (the battle is deterministic); see the local online plan.
 
 ---
 
@@ -309,6 +367,9 @@ the level, the bonus seal and each fighter's strong and weak points ([WEBUI_API.
 - 2026-12-21: balance by buffing the fighter, never the opponents: a level per fighter and course, and for Master / Boss
   levels past 99 with raised caps (Boss adds a % bonus). Lapis stays as in the story. Targets 85 / 70 / 45 / 25%.
 - 2026-12-21: the fighter pick shows the level, the course bonus and the fighter's strong / weak points (icon + text).
+- 2026-12-21: every won round restores the outcome row at a fixed 8%.
+- 2026-12-21: our own score replaces the original's points table: base per round and course, with bonuses for speed
+  (par per fighter), HP left, no damage, the biggest special Art and the longest combo (per fighter's cap).
 - 2026-12-21: the Muscle Dome saves in its own slot (`MuscleDome`), apart from the story's. Ranking entries are signed
   (HMAC-SHA1 with the game's `RankingSecret`) and checked on load; a tampered entry is dropped.
 - 2026-12-21: score system instead of EXP. The end-of-fight screen shows the HP restored and the points; no level
@@ -319,7 +380,6 @@ the level, the bonus seal and each fighter's strong and weak points ([WEBUI_API.
 - 2026-12-21: the menu is the shell over the wall camera (like the main menu), not a widget in the world.
 - 2026-12-21: the Muscle Dome sounds (disc-derived) go into the repo's `Content/UI/SFX`, by the user's decision, against
   [ARCHITECTURE.md](ARCHITECTURE.md) rule 48.
-- 2026-12-21: points use the original's table for now; our own score system comes later (part 7).
 - 2026-12-21: every course is no items, no magic, no equipment, no accessories (not implemented / no equip menu yet).
 - 2026-12-21: the HP recovery uses the original's formula, tuned per course after simulating.
 - 2026-12-21: every enemy is already in the game (models, animations, sounds); only VFX are missing.

@@ -49,6 +49,10 @@
     ranks_all: 'Geral',
     ranks_fighter: 'Lutador',
     ranks_course: 'Curso',
+    ranks_name: 'Nome',
+    ranks_time: 'Tempo',
+    ranks_me_none: 'Você ainda não pontuou neste curso.',
+    ranks_hits: 'Hit máx',
     ranks_empty: 'Nenhuma pontuação ainda. Jogue um curso para entrar no ranking.',
 
     language: 'Idioma',
@@ -58,5 +62,6 @@
     hint_change: 'Mudar',
     hint_skip: 'Pular',
     hint_browse: 'Navegar',
+    hint_page: 'Página',
     hint_back: 'Voltar',
 };

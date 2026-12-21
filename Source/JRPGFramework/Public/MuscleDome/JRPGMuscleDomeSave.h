@@ -21,6 +21,14 @@ struct JRPGFRAMEWORK_API FJRPGMuscleDomeRank
 	UPROPERTY(SaveGame, BlueprintReadOnly, Category = "JRPG|Muscle Dome")
 	int32 Points = 0;
 
+	/** O tempo das lutas somadas, em milissegundos (do começo de cada luta ao fim dela; as telas entre rounds não contam). */
+	UPROPERTY(SaveGame, BlueprintReadOnly, Category = "JRPG|Muscle Dome")
+	int32 TimeMs = 0;
+
+	/** A maior combo (o HIT) da corrida. */
+	UPROPERTY(SaveGame, BlueprintReadOnly, Category = "JRPG|Muscle Dome")
+	int32 MaxHit = 0;
+
 	/** Quando foi (UTC). */
 	UPROPERTY(SaveGame, BlueprintReadOnly, Category = "JRPG|Muscle Dome")
 	FDateTime Date;
@@ -52,8 +60,9 @@ class JRPGFRAMEWORK_API UJRPGMuscleDomeSave : public USaveGame
 public:
 	static constexpr const TCHAR* SlotName = TEXT("MuscleDome");
 
+	/** 2: as entradas têm TimeMs e MaxHit (e a assinatura v2 cobre os dois). */
 	UPROPERTY(SaveGame)
-	int32 Version = 1;
+	int32 Version = 2;
 
 	/** O código do idioma ('en', 'pt'...); vazio = o padrão da UI. */
 	UPROPERTY(SaveGame)

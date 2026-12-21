@@ -14,11 +14,12 @@ namespace
 		FSHA1::HashBuffer(Utf8.Get(), Utf8.Length(), OutKey);
 	}
 
-	// Os campos assinados, em texto fixo: a ordem e o formato não podem mudar sem trocar a versão (v1)
+	// Os campos assinados, em texto fixo: a ordem e o formato não podem mudar sem trocar a versão (v2: + tempo e maior hit;
+	// uma entrada v1 não passa mais)
 	FString SignedText(const FJRPGMuscleDomeRank& Rank)
 	{
-		return FString::Printf(TEXT("v1|%s|%s|%d|%lld|%s"), *Rank.Course.ToString().ToLower(), *Rank.Fighter.ToString().ToLower(),
-			Rank.Points, Rank.Date.GetTicks(), *Rank.Id.ToString(EGuidFormats::Digits));
+		return FString::Printf(TEXT("v2|%s|%s|%d|%lld|%s|%d|%d"), *Rank.Course.ToString().ToLower(), *Rank.Fighter.ToString().ToLower(),
+			Rank.Points, Rank.Date.GetTicks(), *Rank.Id.ToString(EGuidFormats::Digits), Rank.TimeMs, Rank.MaxHit);
 	}
 }
 

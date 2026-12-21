@@ -12,6 +12,8 @@ Uso:
     python Extras/muscle_dome_sim.py                       # todos os cursos, os três lutadores, níveis 5..60
     python Extras/muscle_dome_sim.py --course boss --hero Vahn --levels 20-70 --runs 600
     python Extras/muscle_dome_sim.py --course beginner --detail --hero Noa --levels 25   # round a round
+    python Extras/muscle_dome_sim.py --score --runs 300     # a pontuação própria, jogador esperto x casual
+    python Extras/muscle_dome_sim.py --par --runs 300       # refaz as tabelas de par de turnos
 """
 import argparse
 import csv
@@ -28,6 +30,8 @@ DATA = ROOT / "Docs" / "Data"
 WAVES = ROOT / "Content" / "Data" / "Waves"
 
 MAX_LEVEL = 99
+PLAYER = "smart"   # "smart" = o planejador abaixo; "casual" = escolhas ao acaso, sem guardar AP e sem Spirit
+KIND_RANK = {None: 0, "Hyper": 1, "Super": 2, "Miracle": 3}
 COURSES = ["beginner", "expert", "master", "boss"]
 HEROES = ["Vahn", "Noa", "Gala"]
 
@@ -337,6 +341,37 @@ class HeroKit:
             hits += self.swing_hits(btn)
         return hits + self.art_hits(art)
 
+    def plan_casual(self, gauge, ap, target_class, rng):
+        """O jogador casual: uma especial qualquer que dê para pagar (metade das vezes), Arts regulares ao acaso e botões
+        ao acaso (só os que alcançam o alvo). Devolve (golpes, AP, a especial usada)."""
+        hits, used, n, kind = [], 0, 0, None
+        able = [a for a in self.special if a["cost"] <= ap and self.chain_cost(a["cmd"]) <= gauge and len(a["cmd"]) <= MAX_CHAIN]
+        if able and rng.random() < 0.5:
+            art = rng.choice(able)
+            hits += self.special_hits(art)
+            ap -= art["cost"]
+            used, n, kind = self.chain_cost(art["cmd"]), len(art["cmd"]), art["kind"]
+        reach = [b for b in self.cost if self.value(self.swing_hits(b), target_class) > 0] or list(self.cost)
+        while n < MAX_CHAIN:
+            regs = [a for a in self.regular if n + len(a["cmd"]) <= MAX_CHAIN and used + self.chain_cost(a["cmd"]) <= gauge]
+            if regs and rng.random() < 0.35:
+                art = rng.choice(regs)
+                hits += self.regular_hits(art)
+                ap = min(ap + art["gain"], MAX_AP)
+                used += self.chain_cost(art["cmd"])
+                n += len(art["cmd"])
+                continue
+            btns = [b for b in reach if gauge - used >= self.cost[b]]
+            if not btns:
+                break
+            b = rng.choice(btns)
+            hits += self.swing_hits(b)
+            used += self.cost[b]
+            n += 1
+        if not hits:
+            hits = self.swing_hits(reach[0])
+        return hits, ap, kind
+
     def plan(self, gauge, ap, target_class=0):
         """A cadeia do turno: (golpes, AP no fim). O jogador olha o alvo: a especial que mais rende e que o AP e o gauge
         pagam, depois as Arts regulares que mais rendem por gauge, e o resto no botão que mais rende (nada que erre o alvo
@@ -354,6 +389,7 @@ class HeroKit:
             v = self.value(self.special_hits(art), target_class)
             if v > best_v:
                 best, best_v = art, v
+        self.last_kind = best["kind"] if best else None
         if best:
             hits += self.special_hits(best)
             ap -= best["cost"]
@@ -388,13 +424,15 @@ class HeroKit:
 # ------------------------------------------------------------------------------------------------------------ a luta
 
 def apply_hits(att, dfn, hits, rng):
-    """Um turno de golpes no mesmo alvo. Devolve o dano total."""
+    """Um turno de golpes no mesmo alvo. Devolve o dano total; att["combo"] = quantos golpes acertaram (o HIT da combo)."""
     state, juggle, total = None, 1, 0
+    att["combo"] = 0
     elem = element_percent(att["element"], dfn["element"])
     for b, src in hits:
-        if dfn["HP"] <= 0:
-            break
         if limb_misses(att["hero"], b, dfn["target_class"]):
+            continue
+        if dfn["HP"] <= 0:
+            att["combo"] += 1   # a cadeia segue no alvo caído e o HIT conta (o ComboTotal do jogo)
             continue
         art = src == "Art"
         if dfn["block"]:
@@ -419,6 +457,7 @@ def apply_hits(att, dfn, hits, rng):
         dmg = resolve_melee(att["ATK"] + fold, att["HP"], defense, b, juggle, art, elem, dfn["guard"], rng)
         dfn["HP"] = max(dfn["HP"] - dmg, 0)
         total += dmg
+        att["combo"] += 1
         if dfn["hero"] and dmg > 0:
             dfn["AP"] = min(dfn["AP"] + max(1, dmg * 100 // dfn["MaxHP"]), MAX_AP)
     return total
@@ -442,8 +481,10 @@ def enemy_hits(enemy, rng):
     return hits
 
 
-def fight(hero, kit, enemy, rng, spirit, max_turns=60):
-    """Uma luta até alguém cair. Devolve (venceu, turnos)."""
+def fight(hero, kit, enemy, rng, spirit, max_turns=60, stats=None):
+    """Uma luta até alguém cair. Devolve (venceu, turnos). stats (um dict) recebe o dano levado e a maior especial usada."""
+    if stats is not None:
+        stats.update(taken=0, kind=None, combo=0)
     for turn in range(1, max_turns + 1):
         hero["guard"] = False
         gauge = min(hero["AGL"] * 7 // 5 + 8, max(SPIRIT_GAUGE_CAP, hero["AGL"])) if hero["spirit_last"] else hero["AGL"]
@@ -458,10 +499,20 @@ def fight(hero, kit, enemy, rng, spirit, max_turns=60):
                     hero["spirit_last"] = True
                     hero["AP"] = min(hero["AP"] + SPIRIT_AP_GAIN, MAX_AP)
                 else:
-                    hits, hero["AP"] = kit.plan(gauge, hero["AP"], enemy["target_class"])
+                    if PLAYER == "casual":
+                        hits, hero["AP"], kind = kit.plan_casual(gauge, hero["AP"], enemy["target_class"], rng)
+                    else:
+                        hits, hero["AP"] = kit.plan(gauge, hero["AP"], enemy["target_class"])
+                        kind = kit.last_kind
                     apply_hits(hero, enemy, hits, rng)
+                    if stats is not None:
+                        stats["combo"] = max(stats["combo"], hero["combo"])
+                    if stats is not None and KIND_RANK[kind] > KIND_RANK[stats["kind"]]:
+                        stats["kind"] = kind
             else:
-                apply_hits(enemy, hero, enemy_hits(enemy, rng), rng)
+                taken = apply_hits(enemy, hero, enemy_hits(enemy, rng), rng)
+                if stats is not None:
+                    stats["taken"] += taken
             if enemy["HP"] <= 0:
                 return True, turn
             if hero["HP"] <= 0:
@@ -478,13 +529,17 @@ def spirit_policy(hero, kit, gauge):
 HEAL = None   # None = a recuperação original; um número = % do HP máximo devolvido depois de cada round vencido
 
 
-def run_course(data, kit, course, hero_key, level, rng, raseru_tier, spirit, detail=False):
+def run_course(data, kit, course, hero_key, level, rng, raseru_tier, spirit, detail=False, log=None):
+    """Rounds vencidos. log (uma lista) recebe um dict por round lutado: turns, hp (depois da luta), max, taken, kind, won."""
     hero = make_hero(data, hero_key, level, rng, raseru_tier)
     lineup = [w["enemies"][0]["key"] for w in json.load(open(WAVES / f"md_{course}.json", encoding="utf-8"))["waves"]]
     for rnd_i, key in enumerate(lineup, 1):
         enemy = make_enemy(data, key)
         hp0 = hero["HP"]
-        won, turns = fight(hero, kit, enemy, rng, spirit)
+        st = {}
+        won, turns = fight(hero, kit, enemy, rng, spirit, stats=st)
+        if log is not None:
+            log.append(dict(round=rnd_i, key=key, turns=turns, hp=hero["HP"], max=hero["MaxHP"], won=won, **st))
         if detail:
             print(f"  R{rnd_i:2} {key:16} {'won ' if won else 'LOST'} turns {turns:2}  HP {hp0:5} -> {hero['HP']:5} / {hero['MaxHP']}")
         if not won:
@@ -495,6 +550,103 @@ def run_course(data, kit, course, hero_key, level, rng, raseru_tier, spirit, det
         else:
             hero["HP"] = min(mx, hero["HP"] + HEAL * mx // 100)
     return len(lineup)
+
+
+# ------------------------------------------------------------------------------------------------------- pontuação
+
+# Os cursos como o AJRPGMuscleDome os monta (o construtor dele): nível e bônus por herói, tetos levantados
+COURSE_SETUP = {
+    "beginner": ({"Vahn": 44, "Noa": 43, "Gala": 41}, {}, False),
+    "expert": ({"Vahn": 44, "Noa": 43, "Gala": 42}, {}, False),
+    "master": ({"Vahn": 143, "Noa": 174, "Gala": 133}, {}, True),
+    "boss": ({"Vahn": 300, "Noa": 300, "Gala": 300}, {"Vahn": 80, "Noa": 95, "Gala": 65}, True),
+}
+
+# A pontuação própria (o espelho de AJRPGMuscleDome::ScoreRound; mudou aqui, muda lá)
+SCORE_MULT = {"beginner": 1, "expert": 2, "master": 4, "boss": 8}
+ROUND_BASE = 100       # a base do round r = ROUND_BASE * r * SCORE_MULT
+SPEED_BONUS = 200      # % com 0 turnos (100% no par, 0 no dobro do par)
+HEALTH_BONUS = 100     # % com o HP cheio depois da luta
+PERFECT_BONUS = 50     # % sem levar dano
+STYLE_BONUS = {None: 0, "Hyper": 10, "Super": 20, "Miracle": 40}   # a maior especial do round
+HIT_BONUS = 100        # % com a maior combo do round (o HIT do ComboTotal) no teto do lutador; proporcional abaixo
+HIT_CAP = {"Vahn": 14, "Noa": 18, "Gala": 14}   # a maior combo de cada um (a Noa encadeia mais golpes por turno)
+CLEAR_BONUS = 1000     # * SCORE_MULT * % do HP no fim do curso / 100
+
+# O par de turnos de cada round, por herói: a mediana do jogador esperto nos níveis acima (--par refaz)
+PAR = {
+    "beginner": {"Vahn": [1, 1, 1, 1, 1, 3, 1, 8], "Noa": [1, 1, 1, 1, 2, 3, 1, 5], "Gala": [1, 1, 1, 1, 1, 4, 1, 7]},
+    "expert": {"Vahn": [1, 1, 4, 3, 2, 1, 1, 7], "Noa": [1, 1, 3, 2, 2, 1, 1, 5], "Gala": [1, 1, 3, 3, 2, 1, 1, 7]},
+    "master": {"Vahn": [1, 1, 1, 1, 1, 1, 2, 3, 2, 2, 2, 5, 7], "Noa": [1, 1, 1, 2, 1, 1, 3, 3, 2, 2, 3, 5, 8],
+               "Gala": [1, 1, 1, 2, 1, 1, 3, 3, 2, 2, 2, 5, 7]},
+    "boss": {"Vahn": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 3, 5], "Noa": [1, 1, 1, 2, 1, 1, 1, 2, 1, 1, 1, 2, 2, 2, 6],
+             "Gala": [1, 1, 1, 2, 1, 1, 1, 2, 1, 1, 1, 2, 2, 2, 6]},
+}
+
+
+def score_round(course, hero, r):
+    """Os pontos de um round vencido (r = uma linha do log do run_course)."""
+    par = PAR[course][hero][r["round"] - 1]
+    base = ROUND_BASE * r["round"] * SCORE_MULT[course]
+    speed = max(0, min(SPEED_BONUS, SPEED_BONUS * (2 * par - r["turns"]) // (2 * par)))
+    health = HEALTH_BONUS * r["hp"] // r["max"]
+    perfect = PERFECT_BONUS if r["taken"] == 0 else 0
+    hits = HIT_BONUS * min(r["combo"], HIT_CAP[hero]) // HIT_CAP[hero]
+    return base * (100 + speed + health + perfect + STYLE_BONUS[r["kind"]] + hits) // 100
+
+
+def score_course(course, hero, log):
+    """O total de um curso completo (None se não fechou)."""
+    if not log or not all(r["won"] for r in log) or len(log) != len(PAR[course][hero]):
+        return None
+    last = log[-1]
+    return sum(score_round(course, hero, r) for r in log) + CLEAR_BONUS * SCORE_MULT[course] * last["hp"] // last["max"]
+
+
+def score_max(course):
+    """O teto teórico de um curso (o que o ranking aceita no load)."""
+    rounds = len(PAR[course]["Vahn"])
+    top = 100 + SPEED_BONUS + HEALTH_BONUS + PERFECT_BONUS + STYLE_BONUS["Miracle"] + HIT_BONUS
+    return sum(ROUND_BASE * r * SCORE_MULT[course] * top // 100 for r in range(1, rounds + 1)) + CLEAR_BONUS * SCORE_MULT[course]
+
+
+def play_setup(data, kits, course, hero, player, rng):
+    """Uma corrida no nível / bônus / tetos do curso. Devolve o log dos rounds."""
+    levels, bonus, caps = COURSE_SETUP[course]
+    global BONUS, PLAYER
+    STAT_CAP.update(CAPS_RAISED if caps else {"HP": 9999, "ATK": 999, "UDF": 999, "LDF": 999, "SPD": 999, "MP": 999, "INT": 999})
+    BONUS, PLAYER = bonus.get(hero, 0), player
+    log = []
+    run_course(data, kits[hero], course, hero, levels[hero], rng, 1, spirit_policy if player == "smart" else None, log=log)
+    BONUS, PLAYER = 0, "smart"
+    return log
+
+
+def score_report(data, kits, courses, heroes, runs, rng, make_par):
+    """A pontuação dos cursos completos, jogador esperto x casual (ou, com make_par, as tabelas de par novas)."""
+    def pct(v, q):
+        v = sorted(v)
+        return v[min(len(v) - 1, int(q * len(v)))]
+    for c in courses:
+        if not make_par:
+            print(f"\n== {c}: pontos de quem fecha (teto {score_max(c)})")
+        for h in heroes:
+            if make_par:
+                turns = {}
+                for _ in range(runs):
+                    for r in play_setup(data, kits, c, h, "smart", rng):
+                        if r["won"]:
+                            turns.setdefault(r["round"], []).append(r["turns"])
+                rounds = len(PAR[c][h])
+                print(f'  "{c}" "{h}": {[max(1, round(sorted(turns[i])[len(turns[i]) // 2])) if i in turns else 1 for i in range(1, rounds + 1)]}')
+                continue
+            line = f"  {h:5}"
+            for player in ("smart", "casual"):
+                sc = [score_course(c, h, play_setup(data, kits, c, h, player, rng)) for _ in range(runs)]
+                sc = [v for v in sc if v is not None]
+                line += (f"  {player}: fecha {len(sc) * 100 // runs:3}%  p10 {pct(sc, .1):7}  mediana {pct(sc, .5):7}  p90 {pct(sc, .9):7}"
+                         if sc else f"  {player}: nunca fecha")
+            print(line, flush=True)
 
 
 def clear_rate(data, kit, course, hero, level, rng, runs, raseru_tier, spirit):
@@ -549,6 +701,8 @@ def main():
     ap.add_argument("--heal", type=int, help="%% do HP máximo devolvido por round vencido (no lugar da fórmula original)")
     ap.add_argument("--boss-profile", choices=["A", "B"], default="B", help="B = chefe como luta roteirizada (o remake hoje)")
     ap.add_argument("--json", help="grava os resultados neste arquivo")
+    ap.add_argument("--score", action="store_true", help="a pontuação própria nos níveis do jogo (COURSE_SETUP): esperto x casual")
+    ap.add_argument("--par", action="store_true", help="refaz as tabelas de par de turnos (PAR) nos níveis do jogo")
     args = ap.parse_args()
 
     global BOSS_PROFILE, HEAL, BONUS
@@ -570,6 +724,10 @@ def main():
         levels = [int(args.levels)]
     spirit = None if args.no_spirit else spirit_policy
     kits = {h: HeroKit(data, h) for h in heroes}
+
+    if args.score or args.par:
+        score_report(data, kits, courses, heroes, args.runs, rng, args.par)
+        return
 
     if args.find:
         for c in courses:

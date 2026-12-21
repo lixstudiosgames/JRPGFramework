@@ -226,7 +226,13 @@ no way out of the plates: the mode is the whole build. Cancel only steps back (f
     shown as icon + text chips (`+ATK` green, `-HP` red, `Balanced` amber for sign 0). Default: Vahn `+atk +spd -def`; Noa
     `+spd +agl -hp`; Gala `+atk +hp -spd`. Texts `stat_*` and `bonus` are in the language files.
   - `lang`: the saved language code. Without it the JS uses its `localStorage`, then English.
-  - `ranks`: the saved scores of cleared courses, `[{course, fighter, points}]` (course and fighter are keys). The Rankings panel sorts
+  - `ranks`: the saved scores of cleared courses, `[{course, fighter, points, time?, hits?, name?, mine?}]` (course and fighter are keys; `time` = the fights' time in
+     ms, `hits` = the run's longest combo, `name` = the player's name, up to 12 characters, for the online board;
+     `mine` = the player's own run, highlighted; missing values show a dash). Order: most points, then least time, then
+     the order received. Each tab shows at most 100.
+   - `me` (online only): the player's best run per tab with its place, `{all: {place, ...row}, beginner: {...}, ...}`.
+     It is shown as a fixed footer row; a tab without an entry says the player has no score there. Without `me` (local)
+     the board has no footer. The Rankings panel sorts
     them, most points first: an **All** tab (every course) and one tab per course. Courses of kind `'custom'` never
     count, even if sent.
   - A missing `name` comes from the language file (`course_<key>`, `fighter_<key>`).
@@ -238,7 +244,10 @@ no way out of the plates: the mode is the whole build. Cancel only steps back (f
 - `JRPGMuscleDome.courseClear({total})`: COURSE CLEAR! and the final score.
 - `JRPGMuscleDome.gameOver()`: GAME OVER over the darkened wall.
 - `JRPGMuscleDome.menu()`: back to the plates with the title slam, no Welcome.
-- `JRPGMuscleDome.setRanks(ranks)`: replaces the score list (after a run, before `menu()`).
+- `JRPGMuscleDome.setRanks(ranks, me?)`: replaces the score list (after a run, before `menu()`).
+- On the Rankings board, left / right change the tab, up / down scroll one row, `tab_prev` / `tab_next` (LB / RB, Q / E)
+  jump a page of 8; the hint shows the rows in view (`1–8 / 100`). `preview({online: true})` fills it with 130 runs
+  per course and a footer.
 - `JRPGMuscleDome.close()` · `JRPGMuscleDome.preview({lose})` (browser test only: sample courses, plays the C++ part
   with fake fights; `lose: n` loses round n).
 

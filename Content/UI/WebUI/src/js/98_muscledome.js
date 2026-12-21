@@ -11,14 +11,18 @@
 //                 level: número, ou {vahn: 12, noa: 11, gala: 13} por lutador; só aparece na placa do lutador
 //       fighters: [{key, name?}] (padrão Vahn, Noa, Gala; a foto é images/<key>.png)
 //       lang:     código do idioma salvo ('en', 'pt'...); intro: false = direto nas placas, sem o Welcome
-//       ranks:    [{course, fighter, points}] (course e fighter são keys; só cursos completos); o painel ordena e filtra
+//       ranks:    [{course, fighter, points, time?, hits?, name?, mine?}] (course e fighter são keys; time = ms das lutas
+//                 somadas, hits = a maior combo, name = o nome do jogador, até 12 caracteres, no online; mine = é do
+//                 jogador, destacada; só cursos completos); o painel ordena (pontos, depois menos tempo) e mostra até 100
+//       me:       (online) a melhor corrida do jogador por aba, com a posição: {all: {place, ...linha}, beginner: ...};
+//                 a aba sem entrada mostra "ainda não pontuou". Sem me (o local), o quadro não tem rodapé
 //       Nomes sem 'name' vêm do arquivo de idioma (course_<key>, fighter_<key>).
 //   JRPGMuscleDome.roundCard(n)          ROUND n (+ FIGHT! só no round 1)
 //   JRPGMuscleDome.tally({round, hp, hpMax, rows: {round, turns, outcome}, points, total})
 //       hp = HP antes da recuperação; rows = HP recuperado por linha; points = do round; total = já somado
 //   JRPGMuscleDome.courseClear({total})  ·   JRPGMuscleDome.gameOver()
 //   JRPGMuscleDome.menu()                volta às placas (com a batida do título), sem o Welcome
-//   JRPGMuscleDome.setRanks(ranks)       troca a lista do ranking (antes do menu(), depois de uma corrida)
+//   JRPGMuscleDome.setRanks(ranks, me?)  troca a lista do ranking (antes do menu(), depois de uma corrida)
 //   JRPGMuscleDome.close()   ·   JRPGMuscleDome.preview({lose}) (teste no navegador; lose = perde nesse round)
 // JS → C++   bridge.onmuscledome(action, a, b)
 //   'start', curso, lutador     os índices escolhidos: monte o grupo e chame roundCard(1)
@@ -55,16 +59,23 @@ window.JRPGMuscleDome = (function () {
         { key: 'boss', rounds: 15, stars: 0, kind: 'boss', level: 300, bonus: { vahn: 80, noa: 95, gala: 65 } },
         { key: 'custom', rounds: 8, stars: 0, kind: 'custom' },
     ];
-    // Só para o preview: pontuações inventadas para ver o painel cheio
+    // Só para o preview: pontuações inventadas na escala da pontuação própria (parte 7) para ver o painel cheio
     const PREVIEW_RANKS = [
-        { course: 'beginner', fighter: 'vahn', points: 818 }, { course: 'beginner', fighter: 'noa', points: 702 },
-        { course: 'beginner', fighter: 'gala', points: 655 }, { course: 'expert', fighter: 'gala', points: 1390 },
-        { course: 'expert', fighter: 'vahn', points: 1104 }, { course: 'master', fighter: 'vahn', points: 9120 },
-        { course: 'master', fighter: 'noa', points: 7480 }, { course: 'boss', fighter: 'noa', points: 2240 },
-        { course: 'boss', fighter: 'gala', points: 1980 }, { course: 'custom', fighter: 'vahn', points: 99999 },
+        { course: 'beginner', fighter: 'vahn', points: 14773, time: 402310, hits: 11, name: 'Caruban' },
+        { course: 'beginner', fighter: 'noa', points: 14652, time: 377800, hits: 17 },
+        { course: 'beginner', fighter: 'gala', points: 13394, time: 455120, hits: 9, name: 'Tetsu' },
+        { course: 'expert', fighter: 'gala', points: 28415, time: 611400, hits: 14, name: 'MMMMMMMMMMMM' },
+        { course: 'expert', fighter: 'vahn', points: 26056, time: 652900, hits: 12, name: 'Zeto' },
+        { course: 'master', fighter: 'vahn', points: 144581, time: 1123450, hits: 14, name: 'Songi' },
+        { course: 'master', fighter: 'noa', points: 146456, time: 1067200, hits: 18, name: 'Meta' },
+        { course: 'boss', fighter: 'noa', points: 399041, time: 1502330, hits: 18, name: 'WWWWWWWWWWWW' },
+        { course: 'boss', fighter: 'gala', points: 397536, time: 3725010, hits: 13, name: 'Muscle_Dome1' },
+        { course: 'custom', fighter: 'vahn', points: 99999 },
     ];
+    const PREVIEW_MULT = { beginner: 1, expert: 2, master: 4, boss: 8 };
     const ROW_ITEMS = [{ id: 'multiplayer', off: true }, { id: 'rankings' }, { id: 'options' }];
-    const RANK_ROWS = 6;   // linhas visíveis no quadro; cima / baixo rolam o resto
+    const RANK_ROWS = 8;     // linhas visíveis no quadro; cima / baixo rolam uma, LB / RB (Q / E) uma página
+    const RANK_LIMIT = 100;  // o quadro para aqui (o online manda o top 100; o resto vê a própria linha no rodapé)
 
     const section = document.getElementById('screen-muscledome');
     const stage = document.getElementById('md-stage');
@@ -80,6 +91,7 @@ window.JRPGMuscleDome = (function () {
     let fplates = [];      // placas dos lutadores
     let optRows = [];
     let ranks = [];
+    let rankMe = null;   // {all|curso: linha com place} no online; null no local (sem rodapé)
     let rtabs = [], rtab = 0, rtop = 0;
     let sel = 0, rowSel = 1, fsel = 0, osel = 0;
     let focus = 'plates';  // na tela de cursos: 'plates' | 'row'
@@ -170,11 +182,11 @@ window.JRPGMuscleDome = (function () {
     const ARROWS = { l: ['md-i-tri', 'md-l'], r: ['md-i-tri', ''], u: ['md-i-tri', 'md-u'], d: ['md-i-tri', 'md-d'] };
 
     // back: mostra também o "Voltar" (o cancelar: B, Esc ou Backspace)
-    function setHint(dirs, key, back) {
+    function setHint(dirs, key, back, extra) {
         const h = el('md-hint');
         if (!key) { h.classList.remove('md-on'); return; }
         h.innerHTML = `<span>${dirs.split('').map((c) => icon(ARROWS[c][0], ARROWS[c][1])).join(' ')} ${T(key)}</span>` +
-            (back ? `<span class="md-back">${icon('md-i-back', '')} ${T('hint_back')}</span>` : '');
+            (extra || '') + (back ? `<span class="md-back">${icon('md-i-back', '')} ${T('hint_back')}</span>` : '');
         h.classList.add('md-on');
     }
 
@@ -467,7 +479,7 @@ window.JRPGMuscleDome = (function () {
         plates = Array.from(box.children);
         plates.forEach((p, i) => {
             p.querySelector('.md-name').textContent = courseName(courses[i]);
-            p.querySelector('.md-count').textContent = isOff(courses[i]) ? '' : T('rounds', { n: courses[i].rounds });
+            withNumber(p.querySelector('.md-count'), isOff(courses[i]) ? '' : 'rounds', courses[i].rounds);
         });
 
         const row = el('md-row');
@@ -623,7 +635,7 @@ window.JRPGMuscleDome = (function () {
         fplates.forEach((p, i) => {
             const f = fighters[i], lv = fighterLevel(f), bonus = perFighter('bonus', f);
             p.querySelector('.md-name').textContent = f.name || T('fighter_' + f.key);
-            p.querySelector('.md-count').textContent = lv ? T('level', { n: lv }) : '';
+            withNumber(p.querySelector('.md-count'), lv ? 'level' : '', lv);
             // O reforço do curso (Master / Boss): um selo no canto do retrato
             const tag = p.querySelector('.md-bonus');
             tag.style.display = bonus ? '' : 'none';
@@ -693,7 +705,29 @@ window.JRPGMuscleDome = (function () {
     function rankList() {
         const key = rtabs[rtab].key;
         const counts = (r) => courses.some((c) => c.key === r.course && !isOff(c));
-        return ranks.filter((r) => (key ? r.course === key : counts(r))).sort((a, b) => b.points - a.points);
+        // Desempate: menos tempo; sem tempo vai depois; o resto fica na ordem recebida (a mais antiga primeiro)
+        const t = (r) => (r.time > 0 ? r.time : Infinity);
+        return ranks.filter((r) => (key ? r.course === key : counts(r)))
+            .map((r, i) => [r, i])
+            .sort((a, b) => b[0].points - a[0].points || t(a[0]) - t(b[0]) || a[1] - b[1])
+            .map((p) => p[0])
+            .slice(0, RANK_LIMIT);
+    }
+
+    // As colunas de uma linha (da lista ou do rodapé)
+    function rankCells(row, r, n, general) {
+        row.appendChild(span('md-rk-n', String(n)));
+        // O nome do jogador (o online manda; o local ainda não pede): até 12 caracteres, sem nome um traço
+        const name = String(r.name || '').slice(0, 12);
+        row.appendChild(span('md-rk-name' + (name ? '' : ' md-rk-none'), name || '-'));
+        row.appendChild(span('md-rk-who', T('fighter_' + r.fighter)));
+        if (general) {
+            const c = courses.filter((x) => x.key === r.course)[0];
+            row.appendChild(span('md-rk-course', c ? courseName(c) : r.course));
+        }
+        row.appendChild(span('md-rk-time', clock(r.time)));
+        row.appendChild(span('md-rk-hits', r.hits > 0 ? String(r.hits) : '-'));
+        row.appendChild(span('md-rk-pts', String(r.points)));
     }
 
     function span(cls, text) {
@@ -701,6 +735,30 @@ window.JRPGMuscleDome = (function () {
         s.className = cls;
         s.textContent = text;
         return s;
+    }
+
+    // O tempo das lutas: m:ss, ou h:mm:ss passando de uma hora; sem tempo (entrada antiga), um traço
+    function clock(ms) {
+        if (!(ms > 0)) return '-';
+        const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
+        const two = (v) => (v < 10 ? '0' : '') + v;
+        return h ? `${h}:${two(m)}:${two(r)}` : `${m}:${two(r)}`;
+    }
+
+    // Um texto traduzido com o número ({n}) num <b> à parte, para ele ter a fonte dos números ("LV <b>44</b>")
+    function withNumber(node, key, n) {
+        node.textContent = '';
+        if (!key) return;
+        const parts = T(key, { n: '\u0001' }).split('\u0001');
+        parts.forEach((text, i) => {
+            if (i) {
+                const b = document.createElement('b');
+                b.className = 'md-n';
+                b.textContent = String(n);
+                node.appendChild(b);
+            }
+            if (text) node.appendChild(document.createTextNode(text));
+        });
     }
 
     function renderRanks() {
@@ -715,36 +773,50 @@ window.JRPGMuscleDome = (function () {
         const list = rankList();
         const board = el('md-ranks-board');
         board.classList.toggle('md-general', general);
+        board.classList.toggle('md-has-me', !!rankMe);
         board.innerHTML = '';
+        // O rodapé (online): a melhor corrida do jogador nesta aba, fixa, com a posição que o servidor calculou
+        const footer = () => {
+            if (!rankMe) return;
+            const me = rankMe[rtabs[rtab].key || 'all'];
+            const foot = document.createElement('div');
+            foot.className = 'md-rk md-rk-me';
+            if (me) rankCells(foot, me, me.place > 0 ? me.place : '-', general);
+            else foot.appendChild(span('md-rk-me-none', T('ranks_me_none')));
+            board.appendChild(foot);
+        };
         if (!list.length) {
             board.appendChild(span('md-rk-empty', T('ranks_empty')));
+            footer();
             return list;
         }
         const head = document.createElement('div');
         head.className = 'md-rk md-rk-head';
         head.appendChild(span('md-rk-n', '#'));
+        head.appendChild(span('md-rk-name', T('ranks_name')));
         head.appendChild(span('md-rk-who', T('ranks_fighter')));
         if (general) head.appendChild(span('md-rk-course', T('ranks_course')));
+        head.appendChild(span('md-rk-time', T('ranks_time')));
+        head.appendChild(span('md-rk-hits', T('ranks_hits')));
         head.appendChild(span('md-rk-pts', T('points')));
         board.appendChild(head);
         list.slice(rtop, rtop + RANK_ROWS).forEach((r, k) => {
             const n = rtop + k + 1;
             const row = document.createElement('div');
-            row.className = 'md-rk' + (n <= 3 ? ' md-rk-' + n : '');
-            row.appendChild(span('md-rk-n', String(n)));
-            row.appendChild(span('md-rk-who', r.name || T('fighter_' + r.fighter)));
-            if (general) {
-                const c = courses.filter((x) => x.key === r.course)[0];
-                row.appendChild(span('md-rk-course', c ? courseName(c) : r.course));
-            }
-            row.appendChild(span('md-rk-pts', String(r.points)));
+            row.className = 'md-rk' + (n <= 3 ? ' md-rk-' + n : '') + (r.mine ? ' md-rk-mine' : '');
+            rankCells(row, r, n, general);
             board.appendChild(row);
         });
+        footer();
         return list;
     }
 
+    // Com mais de uma página: LB / RB (Q / E) pulam uma página e o canto diz quais linhas estão à vista
     function ranksHint(list) {
-        setHint(list.length > RANK_ROWS ? 'lrud' : 'lr', 'hint_browse', true);
+        if (list.length <= RANK_ROWS) return setHint('lr', 'hint_browse', true);
+        const last = Math.min(rtop + RANK_ROWS, list.length);
+        setHint('lrud', 'hint_browse', true,
+            `<span class="md-page"><i>LB</i><i>RB</i> ${T('hint_page')} <b>${rtop + 1}–${last} / ${list.length}</b></span>`);
     }
 
     async function openRanks() {
@@ -772,18 +844,22 @@ window.JRPGMuscleDome = (function () {
     }
 
     function ranksInput(action) {
-        if (action === 'left' || action === 'right' || action === 'tab_prev' || action === 'tab_next') {
-            const dir = action === 'left' || action === 'tab_prev' ? -1 : 1;
+        // LB / RB (Q / E) chegam como tab_prev / tab_next: aqui pulam página (como na lista de Arts da luta); as abas
+        // trocam no esquerda / direita
+        if (action === 'tab_prev' || action === 'tab_next') action = action === 'tab_prev' ? 'page_prev' : 'page_next';
+        if (action === 'left' || action === 'right') {
+            const dir = action === 'left' ? -1 : 1;
             rtab = (rtab + dir + rtabs.length) % rtabs.length;
             rtop = 0;
             ranksHint(renderRanks());
             playSound('Next');
-        } else if (action === 'up' || action === 'down') {
+        } else if (action === 'up' || action === 'down' || action === 'page_prev' || action === 'page_next') {
             const max = Math.max(0, rankList().length - RANK_ROWS);
-            const next = Math.max(0, Math.min(max, rtop + (action === 'up' ? -1 : 1)));
+            const step = { up: -1, down: 1, page_prev: -RANK_ROWS, page_next: RANK_ROWS }[action];
+            const next = Math.max(0, Math.min(max, rtop + step));
             if (next === rtop) return;
             rtop = next;
-            renderRanks();
+            ranksHint(renderRanks());
             playSound('Next');
         } else if (action === 'cancel' || action === 'confirm') {
             playSound('Cancel');
@@ -926,7 +1002,8 @@ window.JRPGMuscleDome = (function () {
                     turns: Math.floor(Math.min(turns, 8) * P.hpMax / 100),
                     outcome: Math.floor(8 * P.hpMax / 100),
                 };
-                const points = 30 + a * 12;
+                // a pontuação própria: base do round x (100% + bônus), aqui com bônus ao acaso
+                const points = Math.floor(100 * a * (PREVIEW_MULT[courses[P.course].key] || 1) * rand(1.6, 2.6));
                 P.total += points;
                 api.tally({ round: a, hp: P.hp, hpMax: P.hpMax, rows, points, total: P.total });
                 P.hp = Math.min(P.hpMax, P.hp + rows.round + rows.turns + rows.outcome);
@@ -936,7 +1013,10 @@ window.JRPGMuscleDome = (function () {
             else api.courseClear({ total: P.total });
         } else if (action === 'clear_done' || action === 'gameover_done') {
             // Só curso completo entra no ranking; game over não registra nada
-            if (action === 'clear_done') ranks.push({ course: courses[P.course].key, fighter: fighters[P.fighter].key, points: P.total });
+            if (action === 'clear_done') {
+                ranks.push({ course: courses[P.course].key, fighter: fighters[P.fighter].key, points: P.total,
+                    time: Math.floor(rand(300, 900) * 1000), hits: 6 + Math.floor(rand(0, 12)) });
+            }
             api.menu();
         }
     }
@@ -947,7 +1027,7 @@ window.JRPGMuscleDome = (function () {
             courses = (payload.courses || PREVIEW_COURSES).map((c) => Object.assign({}, c));
             fighters = (payload.fighters || DEFAULT_FIGHTERS).map((f) => Object.assign({}, f));
             useLang(payload.lang || storedLang() || lang);
-            if (payload.ranks) api.setRanks(payload.ranks);
+            if (payload.ranks) api.setRanks(payload.ranks, payload.me);
             if (!ensureOpen()) return;
             const myRun = ++run;
             phase = 'busy';
@@ -972,8 +1052,9 @@ window.JRPGMuscleDome = (function () {
             })();
         },
 
-        setRanks(list) {
+        setRanks(list, me) {
             ranks = (list || []).map((r) => Object.assign({}, r));
+            rankMe = me && typeof me === 'object' ? me : null;
         },
 
         // Volta às placas depois do fim de um curso ou do game over
@@ -1159,9 +1240,28 @@ window.JRPGMuscleDome = (function () {
         },
 
         // Teste no navegador (ponte offline): abre com os cursos de exemplo e faz o papel do C++
+        // preview({online: true}): 130 corridas por curso com nomes, a do jogador no top 100 do Iniciante e fora no resto
         preview(opts) {
             previewMode = Object.assign({ lose: 0 }, opts);
-            api.open({ ranks: PREVIEW_RANKS });
+            if (!previewMode.online) return api.open({ ranks: PREVIEW_RANKS });
+            const names = ['Caruban', 'Tetsu', 'Songi', 'Meta', 'Zeto', 'Muscle_Dome1', 'WWWWWWWWWWWW', 'Mei', 'Kazan', 'Rapp'];
+            const fk = ['vahn', 'noa', 'gala'];
+            const list = [];
+            const top = { beginner: 22000, expert: 44000, master: 218000, boss: 574000 };
+            Object.keys(top).forEach((c) => {
+                for (let i = 0; i < 130; i++) {
+                    list.push({ course: c, fighter: fk[i % 3], name: names[i % names.length] + (i >= names.length ? i : ''),
+                        points: Math.floor(top[c] * (0.7 - i * 0.004)), time: 300000 + i * 4000, hits: 6 + (i * 7) % 13 });
+                }
+            });
+            const mine = { course: 'beginner', fighter: 'noa', name: 'Thiago', points: Math.floor(22000 * 0.6), time: 377800, hits: 17, mine: true };
+            list.push(mine);
+            const me = {
+                all: { course: 'boss', fighter: 'gala', name: 'Thiago', points: 201234, time: 1502330, hits: 13, place: 214 },
+                beginner: Object.assign({ place: 26 }, mine),
+                boss: { course: 'boss', fighter: 'gala', name: 'Thiago', points: 201234, time: 1502330, hits: 13, place: 214 },
+            };
+            api.open({ ranks: list, me });
         },
 
         // Quanto custou o último quadro da aura do Boss (ms), para conferir no Ultralight
