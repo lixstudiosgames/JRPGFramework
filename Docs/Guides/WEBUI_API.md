@@ -215,11 +215,11 @@ no way out of the plates: the mode is the whole build. Cancel only steps back (f
 
 **C++ → JS**
 
-- `JRPGMuscleDome.open({courses, fighters, lang, intro})`: "Welcome to the Muscle Dome!" slams in over black, the black
+- `JRPGMuscleDome.open({courses, fighters, lang, intro, ranks, settings})`: "Welcome to the Muscle Dome!" slams in over black, the black
   fades out with it (the map shows), then the title, the course plates and the bottom row. `intro: false` skips the
   Welcome.
   - `courses`: `[{key, name?, rounds, stars, kind, bonus?}]`. `kind` is `''`, `'boss'` (skull mark) or `'infinity'` (diamond
-    plate with the infinity mark and "Coming soon": it can be selected, confirm does nothing yet). `stars` is the star count of a plain course. `bonus`
+    plate with the infinity mark; no fixed number of rounds). `stars` is the star count of a plain course. `bonus`
     (a number or `{vahn, noa, gala}`) is the course's % boost
     on the fighter's HP and stats; when set, a red **Bonus +N%** seal sits on the portrait's corner. The `'boss'` plate is red-hot steel; selected,
     it catches fire on all four sides: a `<canvas>` in `.md-aura`, over the plate, burning a ragged band along its
@@ -227,6 +227,7 @@ no way out of the plates: the mode is the whole build. Cancel only steps back (f
     the card's rounded rectangle, plus a halo and sparks. It draws every 33 ms
     only while the Boss plate is selected on the course screen; `JRPGMuscleDome.auraCost()` gives the last frame's
     cost in ms (about 9 ms in Chrome).
+  - `settings`: `{quality: 0-3 (-1 = custom), res: '1920x1080', resList: [...], desktop, mode, master, music, sfx}`.
   - `fighters`: `[{key, name?, traits?}]`, default Vahn, Noa, Gala; the portrait is `images/<key>.png`. `traits` is the
     fighter's strong and weak points, up to three `[stat, sign]` (`stat` in `hp atk def spd agl bal`, `sign` +1 / -1 / 0),
     shown as icon + text chips (`+ATK` green, `-HP` red, `Balanced` amber for sign 0). Default: Vahn `+atk +spd -def`; Noa
@@ -239,8 +240,7 @@ no way out of the plates: the mode is the whole build. Cancel only steps back (f
    - `me` (online only): the player's best run per tab with its place, `{all: {place, ...row}, beginner: {...}, ...}`.
      It is shown as a fixed footer row; a tab without an entry says the player has no score there. Without `me` (local)
      the board has no footer. The Rankings panel sorts
-    them, most points first: an **All** tab (every course) and one tab per course. Courses of kind `'infinity'` never
-    count, even if sent.
+    them, most points first: an **All** tab (every course) and one tab per course. The Infinity tab adds a column with `rounds`, the rounds cleared.
   - A missing `name` comes from the language file (`course_<key>`, `fighter_<key>`).
 - `JRPGMuscleDome.roundCard(n)`: ROUND n before each fight; only round 1 adds FIGHT!. When the card ends the section
   closes itself (state `hud_only`, `closemenu`) so the battle can open, then sends `'round_done'`.
@@ -248,7 +248,9 @@ no way out of the plates: the mode is the whole build. Cancel only steps back (f
   the HP before the restore, `rows` the HP each line restores (the bar fills with them, capped at `hpMax`), `points` the
   round's points and `total` the running total already including them. Confirm speeds the count up.
 - `JRPGMuscleDome.courseClear({total})`: COURSE CLEAR! and the final score.
-- `JRPGMuscleDome.gameOver()`: GAME OVER straight on the wall, no dark background.
+- `JRPGMuscleDome.gameOver({rounds, total}?)`: GAME OVER straight on the wall, no dark background; with the argument (Infinity), a board with the
+  rounds cleared and the final score.
+- `JRPGMuscleDome.setSettings(settings)`: what the options hold after a `'setting'` `display` (same object as `settings` in `open`).
 - `JRPGMuscleDome.menu()`: back to the plates with the title slam, no Welcome.
 - `JRPGMuscleDome.setRanks(ranks, me?)`: replaces the score list (after a run, before `menu()`).
 - `JRPGMuscleDome.wall(on, aspect?)`: the UI went to a mesh in the world (`AJRPGMuscleDome::WallScreen`) or came back to
@@ -276,6 +278,7 @@ every one against the run's phase and refuses the rest):
 | `'clear_done'` | | save the run's score, `setRanks(...)`, then `menu()` |
 | `'gameover_done'` | | `menu()` (a lost run is not ranked) |
 | `'language'` | language code | save it (pass it back as `lang`) |
+| `'setting'` | name, value | `master` / `music` / `sfx` (0-100) and `quality` (0-3): apply and save. `display` (`1920x1080:0`; 0 fullscreen, 1 borderless, 2 windowed): apply, save and answer `setSettings(...)`. Only with the menu open |
 
 **Languages**: one file per language in `src/lang/muscledome.<code>.js`, each registering a table on
 `window.JRPGMuscleDomeLang`. English is the reference; a missing key falls back to it. The options cycle through every

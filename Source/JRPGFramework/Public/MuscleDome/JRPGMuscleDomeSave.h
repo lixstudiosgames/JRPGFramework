@@ -29,6 +29,10 @@ struct JRPGFRAMEWORK_API FJRPGMuscleDomeRank
 	UPROPERTY(SaveGame, BlueprintReadOnly, Category = "JRPG|Muscle Dome")
 	int32 MaxHit = 0;
 
+	/** Os rounds vencidos numa corrida do Infinity; 0 nos cursos (que só entram completos). */
+	UPROPERTY(SaveGame, BlueprintReadOnly, Category = "JRPG|Muscle Dome")
+	int32 Rounds = 0;
+
 	/** Quando foi (UTC). */
 	UPROPERTY(SaveGame, BlueprintReadOnly, Category = "JRPG|Muscle Dome")
 	FDateTime Date;

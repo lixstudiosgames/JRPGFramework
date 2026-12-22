@@ -1,6 +1,7 @@
 #include "Battle/JRPGBattlePawn.h"
 #include "Components/AudioComponent.h"
 #include "Arts/JRPGArtSequence.h"
+#include "Audio/AudioSubsystem.h"
 #include "Battle/BattleFormulas.h"
 #include "Battle/JRPGAnimNotify_AuraFlash.h"
 #include "Battle/JRPGAnimNotify_LoopWindow.h"
@@ -2239,6 +2240,7 @@ UAudioComponent* AJRPGBattlePawn::SpawnNotifySound(USkeletalMeshComponent* MeshC
 		UE_LOG(LogTemp, Warning, TEXT("BattlePawn: o som %s de um clip não é um one-shot — não toca (vazaria uma instância por notify)"), *GetNameSafe(Sound));
 		return nullptr;
 	}
+	VolumeMultiplier *= UAudioSubsystem::SFXVolumeIn(MeshComp->GetWorld());   // as opções (Master x SFX); o notify da engine não as conhece
 	// Como no UE 5.8: só prende ao bone / à malha com bFollow ligado; sem ele o AttachName é ignorado e o som toca solto no ponto
 	if (bFollow)
 	{

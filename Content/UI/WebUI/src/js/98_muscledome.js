@@ -7,20 +7,23 @@
 //
 // C++ → JS
 //   JRPGMuscleDome.open({courses, fighters, lang, intro})
-//       courses:  [{key, name?, rounds, stars, kind, bonus?}]   kind: '' | 'boss' | 'infinity' (infinity: em breve, seleciona mas não entra)
+//       courses:  [{key, name?, rounds, stars, kind, bonus?}]   kind: '' | 'boss' | 'infinity' (sem fim: rounds não conta)
 //                 bonus: o reforço em %, número ou {vahn: 80, noa: 95, gala: 65} por lutador: o selo da placa do lutador
 //       fighters: [{key, name?}] (padrão Vahn, Noa, Gala; a foto é images/<key>.png)
 //       lang:     código do idioma salvo ('en', 'pt'...); intro: false = direto nas placas, sem o Welcome
-//       ranks:    [{course, fighter, points, time?, hits?, name?, mine?}] (course e fighter são keys; time = ms das lutas
+//       ranks:    [{course, fighter, points, time?, hits?, rounds?, name?, mine?}] (course e fighter são keys; time = ms das lutas
 //                 somadas, hits = a maior combo, name = o nome do jogador, até 12 caracteres, no online; mine = é do
-//                 jogador, destacada; só cursos completos); o painel ordena (pontos, depois menos tempo) e mostra até 100
+//                 jogador, destacada; rounds = os vencidos, só no Infinity; dos cursos, só os completos); o painel ordena (pontos, depois menos tempo) e mostra até 100
 //       me:       (online) a melhor corrida do jogador por aba, com a posição: {all: {place, ...linha}, beginner: ...};
 //                 a aba sem entrada mostra "ainda não pontuou". Sem me (o local), o quadro não tem rodapé
+//       settings: {quality: 0-3 (-1 = personalizada), res: '1920x1080', resList, desktop, mode: 0 cheia / 1 janela cheia / 2 janela,
+//                 master, music, sfx: 0-100}: as opções como estão agora
 //       Nomes sem 'name' vêm do arquivo de idioma (course_<key>, fighter_<key>).
 //   JRPGMuscleDome.roundCard(n)          ROUND n (+ FIGHT! só no round 1)
 //   JRPGMuscleDome.tally({round, hp, hpMax, rows: {round, turns, outcome}, points, total})
-//       hp = HP antes da recuperação; rows = HP recuperado por linha; points = do round; total = já somado
-//   JRPGMuscleDome.courseClear({total})  ·   JRPGMuscleDome.gameOver()
+//       hp = HP antes da recuperação; rows = HP recuperado por linha (no Infinity só {recovery}); points = do round; total = já somado
+//   JRPGMuscleDome.courseClear({total})  ·   JRPGMuscleDome.gameOver({rounds, total}?)   (com o placar no Infinity)
+//   JRPGMuscleDome.setSettings(settings) as opções que ficaram valendo, depois de um 'setting' display
 //   JRPGMuscleDome.menu()                volta às placas (com a batida do título), sem o Welcome
 //   JRPGMuscleDome.setRanks(ranks, me?)  troca a lista do ranking (antes do menu(), depois de uma corrida)
 //   JRPGMuscleDome.close()   ·   JRPGMuscleDome.preview({lose}) (teste no navegador; lose = perde nesse round)
@@ -29,10 +32,12 @@
 //   'round_done', n             o cartão acabou e a seção já se fechou (estado hud_only): a luta pode começar
 //   'tally_done', n             chame roundCard(n + 1) ou courseClear()
 //   'clear_done' · 'gameover_done'   chame menu()
+//   'menu_shown'                as placas entraram: a música do menu
 //   'language', código          o jogador trocou o idioma nas opções: salvar
+//   'setting', nome, valor      master / music / sfx 0-100 e quality 0-3 (na hora); display 'LxA:modo' (no confirmar)
 //
 // Ranking: por enquanto só local (o jogador e seus lutadores); quando houver multiplayer, online. Aba Geral primeiro
-// (todos os cursos, mais pontos no topo), depois uma por curso; o 'infinity' ainda não entra.
+// (todos os cursos, mais pontos no topo), depois uma por curso; a do Infinity mostra o round.
 //
 // Entrada: só pelas ações semânticas do handleUIInput (o C++ traduz teclado e controle, com os remaps).
 // Textos: src/lang/muscledome.<código>.js, um arquivo por idioma. Sons: Next / Select / Cancel e os SFX/VO_MD_*.
@@ -57,7 +62,7 @@ window.JRPGMuscleDome = (function () {
         { key: 'expert', rounds: 8, stars: 2, kind: '' },
         { key: 'master', rounds: 13, stars: 3, kind: '' },
         { key: 'boss', rounds: 15, stars: 0, kind: 'boss', bonus: { vahn: 80, noa: 95, gala: 65 } },
-        { key: 'infinity', rounds: 1, stars: 0, kind: 'infinity' },
+        { key: 'infinity', rounds: 0, stars: 0, kind: 'infinity' },
     ];
     // Só para o preview: pontuações inventadas na escala da pontuação própria (parte 7) para ver o painel cheio
     const PREVIEW_RANKS = [
@@ -70,11 +75,17 @@ window.JRPGMuscleDome = (function () {
         { course: 'master', fighter: 'noa', points: 146456, time: 1067200, hits: 18, name: 'Meta' },
         { course: 'boss', fighter: 'noa', points: 399041, time: 1502330, hits: 18, name: 'WWWWWWWWWWWW' },
         { course: 'boss', fighter: 'gala', points: 397536, time: 3725010, hits: 13, name: 'Muscle_Dome1' },
-        { course: 'infinity', fighter: 'vahn', points: 99999 },
+        { course: 'infinity', fighter: 'vahn', points: 286940, time: 2410330, hits: 14, rounds: 21, name: 'Songi' },
+        { course: 'infinity', fighter: 'gala', points: 162088, time: 2260100, hits: 12, rounds: 17 },
     ];
-    const PREVIEW_MULT = { beginner: 1, expert: 2, master: 4, boss: 8 };
+    const PREVIEW_MULT = { beginner: 1, expert: 2, master: 4, boss: 8, infinity: 4 };
+    const PREVIEW_SETTINGS = { quality: 3, res: '1920x1080', resList: ['1280x720', '1600x900', '1920x1080', '2560x1440'], desktop: '2560x1440',
+        mode: 1, master: 100, music: 80, sfx: 100 };
+    const VERSION = '1.0.0';   // o rodapé do menu
     const ROW_ITEMS = [{ id: 'multiplayer', off: true }, { id: 'rankings' }, { id: 'options' }];
     const RANK_ROWS = 8;     // linhas visíveis no quadro; cima / baixo rolam uma, LB / RB (Q / E) uma página
+    const OPTIONS = ['language', 'quality', 'resolution', 'display', 'master', 'music', 'sfx', 'back'];
+    const BORDERLESS = 1;    // a janela cheia usa sempre a resolução da área de trabalho
     const RANK_LIMIT = 100;  // o quadro para aqui (o online manda o top 100; o resto vê a própria linha no rodapé)
 
     const section = document.getElementById('screen-muscledome');
@@ -90,6 +101,8 @@ window.JRPGMuscleDome = (function () {
     let bars = [];         // linha de baixo (Multiplayer, Options)
     let fplates = [];      // placas dos lutadores
     let optRows = [];
+    let settings = Object.assign({}, PREVIEW_SETTINGS);
+    let picked = { res: '', mode: 0 };   // a resolução e a tela escolhidas; só valem no confirmar
     let ranks = [];
     let rankMe = null;   // {all|curso: linha com place} no online; null no local (sem rodapé)
     let rtabs = [], rtab = 0, rtop = 0;
@@ -504,20 +517,15 @@ window.JRPGMuscleDome = (function () {
     }
 
     // ---------- Cursos ----------
-    // Infinity: por enquanto só a placa. Dá para selecionar (a aura acende), mas o modo ainda não existe: não entra
-    const isSoon = (c) => c.kind === 'infinity';
+    const isEndless = (c) => c.kind === 'infinity';
     const courseName = (c) => c.name || T('course_' + c.key);
 
     // O selo leva o relevo em cópias do próprio ícone (o drop-shadow de antes custava um quadro inteiro no Ultralight)
     const mark = (id) => `<svg><use class="md-mk-sh" href="#${id}" transform="translate(1.5 3.5)"/>` +
         `<use class="md-mk-sh" href="#${id}" transform="translate(1 3)"/><use class="md-mk-dk" href="#${id}" transform="translate(0 2)"/>` +
         `<use class="md-mk-hi" href="#${id}" transform="translate(0 -1)"/><use href="#${id}"/></svg>`;
-    // O infinito: o relevo por trás, a fita em degradê, dois fios de luz soltos e a estrela no cruzamento
-    const INFINITY = '<svg viewBox="0 0 48 24"><use class="md-inf-sh" href="#md-i-inf" transform="translate(1 2.4)"/>' +
-        '<use class="md-inf-dk" href="#md-i-inf"/><use class="md-inf-body" href="#md-i-inf"/>' +
-        '<use class="md-inf-wire" href="#md-i-inf" transform="translate(24 12) scale(1.09 1.16) rotate(-3) translate(-24 -12)"/>' +
-        '<use class="md-inf-wire md-b" href="#md-i-inf" transform="translate(24 12) scale(0.95 0.86) rotate(3) translate(-24 -12)"/>' +
-        '<path class="md-inf-star" d="M24 4.5l1.3 6.2 6.2 1.3-6.2 1.3L24 19.5l-1.3-6.2-6.2-1.3 6.2-1.3z"/></svg>';
+    // Imagem pronta (Extras/muscle_dome_infinity.svg): o Ultralight não pinta degradê no traço do SVG, a fita saía preta
+    const INFINITY = '<img src="images/muscledome/md_infinity.png" alt="">';
     function markHtml(c) {
         if (c.kind === 'boss') return mark('md-i-skull');
         if (c.kind === 'infinity') return INFINITY;
@@ -851,7 +859,7 @@ window.JRPGMuscleDome = (function () {
         plates = Array.from(box.children);
         plates.forEach((p, i) => {
             setArt(p.querySelector('.md-name'), courseName(courses[i]));
-            withNumber(p.querySelector('.md-count'), isSoon(courses[i]) ? 'coming_soon' : 'rounds', courses[i].rounds);
+            withNumber(p.querySelector('.md-count'), isEndless(courses[i]) ? 'endless' : 'rounds', courses[i].rounds);
         });
 
         const row = el('md-row');
@@ -864,6 +872,7 @@ window.JRPGMuscleDome = (function () {
         bars[0].querySelector('.md-soon').textContent = T('coming_soon');
         bars[1].querySelector('.md-bar-name').textContent = T('rankings');
         bars[2].querySelector('.md-bar-name').textContent = T('options');
+        el('md-version').textContent = T('version', { v: VERSION });
     }
 
     function renderCourseSel() {
@@ -935,9 +944,7 @@ window.JRPGMuscleDome = (function () {
                 if (ROW_ITEMS[rowSel].off) rowSel = stepIn(ROW_ITEMS, rowSel, 1, (it) => it.off);
                 courseHint();
             } else {
-                if (action !== 'confirm') return;
-                if (isSoon(courses[sel])) playSound('Cancel');
-                else confirmCourse();
+                if (action === 'confirm') confirmCourse();
                 return;
             }
         } else {
@@ -1063,13 +1070,13 @@ window.JRPGMuscleDome = (function () {
 
     // ---------- Ranking ----------
     function rankTabs() {
-        return [{ key: '', name: T('ranks_all') }].concat(courses.filter((c) => !isSoon(c)).map((c) => ({ key: c.key, name: courseName(c) })));
+        return [{ key: '', name: T('ranks_all') }].concat(courses.map((c) => ({ key: c.key, name: courseName(c), endless: isEndless(c) })));
     }
 
-    // A aba Geral junta todos os cursos que contam (o Livre fica fora mesmo se o C++ mandar)
+    // A aba Geral junta todos os cursos
     function rankList() {
         const key = rtabs[rtab].key;
-        const counts = (r) => courses.some((c) => c.key === r.course && !isSoon(c));
+        const counts = (r) => courses.some((c) => c.key === r.course);
         // Desempate: menos tempo; sem tempo vai depois; o resto fica na ordem recebida (a mais antiga primeiro)
         const t = (r) => (r.time > 0 ? r.time : Infinity);
         return ranks.filter((r) => (key ? r.course === key : counts(r)))
@@ -1080,7 +1087,7 @@ window.JRPGMuscleDome = (function () {
     }
 
     // As colunas de uma linha (da lista ou do rodapé)
-    function rankCells(row, r, n, general) {
+    function rankCells(row, r, n, general, endless) {
         row.appendChild(span('md-rk-n', String(n)));
         // O nome do jogador (o online manda; o local ainda não pede): até 12 caracteres, sem nome um traço
         const name = String(r.name || '').slice(0, 12);
@@ -1090,6 +1097,7 @@ window.JRPGMuscleDome = (function () {
             const c = courses.filter((x) => x.key === r.course)[0];
             row.appendChild(span('md-rk-course', c ? courseName(c) : r.course));
         }
+        if (endless) row.appendChild(span('md-rk-hits', r.rounds > 0 ? String(r.rounds) : '-'));
         row.appendChild(span('md-rk-time', clock(r.time)));
         row.appendChild(span('md-rk-hits', r.hits > 0 ? String(r.hits) : '-'));
         row.appendChild(span('md-rk-pts', String(r.points)));
@@ -1134,7 +1142,7 @@ window.JRPGMuscleDome = (function () {
             tabs.appendChild(d);
         });
 
-        const general = !rtabs[rtab].key;
+        const general = !rtabs[rtab].key, endless = rtabs[rtab].endless;
         const list = rankList();
         const board = el('md-ranks-board');
         board.classList.toggle('md-general', general);
@@ -1146,7 +1154,7 @@ window.JRPGMuscleDome = (function () {
             const me = rankMe[rtabs[rtab].key || 'all'];
             const foot = document.createElement('div');
             foot.className = 'md-rk md-rk-me';
-            if (me) rankCells(foot, me, me.place > 0 ? me.place : '-', general);
+            if (me) rankCells(foot, me, me.place > 0 ? me.place : '-', general, endless);
             else foot.appendChild(span('md-rk-me-none', T('ranks_me_none')));
             board.appendChild(foot);
         };
@@ -1161,6 +1169,7 @@ window.JRPGMuscleDome = (function () {
         head.appendChild(span('md-rk-name', T('ranks_name')));
         head.appendChild(span('md-rk-who', T('ranks_fighter')));
         if (general) head.appendChild(span('md-rk-course', T('ranks_course')));
+        if (endless) head.appendChild(span('md-rk-hits', T('ranks_rounds')));
         head.appendChild(span('md-rk-time', T('ranks_time')));
         head.appendChild(span('md-rk-hits', T('ranks_hits')));
         head.appendChild(span('md-rk-pts', T('points')));
@@ -1169,7 +1178,7 @@ window.JRPGMuscleDome = (function () {
             const n = rtop + k + 1;
             const row = document.createElement('div');
             row.className = 'md-rk' + (n <= 3 ? ' md-rk-' + n : '') + (r.mine ? ' md-rk-mine' : '');
-            rankCells(row, r, n, general);
+            rankCells(row, r, n, general, endless);
             board.appendChild(row);
         });
         footer();
@@ -1234,26 +1243,73 @@ window.JRPGMuscleDome = (function () {
 
     // ---------- Opções ----------
     function buildOptions() {
-        setFx(el('md-options-tag'), T('options'));
-        const board = el('md-options-board');
-        board.innerHTML =
-            `<div class="md-opt"><span class="md-lbl"></span>` +
-            `<span class="md-pickv">${icon('md-i-tri', 'md-l')}<span class="md-v"></span>${icon('md-i-tri')}</span></div>` +
-            `<div class="md-opt md-opt-back"><span class="md-lbl"></span></div>`;
-        optRows = Array.from(board.children);
+        el('md-options-board').innerHTML = OPTIONS.map((id) => (id === 'back'
+            ? '<div class="md-opt md-opt-back"><span class="md-lbl"></span></div>'
+            : `<div class="md-opt"><span class="md-lbl"></span>` +
+              `<span class="md-pickv">${icon('md-i-tri', 'md-l')}<span class="md-v"></span>${icon('md-i-tri')}</span></div>`)).join('');
+        optRows = Array.from(el('md-options-board').children);
+        picked = { res: settings.res, mode: settings.mode };
         optionTexts();
     }
 
+    // A resolução e a tela trocam juntas, no confirmar: passar por cada valor trocaria o modo do monitor a cada toque
+    const displayRes = () => (picked.mode === BORDERLESS ? settings.desktop : picked.res);
+    const displayChanged = () => picked.mode !== settings.mode || (picked.mode !== BORDERLESS && picked.res !== settings.res);
+
+    function optionValue(id) {
+        if (id === 'language') return (langs()[lang] && langs()[lang]._name) || lang;
+        if (id === 'quality') return T('quality_' + (settings.quality >= 0 && settings.quality <= 4 ? settings.quality : 'custom'));
+        if (id === 'resolution') return displayRes().replace('x', ' x ');
+        if (id === 'display') return T('display_' + picked.mode);
+        return settings[id] + '%';
+    }
+
     function optionTexts() {
-        optRows[0].querySelector('.md-lbl').textContent = T('language');
-        optRows[0].querySelector('.md-v').textContent = (langs()[lang] && langs()[lang]._name) || lang;
-        optRows[1].querySelector('.md-lbl').textContent = T('back');
+        optRows.forEach((row, i) => {
+            const id = OPTIONS[i];
+            row.querySelector('.md-lbl').textContent = T(id);
+            if (id === 'back') return;
+            row.querySelector('.md-v').textContent = optionValue(id);
+            row.classList.toggle('md-fixed', id === 'resolution' && picked.mode === BORDERLESS);
+        });
         setFx(el('md-options-tag'), T('options'));
     }
 
     function renderOptionSel() {
         optRows.forEach((r, i) => r.classList.toggle('md-sel', i === osel));
-        setHint(osel === 0 ? 'udlr' : 'ud', osel === 0 ? 'hint_change' : 'hint_choose', true);
+        const back = OPTIONS[osel] === 'back';
+        setHint(back ? 'ud' : 'udlr', back ? 'hint_choose' : 'hint_change', true,
+            displayChanged() ? `<span class="md-page"><i>A</i><i>ENTER</i> ${T('hint_apply')}</span>` : '');
+    }
+
+    // Esquerda / direita numa linha. false = não há o que mudar
+    function stepOption(id, dir) {
+        if (id === 'language') {
+            const codes = Object.keys(langs());
+            if (codes.length < 2) return false;
+            useLang(codes[(codes.indexOf(lang) + dir + codes.length) % codes.length]);
+            send('language', lang);
+        } else if (id === 'quality') {
+            // Personalizada (-1) ou acima do Épico: o primeiro toque cai numa das quatro
+            const next = Math.max(0, Math.min(3, settings.quality < 0 ? (dir < 0 ? 0 : 3) : settings.quality + dir));
+            if (next === settings.quality) return false;
+            settings.quality = next;
+            send('setting', id, next);
+        } else if (id === 'resolution') {
+            const list = settings.resList, next = list.indexOf(picked.res) + dir;
+            if (picked.mode === BORDERLESS || next < 0 || next >= list.length) return false;
+            picked.res = list[next];
+        } else if (id === 'display') {
+            picked.mode = (picked.mode + dir + 3) % 3;
+        } else if (id !== 'back') {
+            const next = Math.max(0, Math.min(100, Math.round(settings[id] / 10 + dir) * 10));
+            if (next === settings[id]) return false;
+            settings[id] = next;
+            send('setting', id, next);
+        } else {
+            return false;
+        }
+        return true;
     }
 
     async function openOptions() {
@@ -1276,23 +1332,24 @@ window.JRPGMuscleDome = (function () {
 
     function optionsInput(action) {
         if (action === 'up' || action === 'down') {
-            osel = (osel + 1) % optRows.length;
+            osel = (osel + (action === 'up' ? -1 : 1) + optRows.length) % optRows.length;
             renderOptionSel();
             playSound('Next');
-        } else if ((action === 'left' || action === 'right') && osel === 0) {
-            const codes = Object.keys(langs());
-            if (codes.length < 2) return;
-            const i = codes.indexOf(lang);
-            useLang(codes[(i + (action === 'left' ? -1 : 1) + codes.length) % codes.length]);
-            send('language', lang);
+        } else if (action === 'left' || action === 'right') {
+            if (!stepOption(OPTIONS[osel], action === 'left' ? -1 : 1)) return;
             optionTexts();
-            el('md-options-tag').classList.add('md-still');
-            fitLine(el('md-options-tag'));
+            if (OPTIONS[osel] === 'language') {
+                el('md-options-tag').classList.add('md-still');
+                fitLine(el('md-options-tag'));
+            }
             renderOptionSel();
-            playSound('Next');
-        } else if (action === 'cancel' || (action === 'confirm' && osel === 1)) {
+            playSound('Next');   // depois do 'setting': já toca no volume novo
+        } else if (action === 'cancel' || (action === 'confirm' && OPTIONS[osel] === 'back')) {
             playSound('Cancel');
             backToCourse();
+        } else if (action === 'confirm' && displayChanged()) {
+            playSound('Select');
+            send('setting', 'display', `${displayRes()}:${picked.mode}`);
         }
     }
 
@@ -1354,15 +1411,16 @@ window.JRPGMuscleDome = (function () {
         log(`MuscleDome preview: ${action} ${a === undefined ? '' : a} ${b === undefined ? '' : b}`);
         const P = previewMode;
         if (action === 'start') {
-            Object.assign(P, { course: a, fighter: b, rounds: courses[a].rounds, total: 0, hpMax: 300, hp: 300 });
+            Object.assign(P, { course: a, fighter: b, rounds: isEndless(courses[a]) ? Infinity : courses[a].rounds, total: 0, hpMax: 300, hp: 300 });
             setTimeout(() => api.roundCard(1), 300);
         } else if (action === 'round_done') {
             // "luta" de mentira: perde HP e volta com a fórmula do original (RE: FUN_801D1184)
             setTimeout(() => {
-                if (P.lose && a >= P.lose) return api.gameOver();
+                const endless = isEndless(courses[P.course]);
+                if (a >= (P.lose || (endless ? 4 : Infinity))) return api.gameOver(endless ? { rounds: a - 1, total: P.total } : undefined);
                 P.hp = Math.max(1, P.hp - Math.round(rand(0.3, 0.7) * P.hpMax));
                 const turns = 2 + Math.floor(rand(0, 6));
-                const rows = {
+                const rows = endless ? { recovery: Math.floor(P.hpMax / 5) } : {
                     round: Math.floor(a * 2 * P.hpMax / 100),
                     turns: Math.floor(Math.min(turns, 8) * P.hpMax / 100),
                     outcome: Math.floor(8 * P.hpMax / 100),
@@ -1371,7 +1429,7 @@ window.JRPGMuscleDome = (function () {
                 const points = Math.floor(100 * a * (PREVIEW_MULT[courses[P.course].key] || 1) * rand(1.6, 2.6));
                 P.total += points;
                 api.tally({ round: a, hp: P.hp, hpMax: P.hpMax, rows, points, total: P.total });
-                P.hp = Math.min(P.hpMax, P.hp + rows.round + rows.turns + rows.outcome);
+                P.hp = Math.min(P.hpMax, P.hp + (endless ? rows.recovery : rows.round + rows.turns + rows.outcome));
             }, 1200);
         } else if (action === 'tally_done') {
             if (a < P.rounds) api.roundCard(a + 1);
@@ -1383,6 +1441,9 @@ window.JRPGMuscleDome = (function () {
                     time: Math.floor(rand(300, 900) * 1000), hits: 6 + Math.floor(rand(0, 12)) });
             }
             api.menu();
+        } else if (action === 'setting' && a === 'display') {
+            const [res, mode] = b.split(':');
+            api.setSettings(Object.assign({}, settings, { res, mode: Number(mode) }));
         }
     }
 
@@ -1393,6 +1454,7 @@ window.JRPGMuscleDome = (function () {
             fighters = (payload.fighters || DEFAULT_FIGHTERS).map((f) => Object.assign({}, f));
             useLang(payload.lang || storedLang() || lang);
             if (payload.ranks) api.setRanks(payload.ranks, payload.me);
+            if (payload.settings) settings = Object.assign({}, payload.settings);
             if (!ensureOpen()) return;
             const myRun = ++run;
             phase = 'busy';
@@ -1427,6 +1489,14 @@ window.JRPGMuscleDome = (function () {
         setRanks(list, me) {
             ranks = (list || []).map((r) => Object.assign({}, r));
             rankMe = me && typeof me === 'object' ? me : null;
+        },
+
+        setSettings(s) {
+            settings = Object.assign({}, s);
+            picked = { res: settings.res, mode: settings.mode };
+            if (phase !== 'options') return;
+            optionTexts();
+            renderOptionSel();
         },
 
         // Volta às placas depois do fim de um curso ou do game over
@@ -1486,22 +1556,23 @@ window.JRPGMuscleDome = (function () {
             clearScreen(screens.tally);
             setFx(el('md-tally-tag'), T('round_clear', { n: d.round }));
             const rows = d.rows || {};
-            const lines = [['row_round', rows.round || 0], ['row_turns', rows.turns || 0], ['row_outcome', rows.outcome || 0]];
+            const lines = rows.recovery !== undefined ? [['row_recovery', rows.recovery]]
+                : [['row_round', rows.round || 0], ['row_turns', rows.turns || 0], ['row_outcome', rows.outcome || 0]];
             const board = el('md-tally-board');
             board.classList.remove('md-in');
             board.innerHTML = lines.map(() => line('')).join('') +
                 `<div class="md-hp"><span class="md-lbl"></span><div class="md-hpbar"><div class="md-hpfill"></div></div><span class="md-hpv"></span></div>` +
                 `<div class="md-sep"></div>` + line('md-pts') + line('md-tot');
-            const ls = board.querySelectorAll('.md-tl');
+            const ls = board.querySelectorAll('.md-tl'), pts = ls[lines.length], tot = ls[lines.length + 1];
             lines.forEach((l, i) => {
                 ls[i].querySelector('.md-lbl').textContent = T(l[0]);
                 ls[i].querySelector('.md-val').textContent = '+0';
             });
-            ls[3].querySelector('.md-lbl').textContent = T('points');
-            ls[4].querySelector('.md-lbl').textContent = T('total');
+            pts.querySelector('.md-lbl').textContent = T('points');
+            tot.querySelector('.md-lbl').textContent = T('total');
             const points = d.points || 0, total = d.total || 0;
-            ls[3].querySelector('.md-val').textContent = '+0';
-            ls[4].querySelector('.md-val').textContent = String(total - points);
+            pts.querySelector('.md-val').textContent = '+0';
+            tot.querySelector('.md-val').textContent = String(total - points);
             board.querySelector('.md-hp .md-lbl').textContent = T('hp');
             const hpMax = Math.max(1, d.hpMax || 1);
             let hp = Math.max(0, Math.min(hpMax, d.hp || 0));
@@ -1528,8 +1599,8 @@ window.JRPGMuscleDome = (function () {
                 await wait(fast ? 0 : 150);
             }
             playSound('SFX_MD_TallyCoinLast');
-            if (!await count(ls[3].querySelector('.md-val'), 0, points, 600, (k) => '+' + k, null, myRun)) return;
-            if (!await count(ls[4].querySelector('.md-val'), total - points, total, 600, String, null, myRun)) return;
+            if (!await count(pts.querySelector('.md-val'), 0, points, 600, (k) => '+' + k, null, myRun)) return;
+            if (!await count(tot.querySelector('.md-val'), total - points, total, 600, String, null, myRun)) return;
             await hold(1600);
             if (myRun !== run) return;
             await fadeOut(300);
@@ -1567,8 +1638,8 @@ window.JRPGMuscleDome = (function () {
             send('clear_done');
         },
 
-        // Derrota: GAME OVER na parede, depois o C++ chama menu()
-        async gameOver() {
+        // Derrota: GAME OVER na parede (no Infinity, com os rounds vencidos e os pontos), depois o C++ chama menu()
+        async gameOver(d) {
             if (!ensureOpen()) return;
             const myRun = ++run;
             phase = 'tally';
@@ -1576,11 +1647,30 @@ window.JRPGMuscleDome = (function () {
             setHint('', null);
             clearScreen(screens.over);
             setFx(el('md-over-tag'), T('game_over'));
+            const board = el('md-over-board');
+            screens.over.classList.toggle('md-scored', !!d);
+            board.classList.remove('md-in');
+            if (d) {
+                board.innerHTML = line('') + line('md-tot');
+                const labels = board.querySelectorAll('.md-lbl'), values = board.querySelectorAll('.md-val');
+                labels[0].textContent = T('rounds_cleared');
+                labels[1].textContent = T('final_score');
+                values[0].textContent = String(d.rounds || 0);
+                values[1].textContent = '0';
+            }
             await cut('over', 300);
             await wait(300);
             if (myRun !== run) return;
             playSound('VO_MD_GameOver');
             await slam(el('md-over-tag'), 12);
+            if (d) {
+                await wait(900);
+                if (myRun !== run) return;
+                restart(board, 'md-in');
+                await wait(350);
+                playSound('SFX_MD_TallyCoinLast');
+                if (!await count(board.querySelector('.md-tot .md-val'), 0, d.total || 0, 1200, String, null, myRun)) return;
+            }
             await hold(VO_MS.gameover + 900);
             if (myRun !== run) return;
             await fadeOut(300);
@@ -1618,11 +1708,12 @@ window.JRPGMuscleDome = (function () {
             const names = ['Caruban', 'Tetsu', 'Songi', 'Meta', 'Zeto', 'Muscle_Dome1', 'WWWWWWWWWWWW', 'Mei', 'Kazan', 'Rapp'];
             const fk = ['vahn', 'noa', 'gala'];
             const list = [];
-            const top = { beginner: 22000, expert: 44000, master: 218000, boss: 574000 };
+            const top = { beginner: 22000, expert: 44000, master: 218000, boss: 574000, infinity: 538000 };
             Object.keys(top).forEach((c) => {
                 for (let i = 0; i < 130; i++) {
                     list.push({ course: c, fighter: fk[i % 3], name: names[i % names.length] + (i >= names.length ? i : ''),
-                        points: Math.floor(top[c] * (0.7 - i * 0.004)), time: 300000 + i * 4000, hits: 6 + (i * 7) % 13 });
+                        points: Math.floor(top[c] * (0.7 - i * 0.004)), time: 300000 + i * 4000, hits: 6 + (i * 7) % 13,
+                        rounds: c === 'infinity' ? 29 - Math.floor(i / 6) : 0 });
                 }
             });
             const mine = { course: 'beginner', fighter: 'noa', name: 'Thiago', points: Math.floor(22000 * 0.6), time: 377800, hits: 17, mine: true };

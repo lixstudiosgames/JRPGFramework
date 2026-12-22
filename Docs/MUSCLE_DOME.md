@@ -15,8 +15,8 @@ Status key: **Done** / **In progress** / **Open**.
 
 1. The build opens on the Muscle Dome map. **Welcome to the Muscle Dome!** slams in over black, the black fades out with
    it, and the camera is on the wall.
-2. The course plates come in (Beginner, Expert, Master, Boss; Infinity can be selected but not entered yet). Under them,
-   a row with **Multiplayer — Coming soon** (grey, not usable), **Rankings** and **Options** (language, for now).
+2. The course plates come in (Beginner, Expert, Master, Boss, Infinity). Under them,
+   a row with **Multiplayer — Coming soon** (grey, not usable), **Rankings** and **Options** (language, graphics, resolution, display mode, volumes).
 3. After the course, the **character** is picked: Vahn, Noa or Gala. The fight is solo, like the original. The pick
    becomes the only party member, at the level set for that course.
 4. **ROUND 1 + FIGHT!** on the wall, then the cut to the Battle Arena. From round 2 on, only **ROUND X**, then the fight.
@@ -77,7 +77,7 @@ implemented in the fight yet; equipment is, but there is no menu to equip it, so
   21:9, no background (the camera on the wall is the background). The contract is in
   [WEBUI_API.md](Guides/WEBUI_API.md#muscle-dome).
 - Input only through `handleUIInput` (keyboard locally in the JS, gamepad translated by the C++), so the remaps apply.
-- Infinity is a plate only ("Coming soon"): it can be selected, and confirm just plays Cancel. FIGHT! only on round 1.
+- Infinity has no last round: it ends in a defeat, whose GAME OVER shows the rounds cleared and the score. FIGHT! only on round 1.
 - The sounds are in `Content/UI/SFX`: `SFX_MD_Hit`, `VO_MD_Welcome`, `VO_MD_Round_01..16`, `VO_MD_Fight`.
 - Fonts Anton, Bungee and Kaushan Script; textures in `WebUI/images/muscledome/`.
 - Tested in Chrome only. Ultralight still has to show the text fills and the stacked shadows (part 3).
@@ -140,7 +140,7 @@ The code is in; nothing has been compiled or played yet (one plugin build for th
   `OpenMenu`) and drives each run: `'start'` → round card → fight → tally → next round → course clear or game over →
   menu. Every action from the JS is checked against the run's phase and the round number (rule 22); the rest is refused.
   - `Courses`: key, kind, stars, waves file, score multiplier and par per fighter, a level per round (`RoundLevels`) and a bonus per fighter, `bRaiseStatCaps`. The
-    defaults are the four courses with the part 7 levels and bonuses, and Infinity (plate only).
+    defaults are the four courses with the part 7 levels and bonuses, and Infinity (its fights are drawn from `md_infinity.json`).
   - `Fighters` (Vahn, Noa, Gala), `RaSeruLevel` (1, as the simulator), `Waves` / `Arena` / `BattleMusic`, `AfterFightDelay`.
   - `MenuMusic` (`OST_Muscle_Dome`, in the host project): starts with the plates, after the Welcome, and stops when the first fight
     starts. Nothing plays between the rounds; it starts again when the run is over and the plates come back.
@@ -196,11 +196,11 @@ To check after the build:
 - Under the plates: **Multiplayer** with a "Coming soon" tag (grey, skipped by the cursor), **Rankings** and
   **Options**. Down / up moves between the plates and the row.
 - **Rankings**: a scrap board with tabs, **All** first (every course, most points on top, with the course name) and then
-  one per course; Infinity does not count yet. Each row is the place, the fighter's name and the points; six rows show, up / down
+  one per course (the Infinity tab adds the rounds cleared). Each row is the place, the fighter's name and the points; six rows show, up / down
   scroll the rest, left / right or Q / E (LB / RB) change tab. Local only for now (this player's runs); online comes with
   multiplayer. The scores come from the C++ (`open({ranks})`, `setRanks()`), which keeps them in the save (part 3).
-- **Options**: a scrap board with **Language** (left / right cycles through the language files, applied at once) and
-  **Back**. The choice goes to the C++ as `'language'` to be saved and comes back in `open({lang})`; in the browser it is
+- **Options**: a scrap board with **Language** (left / right cycles through the language files, applied at once), graphics,
+  resolution, display mode, the three volumes and **Back**. The choice goes to the C++ as `'language'` to be saved and comes back in `open({lang})`; in the browser it is
   also kept in `localStorage`.
 - **One file per language**: `Content/UI/WebUI/src/lang/muscledome.en.js` (reference: every key) and
   `muscledome.pt.js`. A new language is a copy of the English file with the values translated; a missing key falls back
@@ -403,6 +403,32 @@ highlighted.
   the run is then signed as valid. The save signature only stops editing the file. For the online board the answer is
   the server re-running the fights from the inputs (the battle is deterministic); see the local online plan.
 
+#### Infinity
+
+`Content/Data/Waves/md_infinity.json` (not a waves file: LegaiaStudio cannot edit it) holds the rules and, for each of 124 enemies and 21 bosses,
+three numbers per fighter: `[fair level, highest level, par]`. The fair level is where a good player wins 95% of the time and
+ends with about 70% of the HP; above the highest one the fight ends in one turn. `muscle_dome_sim.py --infinity-pool` measures them again and keeps the rules.
+
+- **Enemy**: each round draws one whose fair level is within `window` (4) of the round's, which climbs from 1 to `ladderTop` (50)
+  in `ladderRounds` (30); the last `noRepeat` (8) are out. Every `bossEvery` (5) rounds comes the next boss of the list.
+- **Level**: fair level x slack. `slack` starts at 115% (Noa 117%) and loses `slackDrop` (1) per round down to `minSlack` (50):
+  from round 15 or so the fighter is always a little weak.
+- **HP between rounds**: `heal` (20%), or `bossHeal` (40%) after a boss. The courses' formula grows with the round and would heal everything.
+- **Score**: the same formula, multiplier 4, no clear bonus. A defeat goes to the ranking with the rounds cleared (signed too).
+- **Caruban**, the first boss, is set by hand (`INFINITY_HAND` in the simulator): the measured level (19 for Noa on round 5) was too easy
+  in the game. Now Vahn 15, Noa 15, Gala 14: a good player almost never falls there, a casual one 6 to 25% of the time.
+- Out: Tetsu's training fights, Koru and Rogue (their scripts are not built yet), the Juggernaut, and Lapis (no fair level up to 400).
+
+Simulated (`--infinity --runs 400`), the round where the run ends (median, 90th percentile, best) and its turns:
+
+| | Good player | Casual |
+|---|---|---|
+| Vahn | 22, 24, 27 (68 turns) | 17, 21, 24 (58) |
+| Noa | 23, 26, 30 (64) | 9, 15, 20 (26) |
+| Gala | 20, 25, 29 (72) | 15, 20, 25 (59) |
+
+The rules can be tuned by editing the file, with no plugin build.
+
 ---
 
 ## Ultralight performance
@@ -459,10 +485,16 @@ Rules the Muscle Dome CSS follows now (15–20 ms per frame on every screen):
   `JRPGMuscleDome.bakeAura()` in Chrome from the same noise code; the sparks stay live on top. Re-bake after changing
   `AU` or the plate size. Infinity has its own aura, not fire: thin strands of light leave the bottom, climb both sides in waves and meet at the top,
   always along the edge, magenta inside and blue outside, with stars rising (`strandField`, `md_aura_infinity.png`, 48 frames, `bakeAura('infinity')`).
+- **An SVG stroke with a gradient came out dark in the game** (the Infinity mark). The mark is an image, `md_infinity.png`, drawn in Chrome from
+  `Extras/muscle_dome_infinity.svg`.
 
 ## Decisions
 
-- 2026-12-22: an endless Infinity mode takes Custom's place on the menu. Only the plate exists for now.
+- 2026-12-22: the Infinity mode takes Custom's place on the menu and works (see "Infinity" in part 7). The enemies stay the game's
+  own; the fighter's level follows each enemy, with a slack that shrinks every round. A run of about 45 minutes is the target.
+- 2026-12-22: Options change the volumes and the overall graphics quality at once, and the resolution and display mode on confirm
+  (stepping through them would switch the monitor's mode at each press). In the editor the quality only lasts for the play
+  session and the resolution is not applied: it would change the editor itself.
 - 2026-12-22: a level per round instead of one per course, low where the enemy is weak, so that no enemy falls in one turn. The
   opponents stay untouched. The fighter pick no longer shows the level. Targets for a good player: 80 / 60 / 40 / 20% (a course
   should take a few tries). Idea for later, not built: a bonus for a player who keeps losing the same course.
@@ -491,7 +523,7 @@ Rules the Muscle Dome CSS follows now (15–20 ms per frame on every screen):
 - 2026-12-21: cancel only steps back inside the menu (fighter → plates, options → plates), never out of it.
 - 2026-12-21: the ROUND / FIGHT! cards stay in English in every language, like the announcer.
 - 2026-12-21: a Rankings card between Multiplayer and Options. Local scores only (character name and points) until
-  multiplayer brings online ones; an All tab first, most points on top, then one tab per course; Infinity does not count yet.
+  multiplayer brings online ones; an All tab first, most points on top, then one tab per course.
 - 2026-12-21: only a cleared course enters the ranking; a game over records nothing.
 - 2026-12-21: the Boss course is 15 story bosses (Caruban to Lapis, list in part 1); it is the hard course, with a
   red plate that catches fire when selected.

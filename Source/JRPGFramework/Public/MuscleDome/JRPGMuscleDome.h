@@ -5,6 +5,7 @@
 #include "Battle/BattleTypes.h"
 #include "Party/JRPGPartyTypes.h"
 #include "MuscleDome/JRPGMuscleDomeSave.h"
+#include "Scalability.h"
 #include "JRPGMuscleDome.generated.h"
 
 class AJRPGBattleArena;
@@ -21,7 +22,7 @@ enum class EJRPGMuscleDomeCourseKind : uint8
 	Plain,
 	/** O curso dos chefes: a placa de aço em brasa (caveira). */
 	Boss,
-	/** O modo sem fim: por enquanto só a placa (de diamante, "Coming soon"), não dá para entrar. */
+	/** O modo sem fim (a placa de diamante): inimigos sorteados do WavesFile, até perder. */
 	Infinity
 };
 
@@ -64,7 +65,10 @@ struct JRPGFRAMEWORK_API FJRPGMuscleDomeCourse
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Muscle Dome", meta = (ClampMin = "0", ClampMax = "5"))
 	int32 Stars = 1;
 
-	/** As ondas, um inimigo por round (AJRPGBattleWaves::WavesFile: o do projeto, senão o do plugin). */
+	/**
+	 * As ondas, um inimigo por round (AJRPGBattleWaves::WavesFile: o do projeto, senão o do plugin). No Infinity, o arquivo do
+	 * sorteio (md_infinity.json: as regras e o level justo de cada inimigo por lutador), que não é um arquivo de ondas.
+	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Muscle Dome")
 	FString WavesFile;
 
@@ -87,10 +91,6 @@ struct JRPGFRAMEWORK_API FJRPGMuscleDomeCourse
 	/** Sobe os tetos de atributo durante o curso: HP 99999, os outros 9999 (a AGL fica em 280). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Muscle Dome")
 	bool bRaiseStatCaps = false;
-
-	/** Os rounds de um curso sem arquivo de ondas (o Infinity), só para a placa. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Muscle Dome", meta = (ClampMin = "1"))
-	int32 RoundsWithoutWaves = 8;
 };
 
 /**
@@ -247,9 +247,12 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "JRPG|Muscle Dome")
 	TArray<FJRPGMuscleDomeRank> GetRanks() const;
 
-	/** O teto teórico de pontos de um curso (cada round com todos os bônus): pontuação acima disso no save é descartada. */
+	/**
+	 * O teto teórico de pontos de um curso (cada round com todos os bônus): pontuação acima disso no save é descartada.
+	 * InfinityRounds: os rounds vencidos, só no Infinity (que não tem um número fixo).
+	 */
 	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "JRPG|Muscle Dome")
-	int32 GetCourseMaxPoints(FName CourseKey) const;
+	int32 GetCourseMaxPoints(FName CourseKey, int32 InfinityRounds = 0) const;
 
 protected:
 	virtual void BeginPlay() override;
@@ -269,6 +272,43 @@ private:
 	void SetUIOnWall(bool bOnWall);
 	/** Liga a textura da página no material (ela muda quando a view é recriada) e avisa o JS. */
 	void RefreshWall();
+
+	/** Um inimigo do sorteio do Infinity, com os números do lutador da corrida. */
+	struct FInfinityFoe
+	{
+		FName Key;
+		/** O level em que o lutador vence quase sempre, saindo com uns 70% do HP. */
+		int32 Level = 1;
+		/** O maior level em que a luta ainda não acaba em 1 turno. */
+		int32 MaxLevel = 1;
+		int32 Par = 1;
+	};
+	/** As regras do Infinity ("rules" do arquivo). Slack = o level do lutador em % do justo; cai SlackDrop por round até MinSlack. */
+	struct FInfinityRules
+	{
+		int32 BossEvery = 5;
+		int32 Slack = 115;
+		int32 SlackDrop = 1;
+		int32 MinSlack = 50;
+		int32 Heal = 20;
+		int32 BossHeal = 40;
+		/** O round em que o sorteio chega aos inimigos de level LadderTop; Window = a distância aceita em volta do level do round. */
+		int32 LadderRounds = 30;
+		int32 LadderTop = 50;
+		int32 Window = 4;
+		int32 NoRepeat = 8;
+	};
+	/** Lê o arquivo do Infinity para este lutador. */
+	bool LoadInfinity(const FString& File, FName Key, FString& OutError);
+	/** Sorteia o próximo round do Infinity: mais uma onda, e o level e o par dele na RunCourse. */
+	void AddInfinityRound();
+	bool IsInfinityRun() const { return bRunActive && RunCourse.Kind == EJRPGMuscleDomeCourseKind::Infinity; }
+	/** O fim por derrota: a chamada do game over. No Infinity a corrida vai para o ranking e a tela mostra até onde ela foi. */
+	FString EndInDefeatJS();
+
+	/** Uma opção que o jogador mudou: 'master' / 'music' / 'sfx' (0 a 100), 'quality' (0 a 3), 'display' ("1920x1080:modo"). */
+	void ApplySetting(const FString& Name, const FString& Value);
+	FString BuildSettingsJS() const;
 
 	bool StartRun(int32 CourseIndex, int32 FighterIndex);
 	bool BuildFighter(const FJRPGMuscleDomeCourse& Course, FName Fighter);
@@ -310,6 +350,13 @@ private:
 	bool bRunActive = false;
 	bool bCleared = false;
 	int32 CourseIndex = -1;
+	/** O curso da corrida em andamento (uma cópia: o Infinity vai acrescentando os levels e os pares). */
+	FJRPGMuscleDomeCourse RunCourse;
+	FInfinityRules InfinityRules;
+	TArray<FInfinityFoe> InfinityEnemies;
+	TArray<FInfinityFoe> InfinityBosses;
+	/** A qualidade do editor antes de o jogador mudar a do jogo no PIE: volta no fim. */
+	TOptional<Scalability::FQualityLevels> EditorQuality;
 	FName Fighter;
 	int32 Round = 0;
 	int32 Rounds = 0;

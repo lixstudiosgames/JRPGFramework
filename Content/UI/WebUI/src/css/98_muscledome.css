@@ -284,13 +284,7 @@
 .md-plate.md-infinity.md-sel .md-face {
     box-shadow: inset 0 0 0 2px #f4fdff, inset 0 0 0 5px rgba(120, 225, 255, 0.8), inset 0 0 0 9px rgba(150, 90, 255, 0.45), inset 0 0 0 14px rgba(255, 110, 215, 0.25);
 }
-.md-plate.md-infinity .md-mark svg { width: 84px; height: 42px; margin-top: -2px; fill: none; stroke-linejoin: round; }
-.md-inf-sh { stroke: rgba(0, 0, 0, 0.45); stroke-width: 5.4; }
-.md-inf-dk { stroke: #14103c; stroke-width: 5.4; }
-.md-inf-body { stroke: url(#md-inf-grad); stroke-width: 3; }
-.md-inf-wire { stroke: #8fe8ff; stroke-width: 0.5; }
-.md-inf-wire.md-b { stroke: #ffc0ee; }
-.md-inf-star { fill: #fff; }
+.md-plate.md-infinity .md-mark img { width: 92px; height: 46px; margin-top: -4px; }
 .md-plate.md-infinity .md-count { font-size: 12px; line-height: 20px; margin-top: 6px; }
 
 /* O fogo (desenhado pelo JS num canvas) fica por cima do card, só nas bordas, e sobra para fora:
@@ -338,6 +332,11 @@
 #md-hint .md-l { transform: rotate(180deg); }
 #md-hint .md-u { transform: rotate(-90deg); }
 #md-hint .md-d { transform: rotate(90deg); }
+
+/* O rodapé do menu, na altura da dica: a versão à esquerda e o estúdio à direita */
+.md-foot { position: absolute; bottom: 13px; font: 11px/16px var(--md-num); letter-spacing: 1px; color: #b9b2a8; text-shadow: 1px 1px 0 #000; }
+#md-version { left: 26px; }
+#md-credit { right: 26px; }
 
 /* ---------- ROUND n / FIGHT! ---------- */
 #md-round-word { top: 80px; font-size: 70px; line-height: 100px; letter-spacing: 4px; }
@@ -532,6 +531,10 @@
 
 /* ---------- GAME OVER ---------- */
 #md-over-tag { top: 150px; font-size: 140px; line-height: 180px; }
+/* No Infinity: sobe para o placar da corrida caber embaixo */
+.md-scored #md-over-tag { top: 70px; }
+#md-over-board { display: none; top: 280px; width: 480px; }
+.md-scored #md-over-board { display: block; }
 
 /* ---------- Ranking ---------- */
 #md-ranks-tag { top: 22px; font-size: 80px; line-height: 110px; }
@@ -639,21 +642,25 @@
 }
 
 /* ---------- Opções ---------- */
-#md-options-tag { top: 40px; font-size: 90px; line-height: 124px; }
-#md-options-board { top: 190px; width: 520px; padding: 22px 30px; }
+#md-options-tag { top: 14px; font-size: 72px; line-height: 100px; }
+#md-options-board { top: 124px; width: 600px; padding: 20px 30px; }
 .md-opt {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    height: 46px;
+    height: 32px;
     padding: 0 18px;
-    margin: 4px 0;
     border-radius: 6px;
 }
+.md-opt .md-lbl { font-size: 18px; line-height: 32px; }
 /* Contorno por dentro: o Ultralight pinta a sombra de fora por baixo de um fundo translúcido (a linha ficava toda laranja) */
 .md-opt.md-sel { background-color: rgba(0, 0, 0, 0.3); box-shadow: inset 0 0 0 3px var(--md-pick); }
 .md-opt.md-opt-back { justify-content: center; }
-.md-opt .md-pickv { display: flex; align-items: center; font: 18px var(--md-num); color: #ffc27a; text-shadow: 2px 2px 0 var(--md-ink); }
+.md-opt .md-pickv { display: flex; align-items: center; font: 16px var(--md-num); color: #ffc27a; text-shadow: 2px 2px 0 var(--md-ink); }
+.md-opt .md-pickv .md-v { min-width: 150px; text-align: center; }
 .md-opt .md-pickv svg { width: 11px; height: 11px; margin: 0 12px; fill: currentColor; opacity: 0.35; }
 .md-opt.md-sel .md-pickv svg { opacity: 1; }
+/* A resolução na janela cheia: é a da área de trabalho, não muda */
+.md-opt.md-fixed .md-pickv { color: #9a948c; }
+.md-opt.md-fixed .md-pickv svg { opacity: 0; }
 .md-opt .md-pickv .md-l { transform: rotate(180deg); }

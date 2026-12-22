@@ -68,6 +68,7 @@ and fading a persistent component is precisely the case that needs the
   `GetEffectiveAmbientVolume` for ambience).
 - **UI sounds** (menu, shop, popups — played from C++) already respect Master × SFX
   automatically; nothing to wire.
+- **Clip sounds** (the notifies of the battle pawns and the Field enemies) respect Master × SFX too, read when each sound starts.
 - **While BGM plays:** changing Master or Music adjusts the volume LIVE.
 - **Persistence:** every change writes itself to
   `<Project>/Saved/SaveGames/JRPGSettings.sav` and reloads on startup. Options sliders only

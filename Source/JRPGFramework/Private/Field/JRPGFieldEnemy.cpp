@@ -3,6 +3,7 @@
 #include "Field/JRPGFieldEnemyController.h"
 #include "Field/JRPGFieldEnemyAnimInstance.h"
 #include "Field/JRPGFieldPlayerController.h"
+#include "Audio/AudioSubsystem.h"
 #include "Battle/BattleSubsystem.h"
 #include "Battle/JRPGBattleArena.h"
 #include "Battle/JRPGBattleSceneSubsystem.h"
@@ -946,7 +947,7 @@ void AJRPGFieldEnemy::PlayClipSound(USoundBase* Sound, float VolumeMultiplier, f
 		SoundConcurrency->Concurrency.ResolutionRule = EMaxConcurrentResolutionRule::PreventNew;
 	}
 
-	const float Volume = VolumeMultiplier * SoundVolume;
+	const float Volume = VolumeMultiplier * SoundVolume * UAudioSubsystem::SFXVolumeIn(GetWorld());
 	UAudioComponent* Audio = nullptr;
 	if (bFollow || !AttachName.IsNone())
 	{

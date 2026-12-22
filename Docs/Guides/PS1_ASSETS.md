@@ -99,6 +99,9 @@ property on the armature, keyed per clip from the trapezoid and tied to the shap
 driver, so every FBX take carries its own curves. In Unreal: **Morph Targets** on the mesh and a
 **`Morph_NN` curve** in each `AS_` clip. A block without morphs changes nothing.
 
+The three master materials need **Used with Morph Targets**: without it the game draws that part with the grey default material
+(the Orb's ball did; the log says `missing usage flag MorphTargets`).
+
 ### Semi-transparency
 
 `--block` also brings what the `.glb` flattens into one opaque material: which faces the PS1

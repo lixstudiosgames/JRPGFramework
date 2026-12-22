@@ -18,11 +18,6 @@
             <symbol id="md-i-gear" viewBox="0 0 24 24">
                 <path fill-rule="evenodd" d="M10.3 1.5h3.4l.6 3 2 .9 2.6-1.7 2.4 2.4-1.7 2.6.9 2 3 .6v3.4l-3 .6-.9 2 1.7 2.6-2.4 2.4-2.6-1.7-2 .9-.6 3h-3.4l-.6-3-2-.9-2.6 1.7-2.4-2.4 1.7-2.6-.9-2-3-.6v-3.4l3-.6.9-2-1.7-2.6 2.4-2.4 2.6 1.7 2-.9zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/>
             </symbol>
-            <linearGradient id="md-inf-grad" gradientUnits="userSpaceOnUse" x1="1" y1="20" x2="47" y2="4">
-                <stop offset="0" stop-color="#ff7ad8"/><stop offset="0.25" stop-color="#9a5cff"/><stop offset="0.5" stop-color="#e8fbff"/>
-                <stop offset="0.75" stop-color="#46c8ff"/><stop offset="1" stop-color="#ff8ee0"/>
-            </linearGradient>
-            <path id="md-i-inf" d="M24 12C19 5 15 3.2 11 3.2a8.8 8.8 0 0 0 0 17.6C15 20.800 19 19 24 12S33 3.200 37 3.200a8.800 8.800 0 0 1 0 17.600C33 20.800 29 19 24 12z"/>
             <symbol id="md-i-duo" viewBox="0 0 24 24">
                 <circle cx="8" cy="7" r="3.6"/><circle cx="16.5" cy="8" r="3"/>
                 <path d="M1.5 20.5c0-4.2 2.9-7 6.5-7s6.5 2.8 6.5 7z"/><path d="M15.6 20.5c0-2.4-.7-4.4-2-5.8.9-.6 1.9-.9 2.9-.9 3 0 5.5 2.4 5.5 6.7z"/>
@@ -75,6 +70,8 @@
                 <div id="md-plates"></div>
                 <!-- Linha de baixo: Multiplayer (em breve, nunca escolhível), Rankings e Options -->
                 <div id="md-row"></div>
+                <div id="md-version" class="md-foot"></div>
+                <div id="md-credit" class="md-foot">LixStudiosGames</div>
             </div>
 
             <div id="md-fighter" class="md-screen">
@@ -101,9 +98,10 @@
 
             <div id="md-over" class="md-screen">
                 <div id="md-over-tag" class="md-line md-slam"><span class="md-fx"></span></div>
+                <div id="md-over-board" class="md-board"></div>
             </div>
 
-            <!-- Ranking local: uma aba geral (todos os cursos) e uma por curso; o Livre não entra -->
+            <!-- Ranking local: uma aba geral (todos os cursos) e uma por curso -->
             <div id="md-ranks" class="md-screen">
                 <div id="md-ranks-tag" class="md-line md-slam"><span class="md-fx"></span></div>
                 <div id="md-tabs"></div>

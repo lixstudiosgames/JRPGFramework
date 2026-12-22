@@ -14,10 +14,13 @@ Uso:
     python Extras/muscle_dome_sim.py --course beginner --detail --hero Noa --levels 25   # round a round
     python Extras/muscle_dome_sim.py --score --runs 300     # a pontuação própria, jogador esperto x casual
     python Extras/muscle_dome_sim.py --par --runs 300       # refaz as tabelas de par de turnos
+    python Extras/muscle_dome_sim.py --infinity --runs 100  # o Infinity: até que round cada lutador chega
+    python Extras/muscle_dome_sim.py --infinity-pool        # mede de novo todos os inimigos e regrava o md_infinity.json (~2 min)
 """
 import argparse
 import csv
 import json
+import multiprocessing
 import random
 from pathlib import Path
 
@@ -578,7 +581,7 @@ COURSE_SETUP = {
 }
 
 # A pontuação própria (o espelho de AJRPGMuscleDome::ScoreRound; mudou aqui, muda lá)
-SCORE_MULT = {"beginner": 1, "expert": 2, "master": 4, "boss": 8}
+SCORE_MULT = {"beginner": 1, "expert": 2, "master": 4, "boss": 8, "infinity": 4}
 ROUND_BASE = 100       # a base do round r = ROUND_BASE * r * SCORE_MULT
 SPEED_BONUS = 200      # % com 0 turnos (100% no par, 0 no dobro do par)
 HEALTH_BONUS = 100     # % com o HP cheio depois da luta
@@ -605,9 +608,9 @@ PAR = {
 }
 
 
-def score_round(course, hero, r):
-    """Os pontos de um round vencido (r = uma linha do log do run_course)."""
-    par = PAR[course][hero][r["round"] - 1]
+def score_round(course, hero, r, par=None):
+    """Os pontos de um round vencido (r = uma linha do log do run_course). par: o do inimigo sorteado, no Infinity."""
+    par = par or PAR[course][hero][r["round"] - 1]
     base = ROUND_BASE * r["round"] * SCORE_MULT[course]
     speed = max(0, min(SPEED_BONUS, SPEED_BONUS * (2 * par - r["turns"]) // (2 * par)))
     health = HEALTH_BONUS * r["hp"] // r["max"]
@@ -703,6 +706,147 @@ def find_bonus(data, kit, course, hero, level, target, rng, runs, raseru_tier, s
     return lo * 5
 
 
+# -------------------------------------------------------------------------------------------------------- Infinity
+
+INFINITY = WAVES / "md_infinity.json"
+# As lutas do treino (não são de verdade); o Koru e o Rogue (vivem de um script que a luta ainda não tem: o Rogue levaria 17 turnos);
+# o Juggernaut (fora do modo, como no Boss); a Lapis (nem no level 400 há um nível justo)
+INFINITY_OUT = {"tetsu_training", "tetsu_rematch", "koru", "rogue", "cort_juggernaut", "lapis"}
+# Níveis justos postos à mão, depois do teste no jogo: o Caruban é o primeiro chefe e vinha fácil no medido (16, 17, 15)
+INFINITY_HAND = {"caruban": {"vahn": [14, 29, 7], "noa": [13, 24, 5], "gala": [13, 24, 6]}}
+
+
+def fair_levels(args):
+    """(inimigo, herói) -> [nível justo, nível máximo, par]. Justo = vence 95% e a mediana sai com 70% do HP; máximo = o último
+    que ainda não resolve em 1 turno; par = a mediana de turnos no justo. O MAX_LEVEL e os tetos são os do Infinity."""
+    global MAX_LEVEL
+    key, hero = args
+    MAX_LEVEL = 500
+    STAT_CAP.update(CAPS_RAISED)
+    data = Data()
+    kit = HeroKit(data, hero)
+    seen = {}
+
+    def at(level, n=20):
+        if level not in seen:
+            rng = random.Random(5)
+            turns, lost, wins = [], [], 0
+            for q in range(n):
+                h = make_hero(data, hero, level, rng, 1)
+                h["AP"] = q * 13 % 81
+                won, t = fight(h, kit, make_enemy(data, key), rng, spirit_policy)
+                wins += won
+                turns.append(t)
+                lost.append(100 - 100 * h["HP"] // h["MaxHP"] if won else 100)
+            turns.sort()
+            lost.sort()
+            seen[level] = (wins / n, lost[n // 2], sum(t == 1 for t in turns) / n, turns[n // 2])
+        return seen[level]
+
+    def first(ok):
+        lo, hi = 1, 400
+        while lo < hi:
+            mid = (lo + hi) // 2
+            lo, hi = (lo, mid) if ok(at(mid)) else (mid + 1, hi)
+        return lo
+
+    fair = first(lambda v: v[0] >= 0.95 and v[1] <= 30)
+    top = first(lambda v: v[2] > 0.1) - 1
+    return key, hero, [fair, top, max(at(fair)[3], 1)]
+
+
+def write_infinity_pool():
+    """Regrava as listas do md_infinity.json; as regras (rules) que já estão no arquivo ficam."""
+    data = Data()
+    keys = [k for k in data.enemies if k not in INFINITY_OUT]
+    with multiprocessing.Pool(max(1, multiprocessing.cpu_count() - 1)) as pool:
+        found = pool.map(fair_levels, [(k, h) for h in HEROES for k in keys], chunksize=4)
+    save_infinity_pool(data, found, json.load(open(INFINITY, encoding="utf-8"))["rules"])
+
+
+def save_infinity_pool(data, found, rules):
+    table = {}
+    for key, hero, v in found:
+        table.setdefault(key, {})[hero.lower()] = v
+    table.update({k: v for k, v in INFINITY_HAND.items() if k in table})
+    mean = {k: sum(v[0] for v in t.values()) / len(t) for k, t in table.items()}
+    boss = [k for k in table if data.enemies[k]["bIsBoss"] == "True"]
+    # Fraco demais para durar 2 turnos no nível justo dele: fica fora
+    common = [k for k in table if k not in boss and all(v[0] <= v[1] for v in table[k].values())]
+    order = lambda ks: sorted(ks, key=lambda k: (mean[k], k))
+    rows = lambda ks: ",\n".join("    " + json.dumps({"key": k, **table[k]}) for k in order(ks))
+    INFINITY.write_text('{\n  "name": "Muscle Dome - Infinity",\n  "rules": ' + json.dumps(rules) + ',\n  "enemies": [\n' + rows(common)
+                        + '\n  ],\n  "bosses": [\n' + rows(boss) + "\n  ]\n}\n", encoding="utf-8", newline="\n")
+    print(f"{INFINITY.name}: {len(common)} inimigos e {len(boss)} chefes")
+
+
+def infinity_pick(pool, hero, r, last, rng):
+    """O inimigo do round r (o espelho de AJRPGMuscleDome::AddInfinityRound; mudou aqui, muda lá)."""
+    rules, h = pool["rules"], hero.lower()
+    if r % rules["bossEvery"] == 0:
+        i = r // rules["bossEvery"] - 1
+        bosses = pool["bosses"]
+        return bosses[i] if i < len(bosses) else rng.choice(bosses[len(bosses) // 2:])
+    want = min(rules["ladderTop"], 1 + r * (rules["ladderTop"] - 1) / rules["ladderRounds"])
+    free = [e for e in pool["enemies"] if e["key"] not in last]
+    near = [e for e in free if abs(e[h][0] - want) <= rules["window"]]
+    return rng.choice(near) if near else min(free, key=lambda e: abs(e[h][0] - want))
+
+
+def infinity_level(pool, hero, enemy, r):
+    rules = pool["rules"]
+    fair, top, _ = enemy[hero.lower()]
+    slack = max(rules["minSlack"], rules["slack"][hero.lower()] - rules["slackDrop"] * r)
+    return max(1, min(top, int(fair * slack / 100 + 0.5)))
+
+
+def run_infinity(data, kit, pool, hero_key, rng, spirit, limit=300):
+    """Uma corrida sem fim: (round em que caiu, turnos, pontos, lutas de 1 turno, caiu num chefe)."""
+    rules = pool["rules"]
+    share, ap, turns_all, points, quick, last, r = 1.0, 0, 0, 0, 0, [], 0
+    while r < limit:
+        r += 1
+        enemy = infinity_pick(pool, hero_key, r, last, rng)
+        last = (last + [enemy["key"]])[-rules["noRepeat"]:]
+        hero = make_hero(data, hero_key, infinity_level(pool, hero_key, enemy, r), rng, 1)
+        hero["HP"], hero["AP"] = max(1, int(hero["MaxHP"] * share)), ap
+        st = {}
+        won, turns = fight(hero, kit, make_enemy(data, enemy["key"]), rng, spirit, stats=st)
+        turns_all += turns
+        quick += turns == 1
+        boss = r % rules["bossEvery"] == 0
+        if not won:
+            return r, turns_all, points, quick, boss
+        row = dict(round=r, turns=turns, hp=hero["HP"], max=hero["MaxHP"], **st)
+        points += score_round("infinity", hero_key, row, enemy[hero_key.lower()][2])
+        share = min(1.0, hero["HP"] / hero["MaxHP"] + (rules["bossHeal"] if boss else rules["heal"]) / 100)
+        ap = hero["AP"]
+    return r, turns_all, points, quick, False
+
+
+def infinity_job(args):
+    global MAX_LEVEL, PLAYER
+    hero, player, runs, seed = args
+    MAX_LEVEL, PLAYER = 500, player
+    STAT_CAP.update(CAPS_RAISED)
+    data, pool, rng = Data(), json.load(open(INFINITY, encoding="utf-8")), random.Random(seed)
+    kit = HeroKit(data, hero)
+    return [run_infinity(data, kit, pool, hero, rng, spirit_policy if player == "smart" else None) for _ in range(runs)]
+
+
+def infinity_report(heroes, runs, seed):
+    jobs = [(h, p, max(1, runs // 4), seed + i) for h in heroes for p in ("smart", "casual") for i in range(4)]
+    with multiprocessing.Pool(max(1, multiprocessing.cpu_count() - 1)) as pool:
+        out = pool.map(infinity_job, jobs, chunksize=1)
+    print("Infinity: round em que cai (10% / mediana / 90% / melhor), turnos, pontos, lutas de 1 turno, quedas em chefe")
+    for h in heroes:
+        for p in ("smart", "casual"):
+            res = [x for job, part in zip(jobs, out) if job[:2] == (h, p) for x in part]
+            q = lambda i, f: sorted(x[i] for x in res)[int(f * (len(res) - 1))]
+            print(f"  {h:5} {p:6} {q(0, .1):3} {q(0, .5):3} {q(0, .9):3} {q(0, 1):3}   {q(1, .5):4} turnos  {q(2, .5):7} (melhor {q(2, 1):7})"
+                  f"  1 turno {100 * sum(x[3] for x in res) / sum(x[0] for x in res):3.0f}%  chefe {100 * sum(x[4] for x in res) // len(res):3}%")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--course", choices=COURSES + ["all"], default="all")
@@ -724,7 +868,16 @@ def main():
     ap.add_argument("--json", help="grava os resultados neste arquivo")
     ap.add_argument("--score", action="store_true", help="a pontuação própria nos níveis do jogo (COURSE_SETUP): esperto x casual")
     ap.add_argument("--par", action="store_true", help="refaz as tabelas de par de turnos (PAR) nos níveis do jogo")
+    ap.add_argument("--infinity", action="store_true", help="simula o Infinity com o md_infinity.json")
+    ap.add_argument("--infinity-pool", action="store_true", help="mede de novo os inimigos do Infinity e regrava o md_infinity.json")
     args = ap.parse_args()
+
+    if args.infinity_pool:
+        write_infinity_pool()
+        return
+    if args.infinity:
+        infinity_report(HEROES if args.hero == "all" else [args.hero], args.runs, args.seed)
+        return
 
     global BOSS_PROFILE, HEAL, BONUS
     BOSS_PROFILE = args.boss_profile

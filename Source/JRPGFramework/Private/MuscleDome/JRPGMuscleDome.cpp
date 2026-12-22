@@ -3,6 +3,7 @@
 #include "Arts/JRPGArtSequence.h"
 #include "Audio/AudioSubsystem.h"
 #include "Battle/BattleSubsystem.h"
+#include "Battle/EnemyData.h"
 #include "Battle/JRPGBattleArena.h"
 #include "Battle/JRPGBattleSceneSubsystem.h"
 #include "Battle/JRPGBattleWaves.h"
@@ -10,11 +11,14 @@
 #include "Components/MeshComponent.h"
 #include "Core/CoreSubsystem.h"
 #include "Dom/JsonObject.h"
+#include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
+#include "GameFramework/GameUserSettings.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
+#include "Kismet/KismetSystemLibrary.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/FileHelper.h"
@@ -156,7 +160,9 @@ AJRPGMuscleDome::AJRPGMuscleDome()
 	SetPar(Boss, TEXT("Noa"), { 3, 2, 4, 2, 3, 3, 3, 4, 2, 2, 2, 4, 4, 3, 5 });
 	SetPar(Boss, TEXT("Gala"), { 4, 3, 4, 3, 3, 3, 4, 4, 2, 2, 2, 3, 3, 4, 5 });
 
-	Courses.Add(MakeCourse(TEXT("infinity"), EKind::Infinity, 0, TEXT(""), 0));
+	// O Infinity: os levels e os pares vêm do arquivo do sorteio, round a round (AddInfinityRound)
+	FJRPGMuscleDomeCourse& Infinity = Courses.Add_GetRef(MakeCourse(TEXT("infinity"), EKind::Infinity, 0, TEXT("Data/Waves/md_infinity.json"), 4));
+	Infinity.bRaiseStatCaps = true;
 
 	HitCap.Add(TEXT("Vahn"), 14);
 	HitCap.Add(TEXT("Noa"), 18);
@@ -230,6 +236,11 @@ void AJRPGMuscleDome::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	{
 		EndRun();
 	}
+	if (EditorQuality.IsSet())
+	{
+		Scalability::SetQualityLevels(EditorQuality.GetValue());
+		EditorQuality.Reset();
+	}
 	// O shell (do GameInstance) volta a desenhar na tela
 	SetUIOnWall(false);
 	GetWorldTimerManager().ClearAllTimersForObject(this);
@@ -283,6 +294,13 @@ void AJRPGMuscleDome::HandleUIAction(const FString& Action, const FString& A, co
 	{
 		SaveLanguage(A);
 	}
+	else if (Action == TEXT("setting"))
+	{
+		if (Phase == EPhase::Menu)
+		{
+			ApplySetting(A, B);
+		}
+	}
 	else if (Action == TEXT("start"))
 	{
 		int32 FighterIndex = -1;
@@ -318,7 +336,7 @@ void AJRPGMuscleDome::HandleUIAction(const FString& Action, const FString& A, co
 		{
 			EndRun();
 			Phase = EPhase::Menu;
-			ShowScreen(bClear ? FString::Printf(TEXT("setRanks(%s); JRPGMuscleDome.menu()"), *BuildRanksJS()) : FString(TEXT("menu()")));
+			ShowScreen(FString::Printf(TEXT("setRanks(%s); JRPGMuscleDome.menu()"), *BuildRanksJS()));
 		}
 	}
 	else
@@ -342,19 +360,29 @@ bool AJRPGMuscleDome::StartRun(int32 InCourseIndex, int32 FighterIndex)
 	{
 		return false;
 	}
-	const FJRPGMuscleDomeCourse& Course = Courses[InCourseIndex];
-	if (Course.Kind == EJRPGMuscleDomeCourseKind::Infinity)
+	RunCourse = Courses[InCourseIndex];
+	Fighter = Fighters[FighterIndex];
+	const bool bInfinity = RunCourse.Kind == EJRPGMuscleDomeCourseKind::Infinity;
+
+	// As lutas do curso; as do Infinity são sorteadas uma a uma
+	FString Error;
+	if (bInfinity)
 	{
+		W->WavesFile.Reset();
+		W->Waves.Reset();
+	}
+	else
+	{
+		W->WavesFile = RunCourse.WavesFile;
+	}
+	if (bInfinity ? !LoadInfinity(RunCourse.WavesFile, Fighter, Error) : !W->LoadWavesFile(Error))
+	{
+		UE_LOG(LogTemp, Error, TEXT("MuscleDome: as lutas do curso '%s' não carregaram: %s"), *RunCourse.Key.ToString(), *Error);
 		return false;
 	}
-
-	// As lutas do curso
-	W->WavesFile = Course.WavesFile;
-	FString Error;
-	if (!W->LoadWavesFile(Error))
+	if (bInfinity)
 	{
-		UE_LOG(LogTemp, Error, TEXT("MuscleDome: as ondas do curso '%s' não carregaram: %s"), *Course.Key.ToString(), *Error);
-		return false;
+		AddInfinityRound();
 	}
 
 	// O que volta no fim da corrida
@@ -367,19 +395,18 @@ bool AJRPGMuscleDome::StartRun(int32 InCourseIndex, int32 FighterIndex)
 	}
 	bRunActive = true;
 
-	if (!BuildFighter(Course, Fighters[FighterIndex]))
+	if (!BuildFighter(RunCourse, Fighter))
 	{
-		UE_LOG(LogTemp, Error, TEXT("MuscleDome: não deu para montar o lutador %s."), *Fighters[FighterIndex].ToString());
+		UE_LOG(LogTemp, Error, TEXT("MuscleDome: não deu para montar o lutador %s."), *Fighter.ToString());
 		EndRun();
 		return false;
 	}
 
-	W->Party = { Fighters[FighterIndex] };
+	W->Party = { Fighter };
 	W->bNoRewards = true;
 	CourseIndex = InCourseIndex;
-	Fighter = Fighters[FighterIndex];
 	Round = 1;
-	Rounds = W->Waves.Num();
+	Rounds = bInfinity ? MAX_int32 : W->Waves.Num();
 	Total = 0;
 	LastFightHP = 0;
 	LastFightMaxHP = 0;
@@ -387,7 +414,8 @@ bool AJRPGMuscleDome::StartRun(int32 InCourseIndex, int32 FighterIndex)
 	RunMaxHit = 0;
 	bCleared = false;
 	Phase = EPhase::RoundCard;
-	UE_LOG(LogTemp, Log, TEXT("MuscleDome: curso %s com %s (%d rounds)."), *Course.Key.ToString(), *Fighter.ToString(), Rounds);
+	UE_LOG(LogTemp, Log, TEXT("MuscleDome: curso %s com %s (%s rounds)."), *RunCourse.Key.ToString(), *Fighter.ToString(),
+		bInfinity ? TEXT("sem fim de") : *FString::FromInt(Rounds));
 	ShowScreen(FString::Printf(TEXT("roundCard(%d)"), Round));
 	return true;
 }
@@ -515,7 +543,163 @@ void AJRPGMuscleDome::StartFight()
 	UE_LOG(LogTemp, Error, TEXT("MuscleDome: a luta do round %d não começou."), Round);
 	Phase = EPhase::Result;
 	bCleared = false;
-	ShowScreen(TEXT("gameOver()"));
+	ShowScreen(EndInDefeatJS());
+}
+
+FString AJRPGMuscleDome::EndInDefeatJS()
+{
+	if (!IsInfinityRun())
+	{
+		return TEXT("gameOver()");
+	}
+	RecordRank();
+	return FString::Printf(TEXT("gameOver({rounds:%d,total:%d})"), Round - 1, Total);
+}
+
+// ---------------------------------------------------------------------------------------------
+// O Infinity
+// ---------------------------------------------------------------------------------------------
+
+bool AJRPGMuscleDome::LoadInfinity(const FString& File, FName Key, FString& OutError)
+{
+	InfinityRules = FInfinityRules();
+	InfinityEnemies.Reset();
+	InfinityBosses.Reset();
+
+	const FString Path = AJRPGBattleWaves::ResolveWavesFilePath(File);
+	FString Json;
+	TSharedPtr<FJsonObject> Root;
+	if (!FFileHelper::LoadFileToString(Json, *Path) || !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Json), Root) || !Root.IsValid())
+	{
+		OutError = FString::Printf(TEXT("não li %s"), *Path);
+		return false;
+	}
+
+	const FString Hero = Lower(Key);
+	const TSharedPtr<FJsonObject>* RulesObject = nullptr;
+	if (Root->TryGetObjectField(TEXT("rules"), RulesObject))
+	{
+		// Faltando, vale o padrão da struct; fora da faixa, é preso a ela
+		auto Rule = [RulesObject](const TCHAR* Name, int32& Value, int32 Min, int32 Max)
+		{
+			(*RulesObject)->TryGetNumberField(Name, Value);
+			Value = FMath::Clamp(Value, Min, Max);
+		};
+		Rule(TEXT("bossEvery"), InfinityRules.BossEvery, 2, 1000);
+		Rule(TEXT("slackDrop"), InfinityRules.SlackDrop, 0, 100);
+		Rule(TEXT("minSlack"), InfinityRules.MinSlack, 1, 1000);
+		Rule(TEXT("heal"), InfinityRules.Heal, 0, 100);
+		Rule(TEXT("bossHeal"), InfinityRules.BossHeal, 0, 100);
+		Rule(TEXT("ladderRounds"), InfinityRules.LadderRounds, 1, 1000);
+		Rule(TEXT("ladderTop"), InfinityRules.LadderTop, 1, UCoreSubsystem::AbsoluteMaxLevel);
+		Rule(TEXT("window"), InfinityRules.Window, 0, UCoreSubsystem::AbsoluteMaxLevel);
+		Rule(TEXT("noRepeat"), InfinityRules.NoRepeat, 0, 1000);
+		const TSharedPtr<FJsonObject>* SlackObject = nullptr;
+		if ((*RulesObject)->TryGetObjectField(TEXT("slack"), SlackObject))
+		{
+			(*SlackObject)->TryGetNumberField(Hero, InfinityRules.Slack);
+			InfinityRules.Slack = FMath::Clamp(InfinityRules.Slack, 1, 1000);
+		}
+	}
+
+	// Cada linha: a key do DT_Enemies e, por lutador, [level justo, level máximo, par]. Linha ruim fica fora do sorteio
+	auto ReadFoes = [&Root, &Hero](const TCHAR* Field, TArray<FInfinityFoe>& Out)
+	{
+		const TArray<TSharedPtr<FJsonValue>>* Rows = nullptr;
+		if (!Root->TryGetArrayField(Field, Rows))
+		{
+			return;
+		}
+		for (const TSharedPtr<FJsonValue>& Value : *Rows)
+		{
+			const TSharedPtr<FJsonObject> Row = Value.IsValid() ? Value->AsObject() : nullptr;
+			const TArray<TSharedPtr<FJsonValue>>* Numbers = nullptr;
+			FString EnemyKey;
+			FJRPGEnemyData Data;
+			if (!Row.IsValid() || !Row->TryGetStringField(TEXT("key"), EnemyKey) || !Row->TryGetArrayField(Hero, Numbers) || Numbers->Num() < 3
+				|| !UJRPGEncounterLibrary::GetEnemyData(FName(*EnemyKey), Data))
+			{
+				UE_LOG(LogTemp, Warning, TEXT("MuscleDome: Infinity sem '%s' (linha incompleta ou inimigo fora do DT_Enemies)."), *EnemyKey);
+				continue;
+			}
+			auto Number = [Numbers](int32 Index) { return FMath::Clamp(static_cast<int32>((*Numbers)[Index]->AsNumber()), 1, UCoreSubsystem::AbsoluteMaxLevel); };
+			FInfinityFoe& Foe = Out.AddDefaulted_GetRef();
+			Foe.Key = FName(*EnemyKey);
+			Foe.Level = Number(0);
+			Foe.MaxLevel = Number(1);
+			Foe.Par = Number(2);
+		}
+	};
+	ReadFoes(TEXT("enemies"), InfinityEnemies);
+	ReadFoes(TEXT("bosses"), InfinityBosses);
+	if (InfinityEnemies.Num() == 0 || InfinityBosses.Num() == 0)
+	{
+		OutError = FString::Printf(TEXT("%s não tem inimigos ou chefes para %s"), *Path, *Hero);
+		return false;
+	}
+	return true;
+}
+
+// O espelho de Extras/muscle_dome_sim.py (infinity_pick e infinity_level): mudou lá, muda aqui
+void AJRPGMuscleDome::AddInfinityRound()
+{
+	AJRPGBattleWaves* W = GetWaves();
+	if (!W || InfinityEnemies.Num() == 0 || InfinityBosses.Num() == 0)
+	{
+		return;
+	}
+	const int32 NewRound = W->Waves.Num() + 1;
+	FInfinityFoe Foe;
+	if (NewRound % InfinityRules.BossEvery == 0)
+	{
+		// Os chefes na ordem da lista; acabou a lista, um da metade mais forte
+		const int32 Index = NewRound / InfinityRules.BossEvery - 1;
+		Foe = InfinityBosses[InfinityBosses.IsValidIndex(Index) ? Index : FMath::RandRange(InfinityBosses.Num() / 2, InfinityBosses.Num() - 1)];
+	}
+	else
+	{
+		// Um inimigo de level justo perto do level deste round, que não esteja entre os últimos
+		TSet<FName> Recent;
+		for (int32 i = FMath::Max(W->Waves.Num() - InfinityRules.NoRepeat, 0); i < W->Waves.Num(); ++i)
+		{
+			Recent.Add(W->Waves[i].Encounter.Enemies[0].EnemyKey);
+		}
+		const float Want = FMath::Min(static_cast<float>(InfinityRules.LadderTop),
+			1.0f + NewRound * (InfinityRules.LadderTop - 1) / static_cast<float>(InfinityRules.LadderRounds));
+		TArray<const FInfinityFoe*> Near;
+		const FInfinityFoe* Closest = &InfinityEnemies[0];
+		float ClosestDistance = TNumericLimits<float>::Max();
+		for (const FInfinityFoe& Candidate : InfinityEnemies)
+		{
+			if (Recent.Contains(Candidate.Key))
+			{
+				continue;
+			}
+			const float Distance = FMath::Abs(Candidate.Level - Want);
+			if (Distance <= InfinityRules.Window)
+			{
+				Near.Add(&Candidate);
+			}
+			if (Distance < ClosestDistance)
+			{
+				Closest = &Candidate;
+				ClosestDistance = Distance;
+			}
+		}
+		Foe = Near.Num() > 0 ? *Near[FMath::RandHelper(Near.Num())] : *Closest;
+	}
+
+	FJRPGBattleWave& Wave = W->Waves.AddDefaulted_GetRef();
+	Wave.Name = Foe.Key.ToString();
+	Wave.Encounter = UJRPGEncounterLibrary::MakeSingleEnemyEncounter(Foe.Key);
+
+	// O inimigo é sempre o do jogo: quem muda é o lutador, do level justo com folga até bem abaixo dele
+	const int32 Slack = FMath::Max(InfinityRules.Slack - InfinityRules.SlackDrop * NewRound, InfinityRules.MinSlack);
+	const int32 Level = FMath::Clamp((Foe.Level * Slack + 50) / 100, 1, Foe.MaxLevel);
+	RunCourse.RoundLevels.FindOrAdd(Fighter).Rounds.Add(Level);
+	RunCourse.Par.FindOrAdd(Fighter).Turns.Add(Foe.Par);
+	UE_LOG(LogTemp, Log, TEXT("MuscleDome: Infinity, round %d: %s (level justo %d, folga %d%%, level %d, par %d)."),
+		NewRound, *Foe.Key.ToString(), Foe.Level, Slack, Level, Foe.Par);
 }
 
 void AJRPGMuscleDome::HandleFieldShown()
@@ -652,27 +836,44 @@ void AJRPGMuscleDome::HandleBattleEnded(EJRPGBattleResult Result)
 		// O level do próximo round entra antes da recuperação: a % de HP fica, e a cura é sobre o máximo novo
 		if (Round < Rounds)
 		{
-			if (!SetFighterForRound(Courses[CourseIndex], Fighter, Round + 1))
+			if (IsInfinityRun())
+			{
+				AddInfinityRound();
+			}
+			if (!SetFighterForRound(RunCourse, Fighter, Round + 1))
 			{
 				UE_LOG(LogTemp, Error, TEXT("MuscleDome: %s ficou no level do round %d."), *Fighter.ToString(), Round);
 			}
 			Party->GetMember(Fighter, Member);
 		}
-		// A contagem do original (FUN_801D1184): três linhas de HP em % do máximo
 		const int32 MaxHP = Member.MaxHP;
-		const int32 RowRound = Round * 2 * MaxHP / 100;
-		const int32 RowTurns = FMath::Min(Turns, 8) * MaxHP / 100;
-		const int32 RowOutcome = OutcomePercent * MaxHP / 100;
-		Party->HealHP(Fighter, RowRound + RowTurns + RowOutcome);
+		FString Rows;
+		if (IsInfinityRun())
+		{
+			// Uma linha só, fixa: a do original cresce com o round e, sem fim, encheria tudo
+			const bool bBoss = Round % InfinityRules.BossEvery == 0;
+			const int32 Recovery = static_cast<int32>(static_cast<int64>(MaxHP) * (bBoss ? InfinityRules.BossHeal : InfinityRules.Heal) / 100);
+			Party->HealHP(Fighter, Recovery);
+			Rows = FString::Printf(TEXT("recovery:%d"), Recovery);
+		}
+		else
+		{
+			// A contagem do original (FUN_801D1184): três linhas de HP em % do máximo
+			const int32 RowRound = Round * 2 * MaxHP / 100;
+			const int32 RowTurns = FMath::Min(Turns, 8) * MaxHP / 100;
+			const int32 RowOutcome = OutcomePercent * MaxHP / 100;
+			Party->HealHP(Fighter, RowRound + RowTurns + RowOutcome);
+			Rows = FString::Printf(TEXT("round:%d,turns:%d,outcome:%d"), RowRound, RowTurns, RowOutcome);
+		}
 
-		PendingTallyJS = FString::Printf(TEXT("tally({round:%d,hp:%d,hpMax:%d,rows:{round:%d,turns:%d,outcome:%d},points:%d,total:%d})"),
-			Round, Member.HP, MaxHP, RowRound, RowTurns, RowOutcome, RoundPoints, Total);
+		PendingTallyJS = FString::Printf(TEXT("tally({round:%d,hp:%d,hpMax:%d,rows:{%s},points:%d,total:%d})"),
+			Round, Member.HP, MaxHP, *Rows, RoundPoints, Total);
 		Phase = EPhase::Tally;
 	}
 	else
 	{
-		// Derrota, fuga ou luta abortada: game over (nada vai para o ranking)
-		PendingTallyJS = TEXT("gameOver()");
+		// Derrota, fuga ou luta abortada: game over (só o Infinity vai para o ranking)
+		PendingTallyJS = EndInDefeatJS();
 		Phase = EPhase::Result;
 		bCleared = false;
 	}
@@ -694,7 +895,7 @@ void AJRPGMuscleDome::NextRoundOrClear()
 	// O bônus do fim: o HP que sobrou depois da última luta (antes da recuperação do round)
 	if (LastFightMaxHP > 0)
 	{
-		const int64 Bonus = static_cast<int64>(ClearBonus) * Courses[CourseIndex].ScoreMultiplier
+		const int64 Bonus = static_cast<int64>(ClearBonus) * RunCourse.ScoreMultiplier
 			* FMath::Clamp(LastFightHP, 0, LastFightMaxHP) / LastFightMaxHP;
 		Total = static_cast<int32>(FMath::Min<int64>(static_cast<int64>(Total) + Bonus, MAX_int32));
 	}
@@ -797,8 +998,8 @@ FString AJRPGMuscleDome::BuildOpenPayloadJS(bool bWithIntro) const
 		FighterParts.Add(FString::Printf(TEXT("{key:%s}"), *JRPGWebUI::ToJSStringLiteral(Lower(Key))));
 	}
 
-	FString Payload = FString::Printf(TEXT("{courses:[%s],fighters:[%s],ranks:%s,intro:%s"), *FString::Join(CourseParts, TEXT(",")),
-		*FString::Join(FighterParts, TEXT(",")), *BuildRanksJS(), bWithIntro ? TEXT("true") : TEXT("false"));
+	FString Payload = FString::Printf(TEXT("{courses:[%s],fighters:[%s],ranks:%s,settings:%s,intro:%s"), *FString::Join(CourseParts, TEXT(",")),
+		*FString::Join(FighterParts, TEXT(",")), *BuildRanksJS(), *BuildSettingsJS(), bWithIntro ? TEXT("true") : TEXT("false"));
 	if (Save && !Save->Language.IsEmpty())
 	{
 		Payload += TEXT(",lang:") + JRPGWebUI::ToJSStringLiteral(Save->Language);
@@ -811,17 +1012,17 @@ FString AJRPGMuscleDome::BuildRanksJS() const
 	TArray<FString> Parts;
 	for (const FJRPGMuscleDomeRank& Rank : GetRanks())
 	{
-		Parts.Add(FString::Printf(TEXT("{course:%s,fighter:%s,points:%d,time:%d,hits:%d}"), *JRPGWebUI::ToJSStringLiteral(Lower(Rank.Course)),
-			*JRPGWebUI::ToJSStringLiteral(Lower(Rank.Fighter)), Rank.Points, Rank.TimeMs, Rank.MaxHit));
+		Parts.Add(FString::Printf(TEXT("{course:%s,fighter:%s,points:%d,time:%d,hits:%d,rounds:%d}"), *JRPGWebUI::ToJSStringLiteral(Lower(Rank.Course)),
+			*JRPGWebUI::ToJSStringLiteral(Lower(Rank.Fighter)), Rank.Points, Rank.TimeMs, Rank.MaxHit, Rank.Rounds));
 	}
 	return FString::Printf(TEXT("[%s]"), *FString::Join(Parts, TEXT(",")));
 }
 
 int32 AJRPGMuscleDome::CountRounds(const FJRPGMuscleDomeCourse& Course) const
 {
-	if (Course.WavesFile.IsEmpty())
+	if (Course.Kind == EJRPGMuscleDomeCourseKind::Infinity)
 	{
-		return FMath::Max(Course.RoundsWithoutWaves, 1);
+		return 0;   // sem fim
 	}
 	// Só conta as ondas do arquivo (a corrida carrega de verdade no 'start')
 	FString Json;
@@ -849,6 +1050,8 @@ int32 AJRPGMuscleDome::CountRounds(const FJRPGMuscleDomeCourse& Course) const
 
 // Uma cadeia tem no máximo 16 comandos e uma Art soma alguns golpes: acima disto não sai de uma luta de verdade
 static constexpr int32 MaxPlausibleHit = 64;
+// O Infinity aperta para sempre: no simulador o melhor de 100 corridas cai no round 30
+static constexpr int32 MaxPlausibleRounds = 500;
 
 void AJRPGMuscleDome::LoadSave()
 {
@@ -862,8 +1065,9 @@ void AJRPGMuscleDome::LoadSave()
 	const int32 Dropped = Save->Ranks.RemoveAll([this, &Seen](const FJRPGMuscleDomeRank& Rank)
 	{
 		const FJRPGMuscleDomeCourse* Course = FindCourse(Rank.Course);
-		const bool bValid = Course && Course->Kind != EJRPGMuscleDomeCourseKind::Infinity && IsKnownFighter(Rank.Fighter)
-			&& Rank.Points > 0 && Rank.Points <= GetCourseMaxPoints(Rank.Course) && Rank.Id.IsValid() && !Seen.Contains(Rank.Id)
+		const bool bInfinity = Course && Course->Kind == EJRPGMuscleDomeCourseKind::Infinity;
+		const bool bValid = Course && IsKnownFighter(Rank.Fighter) && (bInfinity ? Rank.Rounds > 0 && Rank.Rounds <= MaxPlausibleRounds : Rank.Rounds == 0)
+			&& Rank.Points > 0 && Rank.Points <= GetCourseMaxPoints(Rank.Course, Rank.Rounds) && Rank.Id.IsValid() && !Seen.Contains(Rank.Id)
 			&& Rank.TimeMs >= 0 && Rank.MaxHit >= 0 && Rank.MaxHit <= MaxPlausibleHit
 			&& UJRPGMuscleDomeSave::IsSigned(Rank, RankingSecret);
 		if (bValid)
@@ -892,6 +1096,7 @@ void AJRPGMuscleDome::RecordRank()
 	Rank.Points = Total;
 	Rank.TimeMs = static_cast<int32>(FMath::Min(RunFightSeconds * 1000.0, static_cast<double>(MAX_int32)));
 	Rank.MaxHit = RunMaxHit;
+	Rank.Rounds = IsInfinityRun() ? Round - 1 : 0;
 	Rank.Date = FDateTime::UtcNow();
 	Rank.Id = FGuid::NewGuid();
 	Rank.Signature = UJRPGMuscleDomeSave::Sign(Rank, RankingSecret);
@@ -928,6 +1133,121 @@ void AJRPGMuscleDome::RecordRank()
 	UE_LOG(LogTemp, Log, TEXT("MuscleDome: %s com %s, %d pontos — no ranking."), *CourseKey.ToString(), *Fighter.ToString(), Total);
 }
 
+// ---------------------------------------------------------------------------------------------
+// Opções: volume, qualidade e tela
+// ---------------------------------------------------------------------------------------------
+
+// As resoluções do monitor, da menor para a maior, sem repetir; a atual entra mesmo fora da lista
+static TArray<FIntPoint> ListResolutions(const FIntPoint& Current)
+{
+	TArray<FIntPoint> List;
+	UKismetSystemLibrary::GetSupportedFullscreenResolutions(List);
+	List.AddUnique(Current);
+	List.Sort([](const FIntPoint& A, const FIntPoint& B) { return A.X != B.X ? A.X < B.X : A.Y < B.Y; });
+	TArray<FIntPoint> Out;
+	for (const FIntPoint& Size : List)
+	{
+		Out.AddUnique(Size);
+	}
+	return Out;
+}
+
+FString AJRPGMuscleDome::BuildSettingsJS() const
+{
+	const UGameUserSettings* Settings = GEngine ? GEngine->GetGameUserSettings() : nullptr;
+	const UGameInstance* GI = GetGameInstance();
+	const UAudioSubsystem* Audio = GI ? GI->GetSubsystem<UAudioSubsystem>() : nullptr;
+	if (!Settings || !Audio)
+	{
+		return TEXT("null");
+	}
+	auto SizeText = [](const FIntPoint& Size) { return FString::Printf(TEXT("%dx%d"), Size.X, Size.Y); };
+	const FIntPoint Current = Settings->GetScreenResolution();
+	TArray<FString> Sizes;
+	for (const FIntPoint& Size : ListResolutions(Current))
+	{
+		Sizes.Add(FString::Printf(TEXT("'%s'"), *SizeText(Size)));
+	}
+	return FString::Printf(TEXT("{quality:%d,res:'%s',resList:[%s],desktop:'%s',mode:%d,master:%d,music:%d,sfx:%d}"),
+		GIsEditor ? Scalability::GetQualityLevels().GetSingleQualityLevel() : Settings->GetOverallScalabilityLevel(),
+		*SizeText(Current), *FString::Join(Sizes, TEXT(",")), *SizeText(Settings->GetDesktopResolution()),
+		static_cast<int32>(Settings->GetFullscreenMode()), FMath::RoundToInt(Audio->GetMasterVolume() * 100.0f),
+		FMath::RoundToInt(Audio->GetMusicVolume() * 100.0f), FMath::RoundToInt(Audio->GetSFXVolume() * 100.0f));
+}
+
+void AJRPGMuscleDome::ApplySetting(const FString& Name, const FString& Value)
+{
+	UGameUserSettings* Settings = GEngine ? GEngine->GetGameUserSettings() : nullptr;
+	const UGameInstance* GI = GetGameInstance();
+	UAudioSubsystem* Audio = GI ? GI->GetSubsystem<UAudioSubsystem>() : nullptr;
+	int32 Number = 0;
+	const bool bNumber = ParseIndex(Value, Number);
+	FString SizeText, ModeText, WidthText, HeightText;
+	int32 Mode = 0;
+	FIntPoint Size = FIntPoint::ZeroValue;
+
+	if (Audio && bNumber && Number <= 100 && (Name == TEXT("master") || Name == TEXT("music") || Name == TEXT("sfx")))
+	{
+		const float Volume = Number / 100.0f;
+		if (Name == TEXT("master"))
+		{
+			Audio->SetMasterVolume(Volume);
+		}
+		else if (Name == TEXT("music"))
+		{
+			Audio->SetMusicVolume(Volume);
+		}
+		else
+		{
+			Audio->SetSFXVolume(Volume);
+		}
+		return;
+	}
+	if (Settings && bNumber && Number <= 3 && Name == TEXT("quality"))
+	{
+		if (GIsEditor)
+		{
+			// No PIE a qualidade é a do editor inteiro: muda só durante o play (o EndPlay a devolve) e não é gravada
+			Scalability::FQualityLevels Levels = Scalability::GetQualityLevels();
+			if (!EditorQuality.IsSet())
+			{
+				EditorQuality = Levels;
+			}
+			Levels.SetFromSingleQualityLevel(Number);
+			Scalability::SetQualityLevels(Levels);
+			return;
+		}
+		Settings->SetOverallScalabilityLevel(Number);
+		Settings->ApplyNonResolutionSettings();
+		Settings->SaveSettings();
+		return;
+	}
+	if (Settings && Name == TEXT("display") && Value.Split(TEXT(":"), &SizeText, &ModeText) && ParseIndex(ModeText, Mode) && Mode < EWindowMode::NumWindowModes
+		&& SizeText.Split(TEXT("x"), &WidthText, &HeightText) && ParseIndex(WidthText, Size.X) && ParseIndex(HeightText, Size.Y)
+		&& ListResolutions(Settings->GetScreenResolution()).Contains(Size))
+	{
+		if (GIsEditor)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("MuscleDome: a resolução e o modo de tela não mudam no PIE; teste no Standalone Game ou no jogo empacotado."));
+		}
+		else
+		{
+			// A janela cheia usa sempre a resolução da área de trabalho
+			Settings->SetFullscreenMode(EWindowMode::ConvertIntToWindowMode(Mode));
+			Settings->SetScreenResolution(Mode == EWindowMode::WindowedFullscreen ? Settings->GetDesktopResolution() : Size);
+			Settings->ApplyResolutionSettings(false);
+			Settings->SaveSettings();
+		}
+		// O que ficou valendo volta para a tela
+		if (UWebUISubsystem* WebUI = GI ? GI->GetSubsystem<UWebUISubsystem>() : nullptr)
+		{
+			WebUI->CallMuscleDome(FString::Printf(TEXT("setSettings(%s)"), *BuildSettingsJS()));
+		}
+		return;
+	}
+	UE_LOG(LogTemp, Warning, TEXT("MuscleDome: opção '%s' = '%s' recusada."), *Name, *Value);
+}
+
 void AJRPGMuscleDome::SaveLanguage(const FString& Code)
 {
 	// Um código curto de idioma ('en', 'pt', 'pt-br'): nada mais entra no save
@@ -953,17 +1273,18 @@ TArray<FJRPGMuscleDomeRank> AJRPGMuscleDome::GetRanks() const
 	return Save ? Save->Ranks : TArray<FJRPGMuscleDomeRank>();
 }
 
-int32 AJRPGMuscleDome::GetCourseMaxPoints(FName CourseKey) const
+int32 AJRPGMuscleDome::GetCourseMaxPoints(FName CourseKey, int32 InfinityRounds) const
 {
 	const FJRPGMuscleDomeCourse* Course = FindCourse(CourseKey);
-	if (!Course || Course->Kind == EJRPGMuscleDomeCourseKind::Infinity)
+	if (!Course)
 	{
 		return 0;
 	}
+	const bool bInfinity = Course->Kind == EJRPGMuscleDomeCourseKind::Infinity;
 	// Cada round com todos os bônus no máximo, mais o bônus do fim com o HP cheio
 	const int64 Top = 100 + SpeedBonus + HealthBonus + PerfectBonus + FMath::Max3(HyperBonus, SuperBonus, MiracleBonus) + HitBonus;
-	int64 Sum = static_cast<int64>(ClearBonus) * Course->ScoreMultiplier;
-	for (int32 R = 1, CourseRounds = CountRounds(*Course); R <= CourseRounds; ++R)
+	int64 Sum = bInfinity ? 0 : static_cast<int64>(ClearBonus) * Course->ScoreMultiplier;
+	for (int32 R = 1, CourseRounds = bInfinity ? FMath::Min(InfinityRounds, MaxPlausibleRounds) : CountRounds(*Course); R <= CourseRounds; ++R)
 	{
 		Sum += static_cast<int64>(RoundBase) * R * Course->ScoreMultiplier * Top / 100;
 	}
@@ -972,7 +1293,7 @@ int32 AJRPGMuscleDome::GetCourseMaxPoints(FName CourseKey) const
 
 int32 AJRPGMuscleDome::ScoreRound(int32 Turns, int32 HP, int32 MaxHP, int32 Taken) const
 {
-	const FJRPGMuscleDomeCourse& Course = Courses[CourseIndex];
+	const FJRPGMuscleDomeCourse& Course = RunCourse;
 	const FJRPGMuscleDomePar* FighterPar = Course.Par.Find(Fighter);
 	const int32 Par = FighterPar && FighterPar->Turns.IsValidIndex(Round - 1) ? FMath::Max(FighterPar->Turns[Round - 1], 1) : 1;
 	const int64 Base = static_cast<int64>(RoundBase) * Round * Course.ScoreMultiplier;
