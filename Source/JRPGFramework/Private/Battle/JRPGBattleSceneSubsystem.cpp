@@ -99,8 +99,8 @@ namespace
 	}
 
 	TAutoConsoleVariable<int32> CVarPrintBattleEvents(
-		TEXT("JRPG.Battle.PrintEvents"), 1,
-		TEXT("1 (padrão) escreve na tela cada evento da luta (dano, miss, bloqueio, queda, Art...); 0 só no log."),
+		TEXT("JRPG.Battle.PrintEvents"), 0,
+		TEXT("1 escreve na tela cada evento da luta (dano, miss, bloqueio, queda, Art...); 0 (padrão) só no log."),
 		ECVF_Default);
 
 	/** O alvo de um comando de debug: o N-ésimo inimigo (0 = o primeiro) se o argumento é um número; senão o vivo de menor slot. */
@@ -131,11 +131,6 @@ namespace
 	/** A chave da linha de recusa na tela, ao lado do prompt (7421): a linha nova substitui a velha. */
 	constexpr uint64 RefusalMessageKey = 7422;
 	constexpr uint64 PromptMessageKey = 7421;
-
-	/** O resumo da combo no fim da ação: "Hit N" na linha de cima, "Damage X" na de baixo (a linha nova substitui a velha). */
-	constexpr uint64 ComboHitMessageKey = 7430;
-	constexpr uint64 ComboDamageMessageKey = 7431;
-	constexpr float ComboMessageSeconds = 10.0f;
 
 	/** Um aviso de comando que não valeu: no log E na tela (senão a luta parece travada esperando o comando). */
 	void ShowCommandNotice(const FString& Text)
@@ -685,12 +680,6 @@ void UJRPGBattleSceneSubsystem::HandleBattleEvent(const FJRPGBattleEvent& Event)
 				Pawn->EndPostActionSpacing();
 			}
 		}
-		// A ação nova apaga o resumo da combo da anterior
-		if (GEngine)
-		{
-			GEngine->RemoveOnScreenDebugMessage(ComboHitMessageKey);
-			GEngine->RemoveOnScreenDebugMessage(ComboDamageMessageKey);
-		}
 		if (AJRPGBattlePawn* Actor = PawnOf(Event.SlotIndex))
 		{
 			if (const FJRPGActionTimeline* Timeline = Battle->FindTimeline(Event.ActionIndex))
@@ -741,22 +730,6 @@ void UJRPGBattleSceneSubsystem::HandleBattleEvent(const FJRPGBattleEvent& Event)
 			Target->ShowEvent(Event, (Event.Flags & FJRPGBattleEventFlag::ArtHit) ? FString::Printf(TEXT("%d!"), Event.Value) : FString::FromInt(Event.Value), true);
 			// O defensor vira para quem bateu e recua um pouco (a reação do golpe: o knockback, limitado pela arena)
 			Target->ReactToHit(PawnOf(Event.SlotIndex), Event.Frame, (Event.Flags & FJRPGBattleEventFlag::Knockdown) != 0, false);
-		}
-		break;
-	case EJRPGBattleEventType::ComboTotal:
-		// O fim da ação, como o cluster do original: "Hit N" em cima e "Damage X" embaixo, X = o dano de todos os golpes, o
-		// que passou do HP também. Um golpe só mostra apenas o Damage (o DAMAGE do original). O número em cima de cada alvo fica
-		if (GEngine)
-		{
-			if (Event.Count >= 2)
-			{
-				GEngine->AddOnScreenDebugMessage(ComboHitMessageKey, ComboMessageSeconds, FColor::Yellow, FString::Printf(TEXT("Hit %d"), Event.Count));
-			}
-			else
-			{
-				GEngine->RemoveOnScreenDebugMessage(ComboHitMessageKey);
-			}
-			GEngine->AddOnScreenDebugMessage(ComboDamageMessageKey, ComboMessageSeconds, FColor::Orange, FString::Printf(TEXT("Damage %d"), Event.Value));
 		}
 		break;
 	case EJRPGBattleEventType::Miss:
@@ -2058,6 +2031,10 @@ void UJRPGBattleSceneSubsystem::PlanFormationShift(const AJRPGBattlePawn* Focus,
 				Max = FMath::Max(Max, P[Axis]);
 			}
 			Center[Axis] = (Min + Max) * 0.5;
+		}
+		if (Center.Size2D() < static_cast<double>(Current->RecentreToleranceCm))
+		{
+			return;   // perto do meio: o salto do cenário apareceria mais do que o desvio (RecentreToleranceCm)
 		}
 	}
 	Center.Z = 0.0;

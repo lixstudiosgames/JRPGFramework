@@ -329,7 +329,8 @@
     position: relative;
     min-width: 150px;
     height: 62px;
-    padding: 0 18px;
+    padding: 0 10px;
+    white-space: nowrap;   /* "Ra-Seru" quebrava no hífen */
     display: flex;
     align-items: center;
     justify-content: center;
@@ -399,6 +400,7 @@
 
 #bt-party.all {
     display: flex;
+    justify-content: center;
     gap: 24px;
 }
 
@@ -408,6 +410,11 @@
     background: linear-gradient(180deg, #34389a 0%, #1b1e75 100%);
     border: 3px solid var(--border-gold-dim);
     border-radius: 10px;
+}
+
+/* Sozinho na party, o card fica no meio (como no original) e não estica pela tela */
+.bt-card:only-child {
+    max-width: 420px;
 }
 
 .bt-card.down {

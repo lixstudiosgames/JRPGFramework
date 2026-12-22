@@ -325,11 +325,6 @@ window.JRPGBattle = (function () {
             const sec = section();
             if (sec && !(opts && opts.hidden)) sec.classList.add('active');
             UIState.set('battle_open');
-            // O C++ mostra o ponteiro ao focar a UI a cada rodada; quem vem jogando de teclado / controle não quer vê-lo de volta
-            if (window.InputMode && !InputMode.isMouse()) {
-                const bridge = getBridge();
-                if (bridge && typeof bridge.setcursorvisible === 'function') bridge.setcursorvisible(false);
-            }
             if (typeof kickUIRepaint === 'function') kickUIRepaint();
         },
 

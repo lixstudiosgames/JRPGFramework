@@ -5,6 +5,7 @@
 #include "Battle/BattleTypes.h"
 #include "Battle/JRPGBattleMenu.h"
 #include "Battle/JRPGBattleSceneSubsystem.h"
+#include "Engine/EngineBaseTypes.h"
 #include "JRPGBattleUISubsystem.generated.h"
 
 class AJRPGBattleArena;
@@ -77,6 +78,30 @@ private:
 	UFUNCTION()
 	void HandleCommandRefused(int32 Slot, const FString& Why);
 
+	/** Os golpes na tela (JRPGBattleHUD): o número de cada um na cabeça do alvo, o HP do herói que apanha e o resumo da ação. */
+	UFUNCTION()
+	void HandleBattleEvent(const FJRPGBattleEvent& Event);
+
+	/** Depois da câmera do quadro (OnWorldPostActorTick): os números dos golpes e a legenda da Art. */
+	void HandlePostActorTick(UWorld* World, ELevelTick TickType, float DeltaSeconds);
+	/**
+	 * A legenda do clip que quem age toca agora, como o commit do original (FUN_8004AD80): no SpecialStarter o banner NEW / HYPER /
+	 * SUPER / MIRACLE ARTS!!, numa Art o nome dela embaixo, em qualquer outro clip nada.
+	 */
+	void UpdateArtCaption();
+	/** Manda a legenda ao JRPGBattleHUD só quando ela muda. JSArgument = o argumento do art(); "null" = nenhuma. */
+	void SetArtCaption(const FString& JSArgument);
+	/**
+	 * Os números dos golpes, como o original os desenha (FUN_801DF6B8): um quadrado no mundo, preso ao corpo de quem apanhou, que
+	 * sobe 24 unidades e engorda 16 unidades de câmera por quadro, com teto de tamanho e de altura na tela. Corre depois da
+	 * câmera do quadro e manda as posições ao JRPGBattleHUD.
+	 */
+	void UpdateHitNumbers();
+	/** Tira todos já (a luta acabou: o relógio de apresentação para e eles não venceriam). */
+	void ClearHitNumbers();
+	/** Tira da tela o HP e o resumo que o HandleBattleEvent pôs. */
+	void HideCombatHUD();
+
 	UFUNCTION()
 	void HandleSceneAssembled(AJRPGBattleArena* Arena, const TArray<AJRPGBattlePawn*>& Pawns);
 
@@ -136,6 +161,30 @@ private:
 
 	/** Os nomes da abertura estão na tela. */
 	bool bIntroBannerUp = false;
+
+	/** Os golpes que acertaram na ação em curso e o dano deles (o que passou do HP também, como o ComboTotal). */
+	int32 ActionHits = 0;
+	int32 ActionDamage = 0;
+	/** Quem age, as Arts aprendidas nesta ação (o banner delas é o NEW) e a legenda que está na tela. */
+	int32 ActionSlot = INDEX_NONE;
+	TArray<FName> ActionLearnedArts;
+	FString ArtCaption = TEXT("null");
+	/** Um número no ar: de quem, quanto, e o quadro de apresentação em que o golpe acertou. */
+	struct FHitNumber
+	{
+		int32 Id = 0;
+		int32 Slot = INDEX_NONE;
+		int32 Value = 0;
+		int32 StartFrame = 0;
+	};
+	TArray<FHitNumber> HitNumbers;
+	int32 NextHitNumberId = 0;
+	int32 LastHitNumberFrame = INDEX_NONE;
+	FDelegateHandle PostActorTickHandle;
+
+	/** Algo da luta em curso foi para o JRPGBattleHUD (o HideCombatHUD tem o que tirar). */
+	bool bCombatHUDUp = false;
+
 	/** O motivo da última recusa do núcleo (HandleCommandRefused), para mostrar na tela. */
 	FString LastRefusal;
 

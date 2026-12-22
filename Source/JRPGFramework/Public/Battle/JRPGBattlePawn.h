@@ -666,9 +666,9 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Battle Pawn", meta = (ClampMin = "0.0"))
 	float EventTextSeconds = 1.4f;
 
-	/** Os textos soltos em cima da cabeça (DrawDebugString: só em builds com debug). */
+	/** Os textos soltos em cima da cabeça (DrawDebugString: só em builds com debug), para testar; o número do dano e o nome da Art são do HUD. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Battle Pawn")
-	bool bShowEventText = true;
+	bool bShowEventText = false;
 
 private:
 	/** Cria as partes e os acessórios do visual (e apaga os de um InitCombatant anterior). */

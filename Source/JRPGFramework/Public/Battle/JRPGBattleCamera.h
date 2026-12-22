@@ -323,6 +323,13 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Battle Camera|Action", meta = (ClampMin = "0.0"))
 	float ActionMaxDepthUnits = 5120.0f;
 
+	/**
+	 * Nosso: a distância nos golpes e em quem apanha (casos 7 e 8) é a da ação vezes isto; 1 = a do original. A opção Close não o
+	 * usa (ela já tem os 3/5 dela).
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Battle Camera|Action", meta = (ClampMin = "0.1"))
+	float StrikeDistanceScale = 0.8f;
+
 	/** A distância do Spirit (0x800: o close do estado 0x46). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Battle Camera|Action", meta = (ClampMin = "0.0"))
 	float SpiritDepthUnits = 2048.0f;

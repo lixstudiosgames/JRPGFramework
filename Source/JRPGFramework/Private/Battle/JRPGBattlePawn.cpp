@@ -360,6 +360,14 @@ void AJRPGBattlePawn::PlayClipBlended(UAnimSequence* Clip, bool bLoop, float Pla
 	if (Anim)
 	{
 		Anim->PlayClip(Clip, PlayRate, BlendTime, bLoop);
+		if (BlendTime <= 0.0f)
+		{
+			// Corte seco: a pose troca AGORA. O relógio da luta anda depois de a malha calcular a pose do quadro (TickObjects vem depois do
+			// PrePhysics), e quem chama já andou o passo do fim do clip anterior (SlideBy): sem isto um quadro desenha a pose velha, já
+			// deslocada, na posição nova, e o corpo aparece o passo à frente (dentro do inimigo). Delta 0: nenhum notify de som dispara
+			Mesh->TickAnimation(0.0f, false);
+			Mesh->RefreshBoneTransforms();
+		}
 		return;
 	}
 	// Sem instância (a malha ainda sem asset): o último recurso é o single node
@@ -2199,7 +2207,8 @@ void AJRPGBattlePawn::ShowEvent(const FJRPGBattleEvent& Event, const FString& Te
 		}
 	}
 
-	if (bShowEventText && !Text.IsEmpty() && GetWorld())
+	// O número do dano é do HUD (UJRPGBattleUISubsystem::UpdateHitNumbers)
+	if (bShowEventText && Event.Type != EJRPGBattleEventType::Damage && !Text.IsEmpty() && GetWorld())
 	{
 		// O resumo da combo fica acima do número do último golpe
 		const float Height = (Capsule ? Capsule->GetScaledCapsuleHalfHeight() + 40.0f : 140.0f) + (Event.Type == EJRPGBattleEventType::ComboTotal ? 45.0f : 0.0f);

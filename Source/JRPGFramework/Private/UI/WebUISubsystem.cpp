@@ -592,8 +592,16 @@ void UWebUISubsystem::SetBattleCameraFromUI(int32 OptionIndex)
 	Battle->SetBattleCameraOption(static_cast<EJRPGBattleCameraOption>(OptionIndex));
 }
 
+/** As telas sem mouse: a luta e o Muscle Dome (o InputMode do JS trava o ponteiro nas mesmas). */
+static bool StateHidesCursor(EJRPGUIState State)
+{
+	return State == EJRPGUIState::BattleOpen || State == EJRPGUIState::MuscleDomeOpen;
+}
+
 void UWebUISubsystem::SetUICursorVisible(bool bVisible)
 {
+	bVisible = bVisible && !StateHidesCursor(CurrentState);
+
 	// Só faz sentido com a UI no ar: no jogo o cursor já fica escondido pelo
 	// ApplyGameFocus, e mexer aqui atropelaria isso.
 	if (CurrentState == EJRPGUIState::HudOnly)
@@ -603,14 +611,30 @@ void UWebUISubsystem::SetUICursorVisible(bool bVisible)
 
 	UWorld* World = GetGameInstance() ? GetGameInstance()->GetWorld() : nullptr;
 	APlayerController* PC = World ? GetGameInstance()->GetFirstLocalPlayerController(World) : nullptr;
-	if (!PC || PC->bShowMouseCursor == bVisible)
+	if (PC)
 	{
-		return;
+		// Só a visibilidade: o InputMode continua UIOnly, então o clique volta a
+		// funcionar assim que o ponteiro reaparecer.
+		ShowPointer(PC, bVisible);
 	}
+}
 
-	// Só a visibilidade: o InputMode continua UIOnly, então o clique volta a
-	// funcionar assim que o ponteiro reaparecer.
-	PC->bShowMouseCursor = bVisible;
+void UWebUISubsystem::ShowPointer(APlayerController* PC, bool bShow)
+{
+	PC->bShowMouseCursor = bShow;
+	// Com o foco na UI, o UGameViewportClient::GetCursor devolve o ponteiro padrão sem olhar o bShowMouseCursor (o viewport não
+	// tem o foco): quem esconde é o widget que está debaixo do ponteiro
+	if (WebContainerWidget)
+	{
+		if (bShow)
+		{
+			WebContainerWidget->ResetCursor();
+		}
+		else
+		{
+			WebContainerWidget->SetCursor(EMouseCursor::None);
+		}
+	}
 }
 
 void UWebUISubsystem::OpenShop(FName ShopID)
@@ -1314,6 +1338,10 @@ void UWebUISubsystem::SetStateInternal(EJRPGUIState NewState)
 
 	const EJRPGUIState OldState = CurrentState;
 	CurrentState = NewState;
+	if (StateHidesCursor(NewState))
+	{
+		SetUICursorVisible(false);   // o ApplyUIFocus acabou de mostrá-lo
+	}
 	OnUIStateChanged.Broadcast(OldState, NewState);
 }
 
@@ -1652,7 +1680,7 @@ void UWebUISubsystem::ApplyUIFocus()
 	ClampFrameRateForUI();
 
 	// Configuração do mouse e do foco do input para interagir com a tela HTML
-	PC->bShowMouseCursor = true;
+	ShowPointer(PC, true);
 	FInputModeUIOnly InputMode;
 
 	TSharedPtr<SWidget> BrowserSlateWidget;

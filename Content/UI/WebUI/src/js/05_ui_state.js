@@ -38,6 +38,7 @@ window.UIState = (function () {
             if (current === state) return;
             log(`UIState: ${current} -> ${state}`);
             current = state;
+            if (window.InputMode && InputMode.isLocked()) InputMode.useKeyboard();
         },
         canOpen(target) {
             const allowed = openRules[target];
@@ -63,6 +64,7 @@ window.resetUIShell = function () {
     if (window.JRPGParty) JRPGParty.reset();
     if (window.JRPGItems) JRPGItems.reset();
     if (window.JRPGBattle) JRPGBattle.reset();
+    if (window.JRPGBattleHUD) JRPGBattleHUD.reset();
     if (window.JRPGMuscleDome) JRPGMuscleDome.reset();
     if (window.InputMode) InputMode.reset();
     UIState.set('hud_only');
@@ -131,13 +133,21 @@ window.handleUIInput = function (action) {
 // se navega pelo teclado. O mousemove continua chegando porque
 // `pointer-events: none` só tira o elemento do hit-test; o evento segue para o
 // document e o listener de window recebe.
+//
+// Na luta e no Muscle Dome não há mouse: o ponteiro fica escondido mesmo que ele mexa (o C++ faz o mesmo em
+// UWebUISubsystem::SetStateInternal).
 // ============================================================
 
 window.InputMode = (function () {
     let usingMouse = true;
 
+    function isLocked() {
+        const state = UIState.get();
+        return state === 'battle_open' || state === 'muscledome_open';
+    }
+
     function apply(mouse) {
-        if (usingMouse === mouse) return;
+        if (usingMouse === mouse || (mouse && isLocked())) return;
         usingMouse = mouse;
         document.documentElement.classList.toggle('kbd-mode', !mouse);
 
@@ -155,6 +165,7 @@ window.InputMode = (function () {
         useKeyboard() { apply(false); },
         useMouse() { apply(true); },
         isMouse() { return usingMouse; },
+        isLocked,
         /** Volta ao padrão (mouse) — chamado pelo resetUIShell. */
         reset() {
             usingMouse = true;

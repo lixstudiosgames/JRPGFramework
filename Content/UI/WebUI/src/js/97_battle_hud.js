@@ -17,6 +17,16 @@
 //       barras e cores como as do menu.
 //       thresholds = o EXP total de cada level a partir do de agora + 1 (vazio no teto). O Gold conta junto com o primeiro card.
 //   JRPGBattleHUD.resultsHide()
+//   JRPGBattleHUD.numbers([{ id, value, x, y, h }])
+//       todos os números de golpe no ar, a cada quadro (o que não vem na lista some): x = o meio, y = o topo e h = a altura, em
+//       frações da tela. O movimento é do C++ (UJRPGBattleUISubsystem::UpdateHitNumbers), que projeta o alvo pela câmera
+//   JRPGBattleHUD.hp({ slot, name, hp, maxhp, from })
+//       o herói que apanha, embaixo: o HP desce do que está na tela (ou de from, se o painel não era dele) até hp
+//   JRPGBattleHUD.summary({ hits, damage })
+//       o fim da ação de um combatente, embaixo à direita: HIT e TOTAL (um golpe só: DAMAGE, como o original)
+//   JRPGBattleHUD.art({ name } | { banner: 'new'|'hyper'|'super'|'miracle' } | null)
+//       a legenda do clip de quem age: o nome da Art, ou o banner "... ARTS!!" do dash especial; null tira
+//   JRPGBattleHUD.combatHide()   o HP some e o resumo sai deslizando (os números são do numbers)
 //   JRPGBattleHUD.reset()       tudo some (troca de mapa, reload)
 //
 // JS -> C++ (bridge.onbattleinput, com a UI em 'battle_open' sem a seção do menu: UWebUISubsystem::OpenBattleUI(false))
@@ -44,18 +54,44 @@ window.JRPGBattleHUD = (function () {
     /** O "tic" do contador: no máximo um a cada tanto, enquanto um número anda. */
     const TICK_EVERY_MS = 55;
 
+    /** A saída do resumo (bhSlideOut no CSS) e quanto o HP leva para descer num golpe. */
+    const SUMMARY_OUT_MS = 270;
+    const HP_DRAIN_MS = 400;
+    /** A altura do dígito no CSS (.bh-digit) */
+    const DIGIT_H = 110;
+    const STAGE_H = 1080;
+
+    // O banner das Arts (FUN_801E2524 / FUN_801E2650): um relógio que anda 8 por quadro de tela até 0xF0. Cada camada é a mesma
+    // palavra num ponto da viagem dela (offset) e some quando chega (gate); a opaca é a última
+    const BANNER_LAYERS = [
+        { offset: 0x30, gate: 0xF0, opacity: 0.1 },
+        { offset: 0x20, gate: 0xE0, opacity: 0.2 },
+        { offset: 0x10, gate: 0xD0, opacity: 0.4 },
+        { offset: 0, gate: Infinity, opacity: 1 }
+    ];
+    /** A largura parada de cada palavra no original (px de 320): dá o quanto ela começa esticada. */
+    const BANNER_WIDTH = { new: 72, hyper: 112, miracle: 128, super: 112, arts: 104 };
+
     function esc(text) {
         return String(text === undefined || text === null ? '' : text)
             .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     }
 
-    /** Uma fração da largura da tela para x no canvas 1920 (o canvas é centrado e escalado por --scale-factor). */
-    function screenFractionToStage(fraction) {
+    /** Uma fração da tela para o canvas 1920x1080 (o canvas é centrado e escalado por --scale-factor). */
+    function toStage(fraction, windowSize, stageSize) {
         // O updateUIScaleFactor (00_core.js) põe o valor inline no <html>
         const scale = parseFloat(document.documentElement.style.getPropertyValue('--scale-factor')) || 1;
-        const width = window.innerWidth || STAGE_W;
-        const stageLeft = (width - STAGE_W * scale) / 2;
-        return (fraction * width - stageLeft) / scale;
+        const size = windowSize || stageSize;
+        const stageStart = (size - stageSize * scale) / 2;
+        return (fraction * size - stageStart) / scale;
+    }
+
+    function screenFractionToStage(fraction) {
+        return toStage(fraction, window.innerWidth, STAGE_W);
+    }
+
+    function clamp(v, lo, hi) {
+        return Math.min(Math.max(v, lo), hi);
     }
 
     /** O passo de relaxamento do original: separa os pares que se encostam até uma passada não mexer em nada. */
@@ -304,7 +340,168 @@ window.JRPGBattleHUD = (function () {
         '</div>';
     }
 
+    // ------------------------------------------------------------------
+    // A luta em curso: o número de cada golpe, o HP do alvo, o resumo da ação
+    // ------------------------------------------------------------------
+
+    /** O painel de HP de pé: { slot, shown } (null escondido). */
+    let hpPanel = null;
+    let summaryTimer = null;
+    let bannerTimer = null;
+    /** Os números de golpe na tela: id -> o elemento. */
+    let numberNodes = {};
+
+    function drawHp(box, hp, maxhp) {
+        const pct = maxhp > 0 ? Math.max(0, Math.min(100, (hp / maxhp) * 100)) : 0;
+        const cls = hpClasses(pct);
+        const bar = box.querySelector('.bar-fill');
+        bar.className = 'bar-fill hp ' + cls.bar;
+        bar.style.width = pct + '%';
+        const cur = box.querySelector('.cur');
+        cur.className = 'cur ' + cls.txt;
+        cur.textContent = String(hp);
+    }
+
+    // Guardadas aqui, as imagens já estão decodificadas quando o primeiro golpe acerta
+    const digitImages = Array.from({ length: 10 }, (_, d) => {
+        const img = new Image();
+        img.src = 'images/battle/digit_' + d + '.png';
+        return img;
+    });
+
+    function digitsHtml(value) {
+        return String(Math.max(value | 0, 0)).split('').map((d) => '<img class="bh-digit" src="' + digitImages[d].src + '">').join('');
+    }
+
+    function sumRow(label, value, cls) {
+        return '<div class="bh-sum-row"><span class="bh-sum-label">' + label + '</span>' +
+            '<span class="bh-sum-value' + cls + '">' + digitsHtml(value) + '</span></div>';
+    }
+
     const api = {
+        numbers(list) {
+            const box = el('bh-numbers');
+            if (!box) return;
+            const kept = {};
+            let changed = false;
+            const left = toStage(0, window.innerWidth, STAGE_W);
+            const right = toStage(1, window.innerWidth, STAGE_W);
+            list.forEach((n) => {
+                let node = numberNodes[n.id];
+                if (!node) {
+                    node = document.createElement('div');
+                    node.className = 'bh-number';
+                    node.innerHTML = digitsHtml(n.value);
+                    box.appendChild(node);
+                    changed = true;
+                }
+                kept[n.id] = node;
+                const top = toStage(n.y, window.innerHeight, STAGE_H);
+                const height = toStage(n.y + n.h, window.innerHeight, STAGE_H) - top;
+                const half = String(n.value).length * height * 0.45 + EDGE;   // um dígito tem ~0,9 da altura de largura
+                const x = clamp(toStage(n.x, window.innerWidth, STAGE_W), left + half, right - half);
+                node.style.transform = 'translate(' + x.toFixed(1) + 'px,' + top.toFixed(1) + 'px) scale(' + (height / DIGIT_H).toFixed(3) + ')';
+            });
+            Object.keys(numberNodes).forEach((id) => {
+                if (!kept[id]) {
+                    numberNodes[id].remove();
+                    changed = true;
+                }
+            });
+            numberNodes = kept;
+            if (changed) repaint();
+        },
+
+        summary(data) {
+            const box = el('bh-summary');
+            if (!box) return;
+            clearTimeout(summaryTimer);
+            box.innerHTML = data.hits > 1
+                ? sumRow('HIT', data.hits, ' count') + sumRow('TOTAL', data.damage, '')
+                : sumRow('DAMAGE', data.damage, '');
+            box.className = 'active';
+            repaint();
+        },
+
+        hp(data) {
+            const box = el('bh-hp');
+            if (!box) return;
+            const start = hpPanel && hpPanel.slot === data.slot ? hpPanel.shown : data.from | 0;
+            const target = data.hp | 0;
+            const max = data.maxhp | 0;
+            // Um objeto novo por chamada: a descida do golpe anterior vê que não é mais a dela e para
+            const panel = { slot: data.slot, shown: start };
+            hpPanel = panel;
+            box.innerHTML = '<div class="bh-hp-top"><span>' + esc(data.name) + '</span>' +
+                '<span><span class="cur"></span> / ' + max + '</span></div>' +
+                '<div class="bar-track"><div class="bar-fill hp"></div></div>';
+            box.classList.add('active');
+            drawHp(box, start, max);
+            repaint();
+            if (start === target) return;
+            // setTimeout e não requestAnimationFrame: no jogo ele para no quadro em que o número não muda (ARCHITECTURE.md, regra 2)
+            const t0 = Date.now();
+            const step = () => {
+                if (hpPanel !== panel) return;
+                const p = Math.min((Date.now() - t0) / HP_DRAIN_MS, 1);
+                panel.shown = Math.round(start + (target - start) * p);
+                drawHp(box, panel.shown, max);
+                if (p < 1) setTimeout(step, 16);
+                else repaint();
+            };
+            step();
+        },
+
+        art(data) {
+            const box = el('bh-art');
+            if (!box) return;
+            clearTimeout(bannerTimer);
+            box.innerHTML = '';
+            if (data && data.name) {
+                box.innerHTML = '<div class="bh-art-name">' + esc(data.name) + '</div>';
+            } else if (data && data.banner) {
+                box.innerHTML = BANNER_LAYERS.map((l) => '<div class="bh-art-layer" style="opacity:' + l.opacity + '">' +
+                    '<img src="images/battle/art_' + data.banner + '.png"><img src="images/battle/art_arts.png"></div>').join('');
+                const layers = Array.from(box.children);
+                const t0 = Date.now();
+                // setTimeout pelo mesmo motivo do HP
+                const step = () => {
+                    const level = Math.min((Date.now() - t0) * 0.06 * 8, 0xF0);
+                    BANNER_LAYERS.forEach((l, i) => {
+                        const left = 480 - Math.min(level - l.offset + 0x30, 0xF0) * 2;   // quanto falta da viagem
+                        const high = 1 + left * 0.7 / 34;
+                        layers[i].style.display = level < l.gate ? '' : 'none';
+                        layers[i].children[0].style.transform = 'scale(' + (1 + left / BANNER_WIDTH[data.banner]).toFixed(3) + ',' + high.toFixed(3) + ')';
+                        layers[i].children[1].style.transform = 'scale(' + (1 + left / BANNER_WIDTH.arts).toFixed(3) + ',' + high.toFixed(3) + ')';
+                    });
+                    if (level < 0xF0) bannerTimer = setTimeout(step, 16);
+                    else repaint();
+                };
+                step();
+            }
+            repaint();
+        },
+
+        combatHide() {
+            hpPanel = null;
+            const hp = el('bh-hp');
+            if (hp) {
+                hp.innerHTML = '';
+                hp.classList.remove('active');
+            }
+            const box = el('bh-summary');
+            if (box && box.classList.contains('active')) {
+                box.classList.add('leaving');
+                clearTimeout(summaryTimer);
+                summaryTimer = setTimeout(() => {
+                    box.innerHTML = '';
+                    box.className = '';
+                    repaint();
+                }, SUMMARY_OUT_MS);
+            }
+            repaint();
+        },
+
         intro(data) {
             const names = el('bh-names');
             const line = el('bh-line');
@@ -415,6 +612,37 @@ window.JRPGBattleHUD = (function () {
         reset() {
             api.introHide();
             api.resultsHide();
+            api.combatHide();
+            api.numbers([]);
+            api.art(null);
+        },
+
+        /**
+         * Só para ver no Chrome: JRPGBattleHUD.previewCombat(), o Vahn leva 5 golpes, o resumo entra e depois sai. Os números seguem
+         * a conta do C++ com uma câmera parada (0,55 linha de 240 por unidade do mundo, a do original num golpe de perto).
+         */
+        previewCombat() {
+            const hp = (now) => api.hp({ slot: 0, name: 'Vahn', hp: now, maxhp: 397, from: 397 });
+            hp(397);
+            const flying = [];
+            const t0 = Date.now();
+            const tick = () => {
+                const now = Date.now();
+                api.numbers(flying.map((n) => ({ n, age: Math.floor((now - n.t) * 0.06) })).filter((f) => f.age < 37).map((f) => {
+                    const cell = Math.min(2.2 * (f.age + 1), 24);
+                    return { id: f.n.id, value: 72, x: 0.6, y: Math.max(150 - 13.2 * f.age - cell / 2, 32) / 240, h: cell / 240 };
+                }));
+                if (now - t0 < 4000) setTimeout(tick, 16);
+            };
+            tick();
+            for (let i = 1; i <= 5; i++) {
+                setTimeout(() => {
+                    flying.push({ id: i, t: Date.now() });
+                    hp(397 - i * 72);
+                }, i * 500);
+            }
+            setTimeout(() => api.summary({ hits: 5, damage: 360 }), 3000);
+            setTimeout(() => api.combatHide(), 5000);
         },
 
         /** Só para ver no Chrome: JRPGBattleHUD.preview() */

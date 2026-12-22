@@ -80,7 +80,7 @@ and "a swing that connects with nothing happening" is one of these, in order of 
    less; listed only so nobody "fixes" it the wrong way.
 
 What to note on a repro: hero, Art or swing, enemy, and the event line (`Damage` / `Miss` / `Block`) printed at that moment
-(`JRPG.Battle.PrintEvents`, on by default).
+(`JRPG.Battle.PrintEvents 1`; off by default, always in the log).
 
 ### Bug 30: Slash Kick still slides at the end
 
@@ -368,7 +368,7 @@ the every-pass re-face during strike / recovery, and body pairs.
 ### 5.7 Formation moves
 
 - **Action seed recentre** (`0x0C`, `FUN_801EFE44`): the attack's target to the stage origin, the rest with it. **Round start**
-  (`FUN_801DB318`) recentres the whole formation. Ours: `PlanFormationShift` (on by default since 2026-11-06, the battle camera follows it; off for a fixed camera, bugs 21-26).
+  (`FUN_801DB318`) recentres the whole formation. Ours: `PlanFormationShift` (on by default since 2026-11-06, the battle camera follows it; off for a fixed camera, bugs 21-26; with no strike target it only runs past `RecentreToleranceCm`, bug 97).
 - **Make-way step** (`0x14` and the SM tail): bystanders step aside out of a walking attacker's lane, about `class * 8` units over
   about `class` vsyncs. Ours: `MakeWay`, same numbers.
 - **Separation** (`FUN_80050BB8`): every pair closer than `(r1 + r2) / 6` (radius `0x280` hero, `0x400` Terra, `class << 5`
@@ -725,14 +725,14 @@ has to be identified by eye (the RE's web viewer plays them).
 - **Damage number** (`effect-vm.md` "The floating value readout"): digits from the `etim` sheet, 24 x 24 cells in strip order
   `1234567890`, pitch = drawn width + 1. Seated at the struck actor's projected screen position; the run's **centre holds**, the
   cells **grow** to 1:1 and the run **rises to a fixed screen row `y = 32`**. No tint, no fade. Pushed the pass the blow lands.
-  Ours: an on-screen debug string above the target (`ShowEvent`). **Gap.**
+  Ours: `UJRPGBattleUISubsystem::UpdateHitNumbers`.
 - **Arts banner** (`battle-hud.md` "Arts announcement banner"): `NEW ARTS!!` / `HYPER ARTS!!` / `MIRACLE ARTS!!` /
   `SUPER ARTS!!`. Raised at the **Special starter's commit** (`0x1A`, party only; Miracle from a per-seat flag, NEW / SUPER from
   the queue builder's marks, else HYPER), with the slow-motion freeze. Two quads (the word + the shared `ARTS!!`) slide from both
   sides toward a seam while their band shrinks; a clock `+8 * step` a frame saturating at `0xF0`; **four layers** at clock offsets
   `0x30 / 0x20 / 0x10 / 0` and brightness `5 / 10 / 20 / 50 %` (only the last opaque) make a ghost trail that drops off as it
-  lands. A commit of the same actor while it is live retires it. Fanfare cues in section 9. Ours: **missing** (the "Learned X!" /
-  Art name text is a placeholder).
+  lands. A commit of the same actor while it is live retires it. Fanfare cues in section 9. Ours: `UJRPGBattleUISubsystem::UpdateArtCaption`
+  -> `JRPGBattleHUD.art`, the same geometry and clock with our font (plain opacity in place of the additive ghosts).
 - The combo cluster (`HIT` / `TOTAL`) is HUD: section 10.
 
 ### 8.5 Plan for the plugin (implementation pass)
@@ -825,10 +825,10 @@ free. One addition of ours: a small **HP bar over each enemy's head** (thin poli
 | **Active-actor bar** | replaces the panels while one actor holds the screen: `(8, 188)`, 304 x 20, blue; the panels park below the screen (`y = 230`) | name, `HP cur / max`, `MP cur / max` | missing |
 | Bar openers | action seed: a bar for the **party target** of the action (so a hero hitting a monster shows **no** readout); item pre-arm: the member; item apply: the member or all three panels | rises from `y = 234` to 192 | missing |
 | **Action target plaque** | a party member's action on a monster: right-aligned to x 312, the monster's name + element badge; rises from `y = 236`; slides back out in the `0x51` teardown | blue plate | missing |
-| **Move name** | `y = 150`, centred on x 160, plain glyphs, no plate (Art names, monster moves) | - | placeholder text |
-| **Combo cluster** | anchor glides `(328, 170) -> (168, 170)` over 16 frames; **every landed hit restarts the slide**; reads `DAMAGE n` for one hit, `n HIT` / `TOTAL n` for more; slides back out (reverse) in the `0x51` teardown when the action landed damage; a counter-attack never opens it; a party-wide cast opens nothing | the `etim` sheet: `DAMAGE` / `HIT` / `TOTAL` labels + 24 x 24 digits | placeholder (`Hit N` / `Damage X` debug text) |
-| **Damage number** | per hit, over the struck actor (section 8.4) | grows, rises to `y = 32` | placeholder |
-| **Arts banner** | Special starter (section 8.4) | 4-layer slide | missing |
+| **Move name** | `y = 150`, centred on x 160, plain glyphs, no plate (Art names, monster moves) | - | **have** for Arts (`JRPGBattleHUD.art`, up while the Art's clip plays); monster moves missing |
+| **Combo cluster** | anchor glides `(328, 170) -> (168, 170)` over 16 frames; **every landed hit restarts the slide**; reads `DAMAGE n` for one hit, `n HIT` / `TOTAL n` for more; slides back out (reverse) in the `0x51` teardown when the action landed damage; a counter-attack never opens it; a party-wide cast opens nothing | the `etim` sheet: `DAMAGE` / `HIT` / `TOTAL` labels + 24 x 24 digits | **have** (`JRPGBattleHUD.summary`, slides in at the end of the action only) |
+| **Damage number** | per hit, over the struck actor (section 8.4) | grows, rises to `y = 32` | **have** (`UJRPGBattleUISubsystem::UpdateHitNumbers`, `FUN_801DF6B8` ported) |
+| **Arts banner** | Special starter (section 8.4) | 4-layer slide | **have** (`JRPGBattleHUD.art`) |
 | **AP plate / arts AP bar** | command entry; Spirit turn grows it (4.3) | blue plate; bar = 1 px per AP | **have** in the Attack screen (check the Spirit growth when Spirit lands) |
 | **Command chips** | Begin / Run pair centred (160, 92); ring diamond centred (228, 70): Item up (196, 28), Attack left (152, 60), magic right (240, 60), Spirit down (196, 92); D-pad glyph in the centre | blue plates; glide in on open | **have** (`bt-dpad`), our own layout |
 | **Target-select plaque** | `y = 162`, centred on x 232 | blue plate, the name | **have** (`bt-targets`), our own layout |
@@ -838,8 +838,7 @@ free. One addition of ours: a small **HP bar over each enemy's head** (thin poli
 | **Loss window** | same box, defeat text | | missing |
 | **Status badge / element badge** | 48 x 16 status words on the panels; 20 x 12 element badge in names | | with Phase 7 statuses |
 
-The placeholders that go away with this: `ShowEvent` debug text, the `Hit N` / `Damage X` messages
-(`UJRPGBattleSceneSubsystem::HandleBattleEvent`, `ComboHitMessageKey`).
+The placeholder that still goes away with this: the `ShowEvent` debug text (Block, Miss, KO, AP, Art names).
 
 ### 10.2 Everything that is missing, in one list
 

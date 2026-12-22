@@ -290,3 +290,125 @@
     background: #F4B41A;
     border-radius: 4px;
 }
+
+/* --------------------------------------------------------- a luta em curso (provisório)
+   Os movimentos são os do original (battle_value_readout.rs do RE): o C++ põe o número de cada golpe a cada quadro (ele
+   nasce no corpo do alvo, dispara para cima crescendo e para perto do topo); o resumo da ação desliza da direita em 16 quadros e sai pelo mesmo caminho. */
+/* Os dígitos são imagens (Extras/generate_battle_digits.py): o Ultralight não pinta o degradê vermelho -> amarelo em texto */
+.bh-digit {
+    height: 110px;
+    margin-right: -4px;
+    vertical-align: bottom;
+}
+
+/* O JS põe o meio de cima dele no ponto (translate) e o tamanho (scale) */
+.bh-number {
+    position: absolute;
+    left: -400px;
+    top: 0;
+    width: 800px;
+    line-height: 0;
+    text-align: center;
+    white-space: nowrap;
+    transform-origin: 50% 0;
+}
+
+/* O resumo da ação: embaixo à direita, acima da barra de HP. Os rótulos à esquerda, brancos */
+#bh-summary {
+    position: absolute;
+    right: 96px;
+    bottom: 200px;
+    display: none;
+}
+
+#bh-summary.active  { display: block; animation: bhSlide 0.27s linear both; }
+#bh-summary.leaving { animation: bhSlideOut 0.27s linear both; }
+
+@keyframes bhSlide {
+    0%   { transform: translateX(960px); }
+    100% { transform: translateX(0); }
+}
+
+@keyframes bhSlideOut {
+    0%   { transform: translateX(0); }
+    100% { transform: translateX(960px); }
+}
+
+.bh-sum-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-top: 10px;
+    line-height: 1;
+}
+
+.bh-sum-label {
+    margin-right: 48px;
+    font-size: 56px;
+    font-weight: 700;
+    color: #ffffff;
+    text-shadow: 3px 4px 0 #000;
+}
+
+.bh-sum-value .bh-digit { height: 76px; margin-bottom: -6px; vertical-align: baseline; }   /* o contorno passa da linha de base */
+.bh-sum-value.count .bh-digit { height: 110px; margin-bottom: -8px; }
+
+/* A legenda da Art (o commit do original): o nome sem moldura (nosso: menor e mais baixo que o y = 150 dele), ou o banner (o meio dele em y = 161; aqui 20 linhas mais baixo) */
+.bh-art-name {
+    position: absolute;
+    left: 0;
+    top: 940px;
+    width: 1920px;
+    text-align: center;
+    font-size: 40px;
+    font-weight: 700;
+    line-height: 1;
+    color: #ffffff;
+    text-shadow: 2px 3px 0 #000;
+}
+
+/* As quatro camadas do banner (os três rastros e a palavra), uma em cima da outra; quem as anda é o JS */
+.bh-art-layer {
+    position: absolute;
+    left: 0;
+    top: 732px;
+    width: 1920px;
+    height: 165px;
+    display: flex;
+    justify-content: center;
+}
+
+/* A imagem traz a folga da sombra e do itálico: a margem negativa a desconta entre as palavras, e a origem da escala é a borda da
+   letra, não a da imagem */
+.bh-art-layer img { flex: none; height: 165px; }
+.bh-art-layer img:first-child { margin-right: -44px; transform-origin: calc(100% - 36px) 50%; }
+.bh-art-layer img:last-child { transform-origin: 36px 50%; }
+
+/* O herói que apanha: embaixo, no centro */
+#bh-hp {
+    position: absolute;
+    left: 510px;
+    bottom: 56px;
+    width: 900px;
+    box-sizing: border-box;
+    padding: 12px 28px 20px;
+    display: none;
+    background: linear-gradient(180deg, #1B1E75 0%, #121558 50%, #0C0E45 100%);
+    border: 2px solid #B88A44;
+    border-radius: 10px;
+    text-shadow: 0 2px 3px rgba(0, 0, 0, 0.85);
+}
+
+.bh-hp-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 8px;
+    font-size: 40px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+#bh-hp.active { display: block; }
+#bh-hp .bar-track { height: 28px; }
+#bh-hp .bar-fill  { transition: none; }   /* quem anda a barra é o JS, junto com o número */

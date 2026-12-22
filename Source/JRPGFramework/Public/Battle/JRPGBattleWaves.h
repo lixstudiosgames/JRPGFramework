@@ -101,9 +101,9 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Battle Waves")
 	bool bLoop = false;
 
-	/** Escreve na tela cada onda, vitória e derrota. */
+	/** Escreve na tela e no log cada onda, vitória e derrota. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Battle Waves")
-	bool bPrintDebug = true;
+	bool bPrintDebug = false;
 
 	UPROPERTY(BlueprintAssignable, Category = "Battle Waves")
 	FOnJRPGWaveStarted OnWaveStarted;

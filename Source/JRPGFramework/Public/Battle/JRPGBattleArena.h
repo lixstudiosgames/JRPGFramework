@@ -173,6 +173,15 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Battle Arena|Formation", meta = (ClampMin = "0", EditCondition = "bRecentreFormation"))
 	int32 RecentreFrames = 0;
 
+	/**
+	 * No recentrar sem alvo (o começo da rodada, o Spirit), até quanto o centro da formação pode estar fora do centro da arena, em cm,
+	 * sem ninguém sair do lugar. O original recentra sempre (0): a câmera anda junto, mas numa arena com paredes perto (o Muscle Dome),
+	 * com a câmera parada no fim da rodada, o cenário inteiro salta. O golpe seguinte põe o alvo no centro de qualquer jeito, já com a
+	 * câmera em movimento, então a luta não foge do meio.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Battle Arena|Formation", meta = (ClampMin = "0.0", EditCondition = "bRecentreFormation"))
+	float RecentreToleranceCm = 350.0f;
+
 	/** A maior largura da formação num eixo, em unidades do PS1 (0x800 no original); mais que isso é comprimido. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Battle Arena|Formation", meta = (ClampMin = "0.0", EditCondition = "bRecentreFormation"))
 	float FormationSpanLimitUnits = 2048.0f;

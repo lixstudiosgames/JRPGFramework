@@ -442,6 +442,9 @@ private:
 	// Menu aberto: widget visível/interativo + cursor + FInputModeUIOnly + foco no browser.
 	void ApplyUIFocus();
 
+	/** Mostra / esconde o ponteiro: no PlayerController e no widget da UI, que é quem decide enquanto o foco está nela. */
+	void ShowPointer(class APlayerController* PC, bool bShow);
+
 	// HUD/popup: widget HitTestInvisible + FInputModeGameOnly + foco no viewport do jogo.
 	void ApplyGameFocus();
 
