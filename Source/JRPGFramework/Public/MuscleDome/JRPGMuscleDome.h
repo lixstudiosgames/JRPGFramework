@@ -12,6 +12,7 @@ class AJRPGBattleWaves;
 class UBillboardComponent;
 class UMaterialInterface;
 class UMaterialInstanceDynamic;
+class USoundBase;
 
 UENUM(BlueprintType)
 enum class EJRPGMuscleDomeCourseKind : uint8
@@ -164,6 +165,10 @@ public:
 	/** A música das lutas (só com Waves vazio): RowName no DT_BattleMusic. None = a automática. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Muscle Dome")
 	FName BattleMusic;
+
+	/** A música do menu (em laço no próprio som): entra com as placas, depois do Welcome, e para no começo da primeira luta. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Muscle Dome")
+	TSoftObjectPtr<USoundBase> MenuMusic = TSoftObjectPtr<USoundBase>(FSoftObjectPath(TEXT("/Game/Legaia/sounds/OST/OST_Muscle_Dome.OST_Muscle_Dome")));
 
 	/** Abre o menu sozinho ao dar play (com o "Welcome to the Muscle Dome!"). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Muscle Dome")

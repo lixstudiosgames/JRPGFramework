@@ -70,8 +70,8 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnJRPGMainMenuAction, const FString
 DECLARE_MULTICAST_DELEGATE_ThreeParams(FOnJRPGBattleUIInput, const FString& /*Action*/, int32 /*A*/, int32 /*B*/);
 
 /**
- * Uma ação do Muscle Dome, como chegou do JS (bridge.onmuscledome): 'start' curso lutador, 'round_done' n, 'tally_done' n,
- * 'clear_done', 'gameover_done', 'language' código. A e B chegam como texto (índices ou o código do idioma). Nativo: o único
+ * Uma ação do Muscle Dome, como chegou do JS (bridge.onmuscledome): 'menu_shown', 'start' curso lutador, 'round_done' n,
+ * 'tally_done' n, 'clear_done', 'gameover_done', 'language' código. A e B chegam como texto (índices ou o código do idioma). Nativo: o único
  * ouvinte é o AJRPGMuscleDome, que confere tudo (regra 22).
  */
 DECLARE_MULTICAST_DELEGATE_ThreeParams(FOnJRPGMuscleDomeAction, const FString& /*Action*/, const FString& /*A*/, const FString& /*B*/);

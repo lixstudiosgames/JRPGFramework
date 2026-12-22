@@ -1,6 +1,7 @@
 #include "MuscleDome/JRPGMuscleDome.h"
 #include "Arts/ArtsData.h"
 #include "Arts/JRPGArtSequence.h"
+#include "Audio/AudioSubsystem.h"
 #include "Battle/BattleSubsystem.h"
 #include "Battle/JRPGBattleArena.h"
 #include "Battle/JRPGBattleSceneSubsystem.h"
@@ -20,6 +21,7 @@
 #include "Party/PartySubsystem.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
+#include "Sound/SoundBase.h"
 #include "TimerManager.h"
 #include "UI/WebUIScripting.h"
 #include "UI/WebUISubsystem.h"
@@ -268,7 +270,16 @@ void AJRPGMuscleDome::OpenMenu(bool bWithIntro)
 void AJRPGMuscleDome::HandleUIAction(const FString& Action, const FString& A, const FString& B)
 {
 	int32 N = -1;
-	if (Action == TEXT("language"))
+	if (Action == TEXT("menu_shown"))
+	{
+		// As placas entrando: depois do Welcome, ou na volta de uma corrida. A mesma música já tocando não recomeça
+		UAudioSubsystem* Audio = GetGameInstance() ? GetGameInstance()->GetSubsystem<UAudioSubsystem>() : nullptr;
+		if (Phase == EPhase::Menu && Audio && !MenuMusic.IsNull())
+		{
+			Audio->PlayBGM(MenuMusic.LoadSynchronous(), false);
+		}
+	}
+	else if (Action == TEXT("language"))
 	{
 		SaveLanguage(A);
 	}
@@ -488,6 +499,11 @@ void AJRPGMuscleDome::StartFight()
 	}
 	// A luta usa a UI na tela (o HUD da batalha); ela volta para a parede quando a cena da luta sai (HandleFieldShown)
 	SetUIOnWall(false);
+	// A música do menu acaba aqui, antes de a luta guardar a que toca: assim ela não volta entre os rounds
+	if (UAudioSubsystem* Audio = GI ? GI->GetSubsystem<UAudioSubsystem>() : nullptr)
+	{
+		Audio->StopBGM();
+	}
 	bFieldBack = false;
 	if (W && W->StartWave(Round - 1))
 	{

@@ -269,6 +269,7 @@ every one against the run's phase and refuses the rest):
 
 | Action | a, b | C++ answers with |
 |---|---|---|
+| `'menu_shown'` | | start the menu music (`MenuMusic`); sent when the plates come in, after the Welcome or back from a run |
 | `'start'` | course index, fighter index | build the party, then `roundCard(1)` |
 | `'round_done'` | round | start the fight |
 | `'tally_done'` | round | `roundCard(n + 1)`, or `courseClear()` after the last |

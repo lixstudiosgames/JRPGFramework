@@ -884,6 +884,7 @@ window.JRPGMuscleDome = (function () {
 
     // Tela de cursos com a batida do título (abertura, volta de uma luta)
     async function chooseCourse(myRun) {
+        send('menu_shown');   // a música do menu (o C++ toca)
         clearScreen(screens.course);
         buildCourse();
         setHint('', null);

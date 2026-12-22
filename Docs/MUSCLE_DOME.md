@@ -142,6 +142,8 @@ The code is in; nothing has been compiled or played yet (one plugin build for th
   - `Courses`: key, kind, stars, waves file, score multiplier and par per fighter, a level per round (`RoundLevels`) and a bonus per fighter, `bRaiseStatCaps`. The
     defaults are the four courses with the part 7 levels and bonuses, and Infinity (plate only).
   - `Fighters` (Vahn, Noa, Gala), `RaSeruLevel` (1, as the simulator), `Waves` / `Arena` / `BattleMusic`, `AfterFightDelay`.
+  - `MenuMusic` (`OST_Muscle_Dome`, in the host project): starts with the plates, after the Welcome, and stops when the first fight
+    starts. Nothing plays between the rounds; it starts again when the run is over and the plates come back.
   - The fights run on an `AJRPGBattleWaves`: the one in `Waves` (with `bAutoStart` off) or one it spawns.
 - **The fighter**: the story party is kept at the start of the run and comes back at its end (also when play stops mid-run),
   with the level cap and the stat caps. During the run the party is the fighter alone, rebuilt from `DT_Characters` up
