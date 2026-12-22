@@ -69,7 +69,7 @@ when the round plays. The flow, the rules and the C++ side are in
 
 | Function | What it does |
 |---|---|
-| `OpenBattleUI()` | `HudOnly` → `BattleOpen`, focuses the UI (cursor + keyboard/gamepad), `JRPGBattle.open()`. False if another screen is open (the pause menu, for instance): the fight then keeps only the debug prompt and the console commands |
+| `OpenBattleUI()` | `HudOnly` → `BattleOpen`, focuses the UI (keyboard/gamepad; the cursor stays hidden), `JRPGBattle.open()`. False if another screen is open (the pause menu, for instance): the fight then keeps only the debug prompt and the console commands |
 | `UpdateBattleUI(ViewJS)` | `JRPGBattle.render(<view>)`. The view is an object literal built by `FJRPGBattleMenu::BuildViewJS` (every string through `ToJSStringLiteral`) |
 | `CloseBattleUI()` | `JRPGBattle.close()` and the input goes back to the game, right away (the round is about to play) |
 | `OnBattleUIInput` | Native multicast delegate `(Action, A, B)`: every press from the JS. Its only listener is `UJRPGBattleUISubsystem`, which validates it (rule 22) |
@@ -177,6 +177,12 @@ is the one part that talks back to the bridge.
   centred at `x` (a 0..1 fraction of the screen width, where the group stands; the JS maps it onto the 1920 canvas), labels that
   touch pushed apart evenly, kept 36 px from the edges; `line` is the formation line across the top (`''` = none).
 - `JRPGBattleHUD.introHide()` · `JRPGBattleHUD.reset()` · `JRPGBattleHUD.preview()` (browser test only).
+- The fight in progress (placeholder, `UJRPGBattleUISubsystem::HandleBattleEvent`): `numbers([{id, value, x, y, h}])` (every hit
+  number in the air, sent each logic frame while there is one; middle, top and height as 0..1 fractions of the screen; an id missing
+  from the list is removed; the digits are images made by `Extras/generate_battle_digits.py`) · `hp({slot, name, hp, maxhp, from})` (the hero under attack;
+  the bar drains from what is on screen, or from `from`) · `summary({hits, damage})` (the end of one combatant's action, bottom
+  right: `HIT` / `TOTAL`, or `DAMAGE` for one hit) · `art({name} | {banner: 'new' | 'hyper' | 'super' | 'miracle'} | null)` (the Art's name, or the
+  `... ARTS!!` banner sliding in; `null` removes it) · `combatHide()` · `previewCombat()` (browser test only).
 - `JRPGBattleHUD.results({split, gold, sounds: {tick, levelUp}, cards: [{name, lvBefore, lvAfter, expBefore, gained,
   thresholds, hp, maxHpBefore, maxHpAfter, mp, maxMpBefore, maxMpAfter}]})` — the victory results screen, on the whole window
   (not the 1920 canvas; the card, Gold and Skip are drawn in canvas px scaled by `--scale-factor`): one column per card, in the
@@ -212,9 +218,9 @@ no way out of the plates: the mode is the whole build. Cancel only steps back (f
 - `JRPGMuscleDome.open({courses, fighters, lang, intro})`: "Welcome to the Muscle Dome!" slams in over black, the black
   fades out with it (the map shows), then the title, the course plates and the bottom row. `intro: false` skips the
   Welcome.
-  - `courses`: `[{key, name?, rounds, stars, kind, level?, bonus?}]`. `kind` is `''`, `'boss'` (skull mark) or `'custom'` (gear
-    mark: dimmed and skipped until the full customization exists). `stars` is the star count of a plain course. `level`
-    is a number or `{vahn, noa, gala}`; it only shows on the fighter plates. `bonus` (same shape) is the course's % boost
+  - `courses`: `[{key, name?, rounds, stars, kind, bonus?}]`. `kind` is `''`, `'boss'` (skull mark) or `'infinity'` (diamond
+    plate with the infinity mark and "Coming soon": it can be selected, confirm does nothing yet). `stars` is the star count of a plain course. `bonus`
+    (a number or `{vahn, noa, gala}`) is the course's % boost
     on the fighter's HP and stats; when set, a red **Bonus +N%** seal sits on the portrait's corner. The `'boss'` plate is red-hot steel; selected,
     it catches fire on all four sides: a `<canvas>` in `.md-aura`, over the plate, burning a ragged band along its
     edges (up to 18 px in) and leaving the centre clear; the plate's face is in `.md-face`, whose rim glows when selected, drawn with the flame noise of the VFX Lab's `AnimeAura` shader around
@@ -233,7 +239,7 @@ no way out of the plates: the mode is the whole build. Cancel only steps back (f
    - `me` (online only): the player's best run per tab with its place, `{all: {place, ...row}, beginner: {...}, ...}`.
      It is shown as a fixed footer row; a tab without an entry says the player has no score there. Without `me` (local)
      the board has no footer. The Rankings panel sorts
-    them, most points first: an **All** tab (every course) and one tab per course. Courses of kind `'custom'` never
+    them, most points first: an **All** tab (every course) and one tab per course. Courses of kind `'infinity'` never
     count, even if sent.
   - A missing `name` comes from the language file (`course_<key>`, `fighter_<key>`).
 - `JRPGMuscleDome.roundCard(n)`: ROUND n before each fight; only round 1 adds FIGHT!. When the card ends the section
@@ -242,7 +248,7 @@ no way out of the plates: the mode is the whole build. Cancel only steps back (f
   the HP before the restore, `rows` the HP each line restores (the bar fills with them, capped at `hpMax`), `points` the
   round's points and `total` the running total already including them. Confirm speeds the count up.
 - `JRPGMuscleDome.courseClear({total})`: COURSE CLEAR! and the final score.
-- `JRPGMuscleDome.gameOver()`: GAME OVER over the darkened wall.
+- `JRPGMuscleDome.gameOver()`: GAME OVER straight on the wall, no dark background.
 - `JRPGMuscleDome.menu()`: back to the plates with the title slam, no Welcome.
 - `JRPGMuscleDome.setRanks(ranks, me?)`: replaces the score list (after a run, before `menu()`).
 - `JRPGMuscleDome.wall(on, aspect?)`: the UI went to a mesh in the world (`AJRPGMuscleDome::WallScreen`) or came back to

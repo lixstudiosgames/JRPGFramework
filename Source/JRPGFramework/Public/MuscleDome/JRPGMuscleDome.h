@@ -20,8 +20,8 @@ enum class EJRPGMuscleDomeCourseKind : uint8
 	Plain,
 	/** O curso dos chefes: a placa de aço em brasa (caveira). */
 	Boss,
-	/** Montado pelo jogador: a placa apagada, ainda não escolhível. */
-	Custom
+	/** O modo sem fim: por enquanto só a placa (de diamante, "Coming soon"), não dá para entrar. */
+	Infinity
 };
 
 /** O par de turnos de cada round de um lutador (a mediana do jogador esperto no simulador: muscle_dome_sim.py --par). */
@@ -33,6 +33,17 @@ struct JRPGFRAMEWORK_API FJRPGMuscleDomePar
 	/** Um por round, na ordem; faltando, o par é 1. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Muscle Dome")
 	TArray<int32> Turns;
+};
+
+/** O level de um lutador em cada round de um curso (muscle_dome_sim.py: COURSE_SETUP). */
+USTRUCT(BlueprintType)
+struct JRPGFRAMEWORK_API FJRPGMuscleDomeLevels
+{
+	GENERATED_BODY()
+
+	/** Um por round, na ordem, e pode descer (um inimigo fraco no meio do curso); o último vale para os rounds que faltarem. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Muscle Dome")
+	TArray<int32> Rounds;
 };
 
 /** Um curso do Muscle Dome: a placa, as lutas (o arquivo de ondas), a pontuação e o reforço de cada lutador. */
@@ -64,9 +75,9 @@ struct JRPGFRAMEWORK_API FJRPGMuscleDomeCourse
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Muscle Dome|Score")
 	TMap<FName, FJRPGMuscleDomePar> Par;
 
-	/** O level de cada lutador neste curso (key do DT_Characters). Sem a linha, o lutador entra no level 1. */
+	/** O level de cada lutador em cada round (key do DT_Characters). Sem a linha, level 1 o curso todo. A UI não o mostra. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Muscle Dome")
-	TMap<FName, int32> Levels;
+	TMap<FName, FJRPGMuscleDomeLevels> RoundLevels;
 
 	/** O reforço em % no HP, ATK, UDF, LDF e SPD de cada lutador (0 ou sem a linha = nenhum). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Muscle Dome")
@@ -76,7 +87,7 @@ struct JRPGFRAMEWORK_API FJRPGMuscleDomeCourse
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Muscle Dome")
 	bool bRaiseStatCaps = false;
 
-	/** Os rounds de um curso sem arquivo de ondas (o Custom), só para a placa. */
+	/** Os rounds de um curso sem arquivo de ondas (o Infinity), só para a placa. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Muscle Dome", meta = (ClampMin = "1"))
 	int32 RoundsWithoutWaves = 8;
 };
@@ -87,7 +98,7 @@ struct JRPGFRAMEWORK_API FJRPGMuscleDomeCourse
  * cada corrida: curso → lutador → cartão do round → luta → contagem → próximo round; no fim, o placar e de volta ao menu;
  * na derrota, game over e o menu. As lutas são de um AJRPGBattleWaves (o de Waves, ou um criado aqui).
  *
- * O lutador entra sozinho, no level do curso, com o reforço do curso, sem equipamento, com todas as Arts dele e o Ra-Seru
+ * O lutador entra sozinho, no level de cada round do curso, com o reforço do curso, sem equipamento, com todas as Arts dele e o Ra-Seru
  * no level 1. A party da história é guardada no começo da corrida e volta no fim (e os tetos de level e atributo também).
  * As lutas não pagam nada (sem EXP, Gold ou tela de resultados): a contagem do Muscle Dome as substitui.
  *
@@ -107,7 +118,7 @@ public:
 	TObjectPtr<UBillboardComponent> EditorIcon;
 #endif
 
-	/** Os cursos, na ordem das placas. O padrão: Beginner, Expert, Master e Boss (os levels da parte 7) e o Custom. */
+	/** Os cursos, na ordem das placas. O padrão: Beginner, Expert, Master e Boss (os levels da parte 7) e o Infinity. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Muscle Dome")
 	TArray<FJRPGMuscleDomeCourse> Courses;
 
@@ -256,6 +267,8 @@ private:
 
 	bool StartRun(int32 CourseIndex, int32 FighterIndex);
 	bool BuildFighter(const FJRPGMuscleDomeCourse& Course, FName Fighter);
+	/** Põe o lutador no level do round (e o reforço do curso), com a mesma % de HP e MP, o AP e as condições que ele tinha. */
+	bool SetFighterForRound(const FJRPGMuscleDomeCourse& Course, FName Key, int32 InRound);
 	void StartFight();
 	/** Os pontos do round que acabou de ser vencido (Turns da luta, HP depois dela, o dano levado, a maior especial). */
 	int32 ScoreRound(int32 Turns, int32 HP, int32 MaxHP, int32 Taken) const;

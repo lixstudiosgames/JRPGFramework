@@ -14,7 +14,7 @@
     course_expert: 'Expert',
     course_master: 'Master',
     course_boss: 'Boss',
-    course_custom: 'Custom',
+    course_infinity: 'Infinity',
     rounds: '{n} Rounds',
 
     multiplayer: 'Multiplayer',
@@ -26,7 +26,6 @@
     fighter_vahn: 'Vahn',
     fighter_noa: 'Noa',
     fighter_gala: 'Gala',
-    level: 'Lv {n}',
     bonus: 'Bonus',
     stat_hp: 'HP',
     stat_atk: 'ATK',

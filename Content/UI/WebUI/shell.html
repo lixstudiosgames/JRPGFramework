@@ -5404,7 +5404,8 @@ html.kbd-mode #screen-dev * {
     position: relative;
     min-width: 150px;
     height: 62px;
-    padding: 0 18px;
+    padding: 0 10px;
+    white-space: nowrap;   /* "Ra-Seru" quebrava no hífen */
     display: flex;
     align-items: center;
     justify-content: center;
@@ -5474,6 +5475,7 @@ html.kbd-mode #screen-dev * {
 
 #bt-party.all {
     display: flex;
+    justify-content: center;
     gap: 24px;
 }
 
@@ -5483,6 +5485,11 @@ html.kbd-mode #screen-dev * {
     background: linear-gradient(180deg, #34389a 0%, #1b1e75 100%);
     border: 3px solid var(--border-gold-dim);
     border-radius: 10px;
+}
+
+/* Sozinho na party, o card fica no meio (como no original) e não estica pela tela */
+.bt-card:only-child {
+    max-width: 420px;
 }
 
 .bt-card.down {
@@ -5990,6 +5997,128 @@ html.kbd-mode #screen-dev * {
     border-radius: 4px;
 }
 
+/* --------------------------------------------------------- a luta em curso (provisório)
+   Os movimentos são os do original (battle_value_readout.rs do RE): o C++ põe o número de cada golpe a cada quadro (ele
+   nasce no corpo do alvo, dispara para cima crescendo e para perto do topo); o resumo da ação desliza da direita em 16 quadros e sai pelo mesmo caminho. */
+/* Os dígitos são imagens (Extras/generate_battle_digits.py): o Ultralight não pinta o degradê vermelho -> amarelo em texto */
+.bh-digit {
+    height: 110px;
+    margin-right: -4px;
+    vertical-align: bottom;
+}
+
+/* O JS põe o meio de cima dele no ponto (translate) e o tamanho (scale) */
+.bh-number {
+    position: absolute;
+    left: -400px;
+    top: 0;
+    width: 800px;
+    line-height: 0;
+    text-align: center;
+    white-space: nowrap;
+    transform-origin: 50% 0;
+}
+
+/* O resumo da ação: embaixo à direita, acima da barra de HP. Os rótulos à esquerda, brancos */
+#bh-summary {
+    position: absolute;
+    right: 96px;
+    bottom: 200px;
+    display: none;
+}
+
+#bh-summary.active  { display: block; animation: bhSlide 0.27s linear both; }
+#bh-summary.leaving { animation: bhSlideOut 0.27s linear both; }
+
+@keyframes bhSlide {
+    0%   { transform: translateX(960px); }
+    100% { transform: translateX(0); }
+}
+
+@keyframes bhSlideOut {
+    0%   { transform: translateX(0); }
+    100% { transform: translateX(960px); }
+}
+
+.bh-sum-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-top: 10px;
+    line-height: 1;
+}
+
+.bh-sum-label {
+    margin-right: 48px;
+    font-size: 56px;
+    font-weight: 700;
+    color: #ffffff;
+    text-shadow: 3px 4px 0 #000;
+}
+
+.bh-sum-value .bh-digit { height: 76px; margin-bottom: -6px; vertical-align: baseline; }   /* o contorno passa da linha de base */
+.bh-sum-value.count .bh-digit { height: 110px; margin-bottom: -8px; }
+
+/* A legenda da Art (o commit do original): o nome sem moldura (nosso: menor e mais baixo que o y = 150 dele), ou o banner (o meio dele em y = 161; aqui 20 linhas mais baixo) */
+.bh-art-name {
+    position: absolute;
+    left: 0;
+    top: 940px;
+    width: 1920px;
+    text-align: center;
+    font-size: 40px;
+    font-weight: 700;
+    line-height: 1;
+    color: #ffffff;
+    text-shadow: 2px 3px 0 #000;
+}
+
+/* As quatro camadas do banner (os três rastros e a palavra), uma em cima da outra; quem as anda é o JS */
+.bh-art-layer {
+    position: absolute;
+    left: 0;
+    top: 732px;
+    width: 1920px;
+    height: 165px;
+    display: flex;
+    justify-content: center;
+}
+
+/* A imagem traz a folga da sombra e do itálico: a margem negativa a desconta entre as palavras, e a origem da escala é a borda da
+   letra, não a da imagem */
+.bh-art-layer img { flex: none; height: 165px; }
+.bh-art-layer img:first-child { margin-right: -44px; transform-origin: calc(100% - 36px) 50%; }
+.bh-art-layer img:last-child { transform-origin: 36px 50%; }
+
+/* O herói que apanha: embaixo, no centro */
+#bh-hp {
+    position: absolute;
+    left: 510px;
+    bottom: 56px;
+    width: 900px;
+    box-sizing: border-box;
+    padding: 12px 28px 20px;
+    display: none;
+    background: linear-gradient(180deg, #1B1E75 0%, #121558 50%, #0C0E45 100%);
+    border: 2px solid #B88A44;
+    border-radius: 10px;
+    text-shadow: 0 2px 3px rgba(0, 0, 0, 0.85);
+}
+
+.bh-hp-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 8px;
+    font-size: 40px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+#bh-hp.active { display: block; }
+#bh-hp .bar-track { height: 28px; }
+#bh-hp .bar-fill  { transition: none; }   /* quem anda a barra é o JS, junto com o número */
+
 /* ==== 98_muscledome.css ==== */
 /* 98_muscledome.css - Muscle Dome (ver 98_muscledome.js)
    Visual da arte conceito: letras de aço gasto que vira ferrugem, placas de sucata parafusadas.
@@ -6015,10 +6144,7 @@ html.kbd-mode #screen-dev * {
     --md-scratch: url('images/muscledome/md_scratch.png');
     --md-ink: #110b07;
     --md-pick: #ff8c1e;
-    transition: background-color 0.6s linear;
 }
-/* GAME OVER: a parede escurece por baixo das letras */
-#screen-muscledome.md-dim { background-color: rgba(0, 0, 0, 0.62); }
 
 #md-stage {
     position: absolute;
@@ -6164,7 +6290,6 @@ html.kbd-mode #screen-dev * {
 }
 /* A escolhida clareia um pouco por cima (na parede, com a luz da cena, o metal escuro some) */
 .md-plate.md-sel::after, .md-bar.md-sel::after, .md-tab.md-sel::after { background-color: rgba(255, 244, 228, 0.2); }
-.md-plate.md-off::after { background-color: rgba(12, 10, 9, 0.62); }
 .md-bar.md-off::after { background-color: rgba(24, 22, 20, 0.6); }
 .md-plate:nth-child(odd) { --tilt: -2deg; }
 .md-plate:nth-child(4n+3) { --tilt: 1.5deg; }
@@ -6214,7 +6339,7 @@ html.kbd-mode #screen-dev * {
     text-shadow: 1px 1px 0 var(--md-ink), -1px 1px 0 var(--md-ink), 1px -1px 0 var(--md-ink), -1px -1px 0 var(--md-ink),
         2px 3px 0 rgba(0, 0, 0, 0.7);
 }
-/* Selo de bronze: estrelas, caveira (Chefes) ou engrenagem (Livre) */
+/* Selo de bronze: estrelas, caveira (Chefes) ou o infinito */
 .md-plate .md-mark { height: 26px; margin-top: 14px; color: #cf8f42; }
 .md-plate .md-mark svg {
     width: 26px; height: 26px; margin: 0 2px;
@@ -6235,20 +6360,22 @@ html.kbd-mode #screen-dev * {
     text-shadow: 0 2px 0 var(--md-ink);
 }
 /* ---------- Curso Boss (difícil): aço em brasa; selecionado, queima como a aura dos VFX ---------- */
-/* A placa do Boss não pinta fundo: ele está na .md-face (z -1) e a aura fica atrás dela (z -2), vazando pelas bordas */
-.md-plate.md-boss {
+/* A placa com aura não pinta fundo: ele está na .md-face (z -1) e a aura fica atrás dela (z -2), vazando pelas bordas */
+.md-plate.md-boss, .md-plate.md-infinity {
     overflow: visible;
     background: none;
     box-shadow: 0 0 0 0 transparent, 0 0 0 0 transparent, 3px 5px 0 rgba(0, 0, 0, 0.45);
 }
-.md-plate.md-boss.md-sel { box-shadow: none; }
-.md-plate.md-boss .md-face {
+.md-plate.md-boss.md-sel, .md-plate.md-infinity.md-sel { box-shadow: none; }
+.md-plate .md-face {
     position: absolute;
     inset: 0;
     z-index: -1;
     border-radius: 14px;
     corner-shape: bevel;
     box-shadow: var(--inset);
+}
+.md-plate.md-boss .md-face {
     background:
         radial-gradient(circle at 14px 14px, #f0d2b8 0 2px, #6a2a18 3px, #0d0a08 4px, transparent 5px),
         radial-gradient(circle at calc(100% - 14px) 14px, #f0d2b8 0 2px, #6a2a18 3px, #0d0a08 4px, transparent 5px),
@@ -6263,6 +6390,31 @@ html.kbd-mode #screen-dev * {
 }
 .md-plate.md-boss .md-mark { color: #ff8a3c; }
 
+/* ---------- Infinity: placa de diamante (facetas em gradientes de corte seco); selecionada, fios de luz sobem em volta (a aura do JS) ---------- */
+.md-plate.md-infinity { --inset: inset 0 0 0 2px #0a0b20, inset 0 0 0 4px #8fb4e8, inset 0 0 0 6px #17164a; }
+.md-plate.md-infinity .md-face {
+    background:
+        radial-gradient(circle at 14px 14px, #f2fbff 0 2px, #5a6fc0 3px, #0a0b20 4px, transparent 5px),
+        radial-gradient(circle at calc(100% - 14px) 14px, #f2fbff 0 2px, #5a6fc0 3px, #0a0b20 4px, transparent 5px),
+        radial-gradient(circle at 14px calc(100% - 14px), #f2fbff 0 2px, #5a6fc0 3px, #0a0b20 4px, transparent 5px),
+        radial-gradient(circle at calc(100% - 14px) calc(100% - 14px), #f2fbff 0 2px, #5a6fc0 3px, #0a0b20 4px, transparent 5px),
+        linear-gradient(118deg, rgba(255, 255, 255, 0.26) 0 17%, transparent 17% 44%, rgba(255, 255, 255, 0.13) 44% 53%, transparent 53% 82%, rgba(255, 255, 255, 0.16) 82%),
+        linear-gradient(57deg, rgba(255, 150, 230, 0.3) 0 20%, transparent 20% 60%, rgba(120, 235, 255, 0.24) 60% 74%, transparent 74%),
+        var(--md-scratch) 0 0 / 200px,
+        linear-gradient(155deg, #2aa6cf, #2f55c8 34%, #6a35bd 66%, #c04a9f);
+}
+.md-plate.md-infinity.md-sel .md-face {
+    box-shadow: inset 0 0 0 2px #f4fdff, inset 0 0 0 5px rgba(120, 225, 255, 0.8), inset 0 0 0 9px rgba(150, 90, 255, 0.45), inset 0 0 0 14px rgba(255, 110, 215, 0.25);
+}
+.md-plate.md-infinity .md-mark svg { width: 84px; height: 42px; margin-top: -2px; fill: none; stroke-linejoin: round; }
+.md-inf-sh { stroke: rgba(0, 0, 0, 0.45); stroke-width: 5.4; }
+.md-inf-dk { stroke: #14103c; stroke-width: 5.4; }
+.md-inf-body { stroke: url(#md-inf-grad); stroke-width: 3; }
+.md-inf-wire { stroke: #8fe8ff; stroke-width: 0.5; }
+.md-inf-wire.md-b { stroke: #ffc0ee; }
+.md-inf-star { fill: #fff; }
+.md-plate.md-infinity .md-count { font-size: 12px; line-height: 20px; margin-top: 6px; }
+
 /* O fogo (desenhado pelo JS num canvas) fica por cima do card, só nas bordas, e sobra para fora:
    24 px dos lados, 46 em cima (as chamas sobem), 20 embaixo — igual ao AURA_BOX do JS */
 .md-plate .md-aura { position: absolute; left: -24px; right: -24px; top: -46px; bottom: -20px; z-index: 1; pointer-events: none; opacity: 0; }
@@ -6273,8 +6425,6 @@ html.kbd-mode #screen-dev * {
     width: 100%;
     height: 100%;
 }
-
-/* Placa desligada (Custom, até a customização completa existir): mais apagada e nunca escolhida */
 
 /* Dica do rodapé numa plaquinha parafusada (comum às telas que esperam o jogador) */
 #md-hint {
@@ -6302,7 +6452,7 @@ html.kbd-mode #screen-dev * {
 #md-hint .md-page { margin-left: 22px; padding-left: 22px; background: linear-gradient(#0d0a08, #0d0a08) 0 50% / 2px 14px no-repeat; }
 #md-hint .md-page i { display: inline-block; margin-right: 3px; padding: 0 4px; font: 9px/13px var(--md-num); font-style: normal; border-radius: 3px; background: #0d0a08; color: #ddd5ca; }
 #md-hint .md-page b { font-family: var(--md-digits); font-weight: normal; color: var(--md-pick); }
-/* O número dentro de "8 Rounds" / "LV 44" nas placas */
+/* O número dentro de "8 Rounds" nas placas */
 .md-count .md-n { font-family: var(--md-digits); font-weight: normal; }
 #md-hint .md-back { margin-left: 22px; padding-left: 22px; background: linear-gradient(#0d0a08, #0d0a08) 0 50% / 2px 14px no-repeat; }
 #md-hint .md-back svg { width: 12px; height: 12px; vertical-align: -1px; }
@@ -6390,7 +6540,6 @@ html.kbd-mode #screen-dev * {
 .md-fplate .md-portrait::after { content: ''; position: absolute; inset: 0; background: rgba(20, 22, 26, 0.45); }
 .md-fplate.md-sel .md-portrait::after { opacity: 0; }
 .md-fplate .md-name { margin-top: 8px; }
-.md-fplate .md-count { margin-top: -2px; color: #ffc27a; }
 
 /* O selo do bônus do curso: uma etiqueta de brasa colada no canto do retrato, torta como o "Coming soon" */
 .md-fplate .md-bonus {
@@ -7762,6 +7911,10 @@ html.kbd-mode #screen-dev * {
     <div id="bh-stage">
         <div id="bh-line"></div>
         <div id="bh-names"></div>
+        <div id="bh-art"></div>
+        <div id="bh-hp"></div>
+        <div id="bh-summary"></div>
+        <div id="bh-numbers"></div>
     </div>
 </div>
 
@@ -7785,6 +7938,11 @@ html.kbd-mode #screen-dev * {
             <symbol id="md-i-gear" viewBox="0 0 24 24">
                 <path fill-rule="evenodd" d="M10.3 1.5h3.4l.6 3 2 .9 2.6-1.7 2.4 2.4-1.7 2.6.9 2 3 .6v3.4l-3 .6-.9 2 1.7 2.6-2.4 2.4-2.6-1.7-2 .9-.6 3h-3.4l-.6-3-2-.9-2.6 1.7-2.4-2.4 1.7-2.6-.9-2-3-.6v-3.4l3-.6.9-2-1.7-2.6 2.4-2.4 2.6 1.7 2-.9zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/>
             </symbol>
+            <linearGradient id="md-inf-grad" gradientUnits="userSpaceOnUse" x1="1" y1="20" x2="47" y2="4">
+                <stop offset="0" stop-color="#ff7ad8"/><stop offset="0.25" stop-color="#9a5cff"/><stop offset="0.5" stop-color="#e8fbff"/>
+                <stop offset="0.75" stop-color="#46c8ff"/><stop offset="1" stop-color="#ff8ee0"/>
+            </linearGradient>
+            <path id="md-i-inf" d="M24 12C19 5 15 3.2 11 3.2a8.8 8.8 0 0 0 0 17.6C15 20.800 19 19 24 12S33 3.200 37 3.200a8.800 8.800 0 0 1 0 17.600C33 20.800 29 19 24 12z"/>
             <symbol id="md-i-duo" viewBox="0 0 24 24">
                 <circle cx="8" cy="7" r="3.6"/><circle cx="16.5" cy="8" r="3"/>
                 <path d="M1.5 20.5c0-4.2 2.9-7 6.5-7s6.5 2.8 6.5 7z"/><path d="M15.6 20.5c0-2.4-.7-4.4-2-5.8.9-.6 1.9-.9 2.9-.9 3 0 5.5 2.4 5.5 6.7z"/>
@@ -7901,7 +8059,7 @@ html.kbd-mode #screen-dev * {
     course_expert: 'Expert',
     course_master: 'Master',
     course_boss: 'Boss',
-    course_custom: 'Custom',
+    course_infinity: 'Infinity',
     rounds: '{n} Rounds',
 
     multiplayer: 'Multiplayer',
@@ -7913,7 +8071,6 @@ html.kbd-mode #screen-dev * {
     fighter_vahn: 'Vahn',
     fighter_noa: 'Noa',
     fighter_gala: 'Gala',
-    level: 'Lv {n}',
     bonus: 'Bonus',
     stat_hp: 'HP',
     stat_atk: 'ATK',
@@ -7970,7 +8127,7 @@ html.kbd-mode #screen-dev * {
     course_expert: 'Experiente',
     course_master: 'Mestre',
     course_boss: 'Chefes',
-    course_custom: 'Livre',
+    course_infinity: 'Infinito',
     rounds: '{n} Rounds',
 
     multiplayer: 'Multijogador',
@@ -7982,7 +8139,6 @@ html.kbd-mode #screen-dev * {
     fighter_vahn: 'Vahn',
     fighter_noa: 'Noa',
     fighter_gala: 'Gala',
-    level: 'Nv {n}',
     bonus: 'Bônus',
     stat_hp: 'HP',
     stat_atk: 'ATQ',
@@ -8150,6 +8306,7 @@ window.UIState = (function () {
             if (current === state) return;
             log(`UIState: ${current} -> ${state}`);
             current = state;
+            if (window.InputMode && InputMode.isLocked()) InputMode.useKeyboard();
         },
         canOpen(target) {
             const allowed = openRules[target];
@@ -8175,6 +8332,7 @@ window.resetUIShell = function () {
     if (window.JRPGParty) JRPGParty.reset();
     if (window.JRPGItems) JRPGItems.reset();
     if (window.JRPGBattle) JRPGBattle.reset();
+    if (window.JRPGBattleHUD) JRPGBattleHUD.reset();
     if (window.JRPGMuscleDome) JRPGMuscleDome.reset();
     if (window.InputMode) InputMode.reset();
     UIState.set('hud_only');
@@ -8243,13 +8401,21 @@ window.handleUIInput = function (action) {
 // se navega pelo teclado. O mousemove continua chegando porque
 // `pointer-events: none` só tira o elemento do hit-test; o evento segue para o
 // document e o listener de window recebe.
+//
+// Na luta e no Muscle Dome não há mouse: o ponteiro fica escondido mesmo que ele mexa (o C++ faz o mesmo em
+// UWebUISubsystem::SetStateInternal).
 // ============================================================
 
 window.InputMode = (function () {
     let usingMouse = true;
 
+    function isLocked() {
+        const state = UIState.get();
+        return state === 'battle_open' || state === 'muscledome_open';
+    }
+
     function apply(mouse) {
-        if (usingMouse === mouse) return;
+        if (usingMouse === mouse || (mouse && isLocked())) return;
         usingMouse = mouse;
         document.documentElement.classList.toggle('kbd-mode', !mouse);
 
@@ -8267,6 +8433,7 @@ window.InputMode = (function () {
         useKeyboard() { apply(false); },
         useMouse() { apply(true); },
         isMouse() { return usingMouse; },
+        isLocked,
         /** Volta ao padrão (mouse) — chamado pelo resetUIShell. */
         reset() {
             usingMouse = true;
@@ -13476,11 +13643,6 @@ window.JRPGBattle = (function () {
             const sec = section();
             if (sec && !(opts && opts.hidden)) sec.classList.add('active');
             UIState.set('battle_open');
-            // O C++ mostra o ponteiro ao focar a UI a cada rodada; quem vem jogando de teclado / controle não quer vê-lo de volta
-            if (window.InputMode && !InputMode.isMouse()) {
-                const bridge = getBridge();
-                if (bridge && typeof bridge.setcursorvisible === 'function') bridge.setcursorvisible(false);
-            }
             if (typeof kickUIRepaint === 'function') kickUIRepaint();
         },
 
@@ -13654,6 +13816,16 @@ window.JRPGBattle = (function () {
 //       barras e cores como as do menu.
 //       thresholds = o EXP total de cada level a partir do de agora + 1 (vazio no teto). O Gold conta junto com o primeiro card.
 //   JRPGBattleHUD.resultsHide()
+//   JRPGBattleHUD.numbers([{ id, value, x, y, h }])
+//       todos os números de golpe no ar, a cada quadro (o que não vem na lista some): x = o meio, y = o topo e h = a altura, em
+//       frações da tela. O movimento é do C++ (UJRPGBattleUISubsystem::UpdateHitNumbers), que projeta o alvo pela câmera
+//   JRPGBattleHUD.hp({ slot, name, hp, maxhp, from })
+//       o herói que apanha, embaixo: o HP desce do que está na tela (ou de from, se o painel não era dele) até hp
+//   JRPGBattleHUD.summary({ hits, damage })
+//       o fim da ação de um combatente, embaixo à direita: HIT e TOTAL (um golpe só: DAMAGE, como o original)
+//   JRPGBattleHUD.art({ name } | { banner: 'new'|'hyper'|'super'|'miracle' } | null)
+//       a legenda do clip de quem age: o nome da Art, ou o banner "... ARTS!!" do dash especial; null tira
+//   JRPGBattleHUD.combatHide()   o HP some e o resumo sai deslizando (os números são do numbers)
 //   JRPGBattleHUD.reset()       tudo some (troca de mapa, reload)
 //
 // JS -> C++ (bridge.onbattleinput, com a UI em 'battle_open' sem a seção do menu: UWebUISubsystem::OpenBattleUI(false))
@@ -13681,18 +13853,44 @@ window.JRPGBattleHUD = (function () {
     /** O "tic" do contador: no máximo um a cada tanto, enquanto um número anda. */
     const TICK_EVERY_MS = 55;
 
+    /** A saída do resumo (bhSlideOut no CSS) e quanto o HP leva para descer num golpe. */
+    const SUMMARY_OUT_MS = 270;
+    const HP_DRAIN_MS = 400;
+    /** A altura do dígito no CSS (.bh-digit) */
+    const DIGIT_H = 110;
+    const STAGE_H = 1080;
+
+    // O banner das Arts (FUN_801E2524 / FUN_801E2650): um relógio que anda 8 por quadro de tela até 0xF0. Cada camada é a mesma
+    // palavra num ponto da viagem dela (offset) e some quando chega (gate); a opaca é a última
+    const BANNER_LAYERS = [
+        { offset: 0x30, gate: 0xF0, opacity: 0.1 },
+        { offset: 0x20, gate: 0xE0, opacity: 0.2 },
+        { offset: 0x10, gate: 0xD0, opacity: 0.4 },
+        { offset: 0, gate: Infinity, opacity: 1 }
+    ];
+    /** A largura parada de cada palavra no original (px de 320): dá o quanto ela começa esticada. */
+    const BANNER_WIDTH = { new: 72, hyper: 112, miracle: 128, super: 112, arts: 104 };
+
     function esc(text) {
         return String(text === undefined || text === null ? '' : text)
             .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     }
 
-    /** Uma fração da largura da tela para x no canvas 1920 (o canvas é centrado e escalado por --scale-factor). */
-    function screenFractionToStage(fraction) {
+    /** Uma fração da tela para o canvas 1920x1080 (o canvas é centrado e escalado por --scale-factor). */
+    function toStage(fraction, windowSize, stageSize) {
         // O updateUIScaleFactor (00_core.js) põe o valor inline no <html>
         const scale = parseFloat(document.documentElement.style.getPropertyValue('--scale-factor')) || 1;
-        const width = window.innerWidth || STAGE_W;
-        const stageLeft = (width - STAGE_W * scale) / 2;
-        return (fraction * width - stageLeft) / scale;
+        const size = windowSize || stageSize;
+        const stageStart = (size - stageSize * scale) / 2;
+        return (fraction * size - stageStart) / scale;
+    }
+
+    function screenFractionToStage(fraction) {
+        return toStage(fraction, window.innerWidth, STAGE_W);
+    }
+
+    function clamp(v, lo, hi) {
+        return Math.min(Math.max(v, lo), hi);
     }
 
     /** O passo de relaxamento do original: separa os pares que se encostam até uma passada não mexer em nada. */
@@ -13941,7 +14139,168 @@ window.JRPGBattleHUD = (function () {
         '</div>';
     }
 
+    // ------------------------------------------------------------------
+    // A luta em curso: o número de cada golpe, o HP do alvo, o resumo da ação
+    // ------------------------------------------------------------------
+
+    /** O painel de HP de pé: { slot, shown } (null escondido). */
+    let hpPanel = null;
+    let summaryTimer = null;
+    let bannerTimer = null;
+    /** Os números de golpe na tela: id -> o elemento. */
+    let numberNodes = {};
+
+    function drawHp(box, hp, maxhp) {
+        const pct = maxhp > 0 ? Math.max(0, Math.min(100, (hp / maxhp) * 100)) : 0;
+        const cls = hpClasses(pct);
+        const bar = box.querySelector('.bar-fill');
+        bar.className = 'bar-fill hp ' + cls.bar;
+        bar.style.width = pct + '%';
+        const cur = box.querySelector('.cur');
+        cur.className = 'cur ' + cls.txt;
+        cur.textContent = String(hp);
+    }
+
+    // Guardadas aqui, as imagens já estão decodificadas quando o primeiro golpe acerta
+    const digitImages = Array.from({ length: 10 }, (_, d) => {
+        const img = new Image();
+        img.src = 'images/battle/digit_' + d + '.png';
+        return img;
+    });
+
+    function digitsHtml(value) {
+        return String(Math.max(value | 0, 0)).split('').map((d) => '<img class="bh-digit" src="' + digitImages[d].src + '">').join('');
+    }
+
+    function sumRow(label, value, cls) {
+        return '<div class="bh-sum-row"><span class="bh-sum-label">' + label + '</span>' +
+            '<span class="bh-sum-value' + cls + '">' + digitsHtml(value) + '</span></div>';
+    }
+
     const api = {
+        numbers(list) {
+            const box = el('bh-numbers');
+            if (!box) return;
+            const kept = {};
+            let changed = false;
+            const left = toStage(0, window.innerWidth, STAGE_W);
+            const right = toStage(1, window.innerWidth, STAGE_W);
+            list.forEach((n) => {
+                let node = numberNodes[n.id];
+                if (!node) {
+                    node = document.createElement('div');
+                    node.className = 'bh-number';
+                    node.innerHTML = digitsHtml(n.value);
+                    box.appendChild(node);
+                    changed = true;
+                }
+                kept[n.id] = node;
+                const top = toStage(n.y, window.innerHeight, STAGE_H);
+                const height = toStage(n.y + n.h, window.innerHeight, STAGE_H) - top;
+                const half = String(n.value).length * height * 0.45 + EDGE;   // um dígito tem ~0,9 da altura de largura
+                const x = clamp(toStage(n.x, window.innerWidth, STAGE_W), left + half, right - half);
+                node.style.transform = 'translate(' + x.toFixed(1) + 'px,' + top.toFixed(1) + 'px) scale(' + (height / DIGIT_H).toFixed(3) + ')';
+            });
+            Object.keys(numberNodes).forEach((id) => {
+                if (!kept[id]) {
+                    numberNodes[id].remove();
+                    changed = true;
+                }
+            });
+            numberNodes = kept;
+            if (changed) repaint();
+        },
+
+        summary(data) {
+            const box = el('bh-summary');
+            if (!box) return;
+            clearTimeout(summaryTimer);
+            box.innerHTML = data.hits > 1
+                ? sumRow('HIT', data.hits, ' count') + sumRow('TOTAL', data.damage, '')
+                : sumRow('DAMAGE', data.damage, '');
+            box.className = 'active';
+            repaint();
+        },
+
+        hp(data) {
+            const box = el('bh-hp');
+            if (!box) return;
+            const start = hpPanel && hpPanel.slot === data.slot ? hpPanel.shown : data.from | 0;
+            const target = data.hp | 0;
+            const max = data.maxhp | 0;
+            // Um objeto novo por chamada: a descida do golpe anterior vê que não é mais a dela e para
+            const panel = { slot: data.slot, shown: start };
+            hpPanel = panel;
+            box.innerHTML = '<div class="bh-hp-top"><span>' + esc(data.name) + '</span>' +
+                '<span><span class="cur"></span> / ' + max + '</span></div>' +
+                '<div class="bar-track"><div class="bar-fill hp"></div></div>';
+            box.classList.add('active');
+            drawHp(box, start, max);
+            repaint();
+            if (start === target) return;
+            // setTimeout e não requestAnimationFrame: no jogo ele para no quadro em que o número não muda (ARCHITECTURE.md, regra 2)
+            const t0 = Date.now();
+            const step = () => {
+                if (hpPanel !== panel) return;
+                const p = Math.min((Date.now() - t0) / HP_DRAIN_MS, 1);
+                panel.shown = Math.round(start + (target - start) * p);
+                drawHp(box, panel.shown, max);
+                if (p < 1) setTimeout(step, 16);
+                else repaint();
+            };
+            step();
+        },
+
+        art(data) {
+            const box = el('bh-art');
+            if (!box) return;
+            clearTimeout(bannerTimer);
+            box.innerHTML = '';
+            if (data && data.name) {
+                box.innerHTML = '<div class="bh-art-name">' + esc(data.name) + '</div>';
+            } else if (data && data.banner) {
+                box.innerHTML = BANNER_LAYERS.map((l) => '<div class="bh-art-layer" style="opacity:' + l.opacity + '">' +
+                    '<img src="images/battle/art_' + data.banner + '.png"><img src="images/battle/art_arts.png"></div>').join('');
+                const layers = Array.from(box.children);
+                const t0 = Date.now();
+                // setTimeout pelo mesmo motivo do HP
+                const step = () => {
+                    const level = Math.min((Date.now() - t0) * 0.06 * 8, 0xF0);
+                    BANNER_LAYERS.forEach((l, i) => {
+                        const left = 480 - Math.min(level - l.offset + 0x30, 0xF0) * 2;   // quanto falta da viagem
+                        const high = 1 + left * 0.7 / 34;
+                        layers[i].style.display = level < l.gate ? '' : 'none';
+                        layers[i].children[0].style.transform = 'scale(' + (1 + left / BANNER_WIDTH[data.banner]).toFixed(3) + ',' + high.toFixed(3) + ')';
+                        layers[i].children[1].style.transform = 'scale(' + (1 + left / BANNER_WIDTH.arts).toFixed(3) + ',' + high.toFixed(3) + ')';
+                    });
+                    if (level < 0xF0) bannerTimer = setTimeout(step, 16);
+                    else repaint();
+                };
+                step();
+            }
+            repaint();
+        },
+
+        combatHide() {
+            hpPanel = null;
+            const hp = el('bh-hp');
+            if (hp) {
+                hp.innerHTML = '';
+                hp.classList.remove('active');
+            }
+            const box = el('bh-summary');
+            if (box && box.classList.contains('active')) {
+                box.classList.add('leaving');
+                clearTimeout(summaryTimer);
+                summaryTimer = setTimeout(() => {
+                    box.innerHTML = '';
+                    box.className = '';
+                    repaint();
+                }, SUMMARY_OUT_MS);
+            }
+            repaint();
+        },
+
         intro(data) {
             const names = el('bh-names');
             const line = el('bh-line');
@@ -14052,6 +14411,37 @@ window.JRPGBattleHUD = (function () {
         reset() {
             api.introHide();
             api.resultsHide();
+            api.combatHide();
+            api.numbers([]);
+            api.art(null);
+        },
+
+        /**
+         * Só para ver no Chrome: JRPGBattleHUD.previewCombat(), o Vahn leva 5 golpes, o resumo entra e depois sai. Os números seguem
+         * a conta do C++ com uma câmera parada (0,55 linha de 240 por unidade do mundo, a do original num golpe de perto).
+         */
+        previewCombat() {
+            const hp = (now) => api.hp({ slot: 0, name: 'Vahn', hp: now, maxhp: 397, from: 397 });
+            hp(397);
+            const flying = [];
+            const t0 = Date.now();
+            const tick = () => {
+                const now = Date.now();
+                api.numbers(flying.map((n) => ({ n, age: Math.floor((now - n.t) * 0.06) })).filter((f) => f.age < 37).map((f) => {
+                    const cell = Math.min(2.2 * (f.age + 1), 24);
+                    return { id: f.n.id, value: 72, x: 0.6, y: Math.max(150 - 13.2 * f.age - cell / 2, 32) / 240, h: cell / 240 };
+                }));
+                if (now - t0 < 4000) setTimeout(tick, 16);
+            };
+            tick();
+            for (let i = 1; i <= 5; i++) {
+                setTimeout(() => {
+                    flying.push({ id: i, t: Date.now() });
+                    hp(397 - i * 72);
+                }, i * 500);
+            }
+            setTimeout(() => api.summary({ hits: 5, damage: 360 }), 3000);
+            setTimeout(() => api.combatHide(), 5000);
         },
 
         /** Só para ver no Chrome: JRPGBattleHUD.preview() */
@@ -14088,8 +14478,8 @@ window.JRPGBattleHUD = (function () {
 //
 // C++ → JS
 //   JRPGMuscleDome.open({courses, fighters, lang, intro})
-//       courses:  [{key, name?, rounds, stars, kind, level?}]   kind: '' | 'boss' | 'custom' (custom: apagada, não escolhível)
-//                 level: número, ou {vahn: 12, noa: 11, gala: 13} por lutador; só aparece na placa do lutador
+//       courses:  [{key, name?, rounds, stars, kind, bonus?}]   kind: '' | 'boss' | 'infinity' (infinity: em breve, seleciona mas não entra)
+//                 bonus: o reforço em %, número ou {vahn: 80, noa: 95, gala: 65} por lutador: o selo da placa do lutador
 //       fighters: [{key, name?}] (padrão Vahn, Noa, Gala; a foto é images/<key>.png)
 //       lang:     código do idioma salvo ('en', 'pt'...); intro: false = direto nas placas, sem o Welcome
 //       ranks:    [{course, fighter, points, time?, hits?, name?, mine?}] (course e fighter são keys; time = ms das lutas
@@ -14113,7 +14503,7 @@ window.JRPGBattleHUD = (function () {
 //   'language', código          o jogador trocou o idioma nas opções: salvar
 //
 // Ranking: por enquanto só local (o jogador e seus lutadores); quando houver multiplayer, online. Aba Geral primeiro
-// (todos os cursos, mais pontos no topo), depois uma por curso; cursos 'custom' não entram.
+// (todos os cursos, mais pontos no topo), depois uma por curso; o 'infinity' ainda não entra.
 //
 // Entrada: só pelas ações semânticas do handleUIInput (o C++ traduz teclado e controle, com os remaps).
 // Textos: src/lang/muscledome.<código>.js, um arquivo por idioma. Sons: Next / Select / Cancel e os SFX/VO_MD_*.
@@ -14132,13 +14522,13 @@ window.JRPGMuscleDome = (function () {
         gala: [['atk', 1], ['hp', 1], ['spd', -1]],
     };
     const DEFAULT_FIGHTERS = [{ key: 'vahn' }, { key: 'noa' }, { key: 'gala' }];
-    // Só para o preview: os levels e bônus achados pelo Extras/muscle_dome_sim.py (parte 7 do MUSCLE_DOME.md)
+    // Só para o preview: os bônus achados pelo Extras/muscle_dome_sim.py (parte 7 do MUSCLE_DOME.md)
     const PREVIEW_COURSES = [
-        { key: 'beginner', rounds: 8, stars: 1, kind: '', level: { vahn: 44, noa: 43, gala: 41 } },
-        { key: 'expert', rounds: 8, stars: 2, kind: '', level: { vahn: 44, noa: 43, gala: 42 } },
-        { key: 'master', rounds: 13, stars: 3, kind: '', level: { vahn: 143, noa: 174, gala: 133 } },
-        { key: 'boss', rounds: 15, stars: 0, kind: 'boss', level: 300, bonus: { vahn: 80, noa: 95, gala: 65 } },
-        { key: 'custom', rounds: 8, stars: 0, kind: 'custom' },
+        { key: 'beginner', rounds: 8, stars: 1, kind: '' },
+        { key: 'expert', rounds: 8, stars: 2, kind: '' },
+        { key: 'master', rounds: 13, stars: 3, kind: '' },
+        { key: 'boss', rounds: 15, stars: 0, kind: 'boss', bonus: { vahn: 80, noa: 95, gala: 65 } },
+        { key: 'infinity', rounds: 1, stars: 0, kind: 'infinity' },
     ];
     // Só para o preview: pontuações inventadas na escala da pontuação própria (parte 7) para ver o painel cheio
     const PREVIEW_RANKS = [
@@ -14151,7 +14541,7 @@ window.JRPGMuscleDome = (function () {
         { course: 'master', fighter: 'noa', points: 146456, time: 1067200, hits: 18, name: 'Meta' },
         { course: 'boss', fighter: 'noa', points: 399041, time: 1502330, hits: 18, name: 'WWWWWWWWWWWW' },
         { course: 'boss', fighter: 'gala', points: 397536, time: 3725010, hits: 13, name: 'Muscle_Dome1' },
-        { course: 'custom', fighter: 'vahn', points: 99999 },
+        { course: 'infinity', fighter: 'vahn', points: 99999 },
     ];
     const PREVIEW_MULT = { beginner: 1, expert: 2, master: 4, boss: 8 };
     const ROW_ITEMS = [{ id: 'multiplayer', off: true }, { id: 'rankings' }, { id: 'options' }];
@@ -14585,17 +14975,23 @@ window.JRPGMuscleDome = (function () {
     }
 
     // ---------- Cursos ----------
-    // Custom: placeholder da customização completa (nível, inimigos...); até lá a placa não é escolhível
-    const isOff = (c) => c.kind === 'custom';
+    // Infinity: por enquanto só a placa. Dá para selecionar (a aura acende), mas o modo ainda não existe: não entra
+    const isSoon = (c) => c.kind === 'infinity';
     const courseName = (c) => c.name || T('course_' + c.key);
 
     // O selo leva o relevo em cópias do próprio ícone (o drop-shadow de antes custava um quadro inteiro no Ultralight)
     const mark = (id) => `<svg><use class="md-mk-sh" href="#${id}" transform="translate(1.5 3.5)"/>` +
         `<use class="md-mk-sh" href="#${id}" transform="translate(1 3)"/><use class="md-mk-dk" href="#${id}" transform="translate(0 2)"/>` +
         `<use class="md-mk-hi" href="#${id}" transform="translate(0 -1)"/><use href="#${id}"/></svg>`;
+    // O infinito: o relevo por trás, a fita em degradê, dois fios de luz soltos e a estrela no cruzamento
+    const INFINITY = '<svg viewBox="0 0 48 24"><use class="md-inf-sh" href="#md-i-inf" transform="translate(1 2.4)"/>' +
+        '<use class="md-inf-dk" href="#md-i-inf"/><use class="md-inf-body" href="#md-i-inf"/>' +
+        '<use class="md-inf-wire" href="#md-i-inf" transform="translate(24 12) scale(1.09 1.16) rotate(-3) translate(-24 -12)"/>' +
+        '<use class="md-inf-wire md-b" href="#md-i-inf" transform="translate(24 12) scale(0.95 0.86) rotate(3) translate(-24 -12)"/>' +
+        '<path class="md-inf-star" d="M24 4.5l1.3 6.2 6.2 1.3-6.2 1.3L24 19.5l-1.3-6.2-6.2-1.3 6.2-1.3z"/></svg>';
     function markHtml(c) {
         if (c.kind === 'boss') return mark('md-i-skull');
-        if (c.kind === 'custom') return mark('md-i-gear');
+        if (c.kind === 'infinity') return INFINITY;
         return mark('md-i-star').repeat(Math.max(1, c.stars || 1));
     }
 
@@ -14605,19 +15001,25 @@ window.JRPGMuscleDome = (function () {
     // fagulhas subindo. O ruído e o truque do ponto lido (que entra no card pelo ruído) vêm do AnimeAura.ush; a silhueta
     // é o retângulo arredondado do card. A borda incandescente e a brasa por dentro são CSS (.md-face).
     // O canvas fica POR CIMA do card: o fogo cobre uma faixa rasgada nas bordas (até INSET px para dentro) e o
-    // centro continua à mostra. Só anima com o Boss selecionado.
+    // centro continua à mostra. Só anima com a placa selecionada.
+    // A do Infinity não é fogo: fios finos de luz saem de baixo, sobem ondulando pelos dois lados e se encontram em cima, rente à
+    // borda, magenta por dentro e azul por fora, com estrelas subindo (strandField).
     const PLATE_W = 146, PLATE_H = 182, PLATE_R = 14;     // .md-plate no CSS
     const AURA_BOX = { l: 24, r: 24, t: 46, b: 20 };       // folga em volta do card (px do palco) = .md-aura no CSS
     const AURA_RES = 1.25;                                 // pixels do canvas por pixel do palco (o palco é ampliado ~2x)
     // O fogo vem pronto de uma folha de quadros (images/muscledome/md_aura.png, gerada por bakeAura): calcular o ruído
     // no jogo custava ~100 ms por quadro no JS do Ultralight (no Chrome, ~10), e travava a UI com o Boss selecionado
-    const AURA_FRAMES = 32, AURA_COLS = 8, AURA_FPS = 20;  // 1,6 s de loop
-    const auraSheet = new Image();
-    auraSheet.src = 'images/muscledome/md_aura.png';
+    const AURA_COLS = 8, AURA_FPS = 20;  // quadros por linha da folha; quantos quadros: o frames da AURAS
     const INSET = 18;                                      // até onde o fogo entra no card (px do palco)
     // size = raio da chama (px do palco); out/up = quanto a língua sai da borda e quanto puxa para cima
     const AU = { size: 12, out: 0.95, up: 1.15, speed: 3.0, scale: 3.0, softness: 0.12, halo: 0.5 };
+    const sheetOf = (name) => { const img = new Image(); img.src = `images/muscledome/${name}.png`; return img; };
+    const AURAS = {
+        boss: { sheet: sheetOf('md_aura'), frames: 32 },
+        infinity: { sheet: sheetOf('md_aura_infinity'), frames: 48, stars: true },
+    };
     const AU_CORE = [255, 226, 120], AU_MAIN = [255, 128, 16], AU_TIP = [200, 30, 6], AU_HALO = [255, 80, 8];
+    const IRIS = [[255, 40, 150], [255, 70, 215], [150, 70, 255], [60, 110, 255], [70, 215, 255]];   // Infinity: de dentro para fora
     const SPARKS = 22;                                     // fagulhas vivas ao mesmo tempo
     const AURA = '<div class="md-face"></div><div class="md-aura"><canvas></canvas></div>';
 
@@ -14648,7 +15050,14 @@ window.JRPGMuscleDome = (function () {
     const sat = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
     const smooth = (e0, e1, v) => { const k = sat((v - e0) / (e1 - e0)); return k * k * (3 - 2 * k); };
 
-    let auraCanvas = null, auraCtx = null, auraTimer = 0, auraMs = 0, auraLast = 0;
+    // A cor da paleta em h (0 a 1)
+    function irisAt(h) {
+        const x = sat(h) * (IRIS.length - 1), i = Math.min(Math.floor(x), IRIS.length - 2), k = x - i;
+        const a = IRIS[i], b = IRIS[i + 1];
+        return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+    }
+
+    let aura = AURAS.boss, auraCanvas = null, auraCtx = null, auraTimer = 0, auraMs = 0, auraLast = 0;
     const auraT0 = Date.now();
     const sparks = [];
 
@@ -14657,14 +15066,15 @@ window.JRPGMuscleDome = (function () {
             auraCanvas.parentNode.parentNode.classList.contains('md-sel');
     }
 
-    // Liga o laço se o Boss acabou de ser selecionado (chamado a cada mudança de seleção)
+    // Liga o laço se uma placa com aura acabou de ser selecionada (chamado a cada mudança de seleção)
     function auraUpdate() {
-        const boss = plates.filter((p) => p.classList.contains('md-boss'))[0];
-        const cv = boss ? boss.querySelector('.md-aura canvas') : null;
+        const cv = plates.map((p) => (p.classList.contains('md-sel') ? p.querySelector('.md-aura canvas') : null)).filter(Boolean)[0] || null;
         if (cv !== auraCanvas) {
             auraCanvas = cv;
             auraCtx = null;
             if (cv) {
+                aura = AURAS[courses[sel].kind];
+                sparks.length = 0;
                 cv.width = Math.round((PLATE_W + AURA_BOX.l + AURA_BOX.r) * AURA_RES);
                 cv.height = Math.round((PLATE_H + AURA_BOX.t + AURA_BOX.b) * AURA_RES);
                 auraCtx = cv.getContext('2d');
@@ -14675,6 +15085,17 @@ window.JRPGMuscleDome = (function () {
 
     // Fagulha nova: nasce na borda de cima ou nos lados (mais em cima) e sobe balançando
     function newSpark(sp) {
+        if (aura.stars) {
+            // estrela do Infinity: nasce nos lados (ou na borda de cima) e sobe devagar com os fios
+            const top = Math.random() < 0.4, side = Math.random() < 0.5 ? 0 : 1;
+            sp.x = AURA_BOX.l + (top ? Math.random() * PLATE_W : side * PLATE_W + (side ? 1 : -1) * (Math.random() * 16 - 3));
+            sp.y = AURA_BOX.t + (top ? Math.random() * 4 : (0.15 + 0.85 * Math.random()) * PLATE_H);
+            sp.vx = 0;
+            sp.vy = -(16 + Math.random() * 26);
+            sp.life = sp.max = 0.7 + Math.random() * 1.1;
+            sp.ph = Math.random() * 6.28;
+            return;
+        }
         const top = Math.random() < 0.6;
         const side = Math.random() < 0.5 ? 0 : 1;
         sp.x = AURA_BOX.l + (top ? Math.random() * PLATE_W : side * PLATE_W + (side ? 4 : -4));
@@ -14752,11 +15173,69 @@ window.JRPGMuscleDome = (function () {
         }
     }
 
-    // Gera a folha de quadros do fogo (md_aura.png): AURA_FRAMES quadros que fecham em loop — cada um mistura o fogo
+    // Um quadro dos fios do Infinity, t de 0 a 1 no loop (cada onda anda um número inteiro de voltas, então fecha sozinho).
+    // Cada pixel vira (a, d): o caminho pela borda desde o meio de baixo até o meio de cima, igual dos dois lados, e a distância da
+    // borda; os fios são ondas de d que correm por a: sobem pelos lados e se encontram em cima
+    const STRANDS = [];
+    for (let k = 0; k < 18; k++) {
+        const r = (n) => HASH[k * 37 + n * 101 + 5], out = k / 17;
+        STRANDS.push({ base: -4 + out * 13, amp: 2.5 + r(1) * 4.5, f: 1.1 + r(2) * 1.5, n: r(3) < 0.6 ? 1 : 2, ph: r(4) * 6.28, skew: (r(5) - 0.5) * 7,
+            pf: 1 + r(6) * 1.4, pp: r(7) * 6.28, w: 0.3 + 0.55 * r(8), color: sat(out + (r(9) - 0.5) * 0.35) });
+    }
+    STRANDS.forEach((l) => (l.rgb = irisAt(l.color)));
+    function strandField(t, img) {
+        const TAU = Math.PI * 2;
+        const cw = img.width, ch = img.height, px = img.data;
+        const W = PLATE_W + AURA_BOX.l + AURA_BOX.r, H = PLATE_H + AURA_BOX.t + AURA_BOX.b;
+        const hx = PLATE_W / 2 - PLATE_R, hy = PLATE_H / 2 - PLATE_R, arc = Math.PI / 2 * PLATE_R;
+        const L = 2 * (hx + arc + hy);
+        for (let j = 0, o = 0; j < ch; j++) {
+            for (let i = 0; i < cw; i++, o += 4) {
+                const sx = (i + 0.5) * W / cw, sy = (j + 0.5) * H / ch;
+                const rx = sx - AURA_BOX.l - PLATE_W / 2, ry = sy - AURA_BOX.t - PLATE_H / 2;
+                const qx = Math.abs(rx) - hx, qy = Math.abs(ry) - hy;
+                px[o + 3] = 0;
+                let a, d;
+                if (qy > 0 && qx > 0) { a = hx + Math.atan2(qx, qy) * PLATE_R; d = Math.sqrt(qx * qx + qy * qy) - PLATE_R; }
+                else if (qy > qx) { a = hx + qx; d = qy - PLATE_R; }
+                else { a = hx + arc - qy; d = qx - PLATE_R; }
+                if (d < -INSET) continue;
+                if (ry < 0) a = L - a;                                      // a metade de cima espelha a de baixo
+                let r = 0, g = 0, b = 0;
+                // a onda chega deitada no meio de cima e no de baixo: os dois lados se emendam sem bico
+                const m = a / L, E = 0.14, flat = Math.min(1, m / E, (1 - m) / E);
+                const u = m < E ? m * m / (2 * E) : m > 1 - E ? 1 - E - (1 - m) * (1 - m) / (2 * E) : m - E / 2;
+                const side = rx < 0 ? -1 : 1, lean = side * 0.6 * Math.sin(Math.PI * m);
+                for (let k = 0; k < STRANDS.length; k++) {
+                    const l = STRANDS[k], w = TAU * (l.f * u - l.n * t) + l.ph;
+                    const off = l.base + l.skew * lean + l.amp * Math.sin(w), slope = l.amp * Math.cos(w) * TAU * l.f / L * flat;
+                    const dd = Math.abs(d - off) / Math.sqrt(1 + slope * slope);
+                    if (dd > 14) continue;
+                    // pulsos de luz que correm pelo fio
+                    const v = l.w * (0.3 + 0.9 * Math.pow(0.5 + 0.5 * Math.cos(TAU * (l.pf * u - l.n * t) + l.pp), 3));
+                    const line = Math.exp(-dd * dd / 0.55), tint = v * (line * 0.8 + Math.exp(-dd / 2.6) * 0.26), white = 255 * v * line * 0.16;
+                    r += l.rgb[0] * tint + white; g += l.rgb[1] * tint + white; b += l.rgb[2] * tint + white;
+                }
+                const win = smooth(0, 8, Math.min(sx, W - sx, sy, H - sy)) * smooth(-INSET, -INSET + 8, d);
+                r *= win; g *= win; b *= win;
+                // soma de luz num canvas de mistura normal: o alfa é o canal mais forte
+                const A = Math.min(255, Math.max(r, g, b));
+                if (A < 3) continue;
+                px[o] = Math.min(255, r) * 255 / A;
+                px[o + 1] = Math.min(255, g) * 255 / A;
+                px[o + 2] = Math.min(255, b) * 255 / A;
+                px[o + 3] = A;
+            }
+        }
+    }
+
+    // Gera a folha de quadros da aura: md_aura.png (bakeAura()) ou md_aura_infinity.png (bakeAura('infinity'), cujo loop já fecha
+    // sozinho, na resolução do canvas porque os fios são finos). O fogo fecha em loop assim: cada quadro mistura o fogo
     // de agora com o de um ciclo antes, na proporção de onde está no ciclo. Ferramenta: roda no Chrome
     // (JRPGMuscleDome.bakeAura()), nunca no jogo, onde o JS é lento demais para isso
-    function bakeAura() {
-        const fw = PLATE_W + AURA_BOX.l + AURA_BOX.r, fh = PLATE_H + AURA_BOX.t + AURA_BOX.b;
+    function bakeAura(kind) {
+        const AURA_FRAMES = AURAS[kind || 'boss'].frames, res = kind === 'infinity' ? AURA_RES : 1;
+        const fw = Math.round((PLATE_W + AURA_BOX.l + AURA_BOX.r) * res), fh = Math.round((PLATE_H + AURA_BOX.t + AURA_BOX.b) * res);
         const rows = Math.ceil(AURA_FRAMES / AURA_COLS);
         const sheet = document.createElement('canvas');
         sheet.width = fw * AURA_COLS;
@@ -14766,6 +15245,11 @@ window.JRPGMuscleDome = (function () {
         const L = AURA_FRAMES / AURA_FPS * AU.speed;
         for (let f = 0; f < AURA_FRAMES; f++) {
             const t = f / AURA_FRAMES * L, w = f / AURA_FRAMES;
+            if (kind === 'infinity') {
+                strandField(w, out);
+                sc.putImageData(out, (f % AURA_COLS) * fw, Math.floor(f / AURA_COLS) * fh);
+                continue;
+            }
             fireField(t, a);
             fireField(t - L, b);
             const pa = a.data, pb = b.data, po = out.data;
@@ -14782,7 +15266,7 @@ window.JRPGMuscleDome = (function () {
         return sheet.toDataURL('image/png');
     }
 
-    // No jogo o fogo só toca os quadros da folha (barato); as fagulhas continuam vivas por cima
+    // No jogo a aura só toca os quadros da folha (barato); as fagulhas (ou estrelas) continuam vivas por cima
     function drawAura() {
         auraTimer = 0;
         if (!auraOn()) return;
@@ -14790,6 +15274,7 @@ window.JRPGMuscleDome = (function () {
         auraLast = now;
         const t = (now - auraT0) / 1000 * AU.speed;
         const cw = auraCanvas.width, ch = auraCanvas.height;
+        const auraSheet = aura.sheet, AURA_FRAMES = aura.frames;
         auraCtx.clearRect(0, 0, cw, ch);
         if (auraSheet.complete && auraSheet.naturalWidth) {
             const fw = auraSheet.naturalWidth / AURA_COLS, fh = auraSheet.naturalHeight / Math.ceil(AURA_FRAMES / AURA_COLS);
@@ -14807,6 +15292,16 @@ window.JRPGMuscleDome = (function () {
             sp.x += (sp.vx + Math.sin(t * 2 + sp.ph) * 14) * dt;
             sp.y += sp.vy * dt;
             const k = sp.life / sp.max;
+            if (aura.stars) {
+                // uma estrela de quatro pontas que abre e fecha
+                const s = Math.sin(k * Math.PI), len = (3 + (i % 4) * 1.6) * s, x = sp.x / fx, y = sp.y / fy;
+                auraCtx.globalAlpha = s;
+                auraCtx.fillStyle = i % 3 === 0 ? '#ffc4f2' : i % 3 === 1 ? '#bdf4ff' : '#ffffff';
+                auraCtx.fillRect(x - len, y - 0.5, len * 2, 1);
+                auraCtx.fillRect(x - 0.5, y - len, 1, len * 2);
+                auraCtx.fillRect(x - 1, y - 1, 2, 2);
+                continue;
+            }
             auraCtx.globalAlpha = Math.min(1, k * 1.6);
             auraCtx.fillStyle = k > 0.5 ? '#fff0a0' : '#ff8a20';
             const sz = k > 0.6 ? 2 : 1.5;
@@ -14821,13 +15316,13 @@ window.JRPGMuscleDome = (function () {
         setFx(el('md-tag'), T('title'));
         const box = el('md-plates');
         box.innerHTML = courses.map((c) =>
-            `<div class="md-plate${c.kind ? ' md-' + c.kind : ''}${isOff(c) ? ' md-off' : ''}">${c.kind === 'boss' ? AURA : ''}<div class="md-brush"></div>` +
+            `<div class="md-plate${c.kind ? ' md-' + c.kind : ''}">${AURAS[c.kind] ? AURA : ''}<div class="md-brush"></div>` +
             `<div class="md-name"></div><div class="md-mark${c.kind ? ' md-big' : ''}">${markHtml(c)}</div>` +
             `<div class="md-count"></div></div>`).join('');
         plates = Array.from(box.children);
         plates.forEach((p, i) => {
             setArt(p.querySelector('.md-name'), courseName(courses[i]));
-            withNumber(p.querySelector('.md-count'), isOff(courses[i]) ? '' : 'rounds', courses[i].rounds);
+            withNumber(p.querySelector('.md-count'), isSoon(courses[i]) ? 'coming_soon' : 'rounds', courses[i].rounds);
         });
 
         const row = el('md-row');
@@ -14853,7 +15348,6 @@ window.JRPGMuscleDome = (function () {
     }
 
     function readyCourse() {
-        if (isOff(courses[sel])) sel = stepIn(courses, sel, 1, isOff);
         renderCourseSel();
         courseHint();
         phase = 'pick';
@@ -14867,10 +15361,6 @@ window.JRPGMuscleDome = (function () {
         stage.style.transitionDuration = '300ms';
         stage.style.opacity = '0';
         await wait(300);
-        if (section.classList.contains('md-dim')) {
-            section.classList.remove('md-dim');   // o escuro do game over some e a parede volta (0.6 s, no CSS)
-            await wait(600);
-        }
         if (myRun !== run) return;
         await cut('course', 0, () => fitNames(plates));
         if (myRun !== run) return;
@@ -14907,7 +15397,7 @@ window.JRPGMuscleDome = (function () {
     function courseInput(action) {
         if (focus === 'plates') {
             if (action === 'left' || action === 'right') {
-                const next = stepIn(courses, sel, action === 'left' ? -1 : 1, isOff);
+                const next = stepIn(courses, sel, action === 'left' ? -1 : 1, () => false);
                 if (next === sel) return;
                 sel = next;
             } else if (action === 'down') {
@@ -14915,7 +15405,9 @@ window.JRPGMuscleDome = (function () {
                 if (ROW_ITEMS[rowSel].off) rowSel = stepIn(ROW_ITEMS, rowSel, 1, (it) => it.off);
                 courseHint();
             } else {
-                if (action === 'confirm') confirmCourse();
+                if (action !== 'confirm') return;
+                if (isSoon(courses[sel])) playSound('Cancel');
+                else confirmCourse();
                 return;
             }
         } else {
@@ -14957,10 +15449,6 @@ window.JRPGMuscleDome = (function () {
         return v && typeof v === 'object' ? v[f.key] : v;
     }
 
-    function fighterLevel(f) {
-        return perFighter('level', f);
-    }
-
     // As plaquinhas do forte e do fraco: ícone + "+ATK" / "-HP" (ou "Equilibrado")
     function traitsHtml(f) {
         const list = f.traits || DEFAULT_TRAITS[f.key] || [];
@@ -14978,12 +15466,11 @@ window.JRPGMuscleDome = (function () {
         box.innerHTML = fighters.map((f) =>
             `<div class="md-plate md-fplate"><div class="md-portrait"><img src="images/${f.key}.png" alt=""></div>` +
             `<div class="md-bonus"><i></i><b></b></div>` +
-            `<div class="md-name"></div><div class="md-count"></div><div class="md-traits">${traitsHtml(f)}</div></div>`).join('');
+            `<div class="md-name"></div><div class="md-traits">${traitsHtml(f)}</div></div>`).join('');
         fplates = Array.from(box.children);
         fplates.forEach((p, i) => {
-            const f = fighters[i], lv = fighterLevel(f), bonus = perFighter('bonus', f);
+            const f = fighters[i], bonus = perFighter('bonus', f);
             setArt(p.querySelector('.md-name'), f.name || T('fighter_' + f.key));
-            withNumber(p.querySelector('.md-count'), lv ? 'level' : '', lv);
             // O reforço do curso (Master / Boss): um selo no canto do retrato
             const tag = p.querySelector('.md-bonus');
             tag.style.display = bonus ? '' : 'none';
@@ -15046,13 +15533,13 @@ window.JRPGMuscleDome = (function () {
 
     // ---------- Ranking ----------
     function rankTabs() {
-        return [{ key: '', name: T('ranks_all') }].concat(courses.filter((c) => !isOff(c)).map((c) => ({ key: c.key, name: courseName(c) })));
+        return [{ key: '', name: T('ranks_all') }].concat(courses.filter((c) => !isSoon(c)).map((c) => ({ key: c.key, name: courseName(c) })));
     }
 
     // A aba Geral junta todos os cursos que contam (o Livre fica fora mesmo se o C++ mandar)
     function rankList() {
         const key = rtabs[rtab].key;
-        const counts = (r) => courses.some((c) => c.key === r.course && !isOff(c));
+        const counts = (r) => courses.some((c) => c.key === r.course && !isSoon(c));
         // Desempate: menos tempo; sem tempo vai depois; o resto fica na ordem recebida (a mais antiga primeiro)
         const t = (r) => (r.time > 0 ? r.time : Infinity);
         return ranks.filter((r) => (key ? r.course === key : counts(r)))
@@ -15093,7 +15580,7 @@ window.JRPGMuscleDome = (function () {
         return h ? `${h}:${two(m)}:${two(r)}` : `${m}:${two(r)}`;
     }
 
-    // Um texto traduzido com o número ({n}) num <b> à parte, para ele ter a fonte dos números ("LV <b>44</b>")
+    // Um texto traduzido com o número ({n}) num <b> à parte, para ele ter a fonte dos números ("<b>8</b> Rounds")
     function withNumber(node, key, n) {
         node.textContent = '';
         if (!key) return;
@@ -15323,7 +15810,7 @@ window.JRPGMuscleDome = (function () {
     function release() {
         run++;
         phase = 'closed';
-        section.classList.remove('active', 'md-dim');
+        section.classList.remove('active');
         show(null);
         setHint('', null);
         UIState.set('hud_only');
@@ -15550,7 +16037,7 @@ window.JRPGMuscleDome = (function () {
             send('clear_done');
         },
 
-        // Derrota: GAME OVER na parede escurecida, depois o C++ chama menu()
+        // Derrota: GAME OVER na parede, depois o C++ chama menu()
         async gameOver() {
             if (!ensureOpen()) return;
             const myRun = ++run;
@@ -15559,7 +16046,6 @@ window.JRPGMuscleDome = (function () {
             setHint('', null);
             clearScreen(screens.over);
             setFx(el('md-over-tag'), T('game_over'));
-            section.classList.add('md-dim');
             await cut('over', 300);
             await wait(300);
             if (myRun !== run) return;
@@ -15619,7 +16105,7 @@ window.JRPGMuscleDome = (function () {
             api.open({ ranks: list, me });
         },
 
-        // Quanto custou o último quadro da aura do Boss (ms), para conferir no Ultralight
+        // Quanto custou o último quadro da aura (ms), para conferir no Ultralight
         auraCost() { return auraMs; },
         bakeAura,
 
@@ -15632,7 +16118,7 @@ window.JRPGMuscleDome = (function () {
             run++;
             phase = 'closed';
             previewMode = false;
-            section.classList.remove('active', 'md-dim');
+            section.classList.remove('active');
             show(null);
             setHint('', null);
             Object.keys(screens).forEach((k) => clearScreen(screens[k]));

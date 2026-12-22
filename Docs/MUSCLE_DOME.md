@@ -15,7 +15,7 @@ Status key: **Done** / **In progress** / **Open**.
 
 1. The build opens on the Muscle Dome map. **Welcome to the Muscle Dome!** slams in over black, the black fades out with
    it, and the camera is on the wall.
-2. The course plates come in (Beginner, Expert, Master, Boss; Custom is shown dimmed and cannot be picked). Under them,
+2. The course plates come in (Beginner, Expert, Master, Boss; Infinity can be selected but not entered yet). Under them,
    a row with **Multiplayer — Coming soon** (grey, not usable), **Rankings** and **Options** (language, for now).
 3. After the course, the **character** is picked: Vahn, Noa or Gala. The fight is solo, like the original. The pick
    becomes the only party member, at the level set for that course.
@@ -77,7 +77,7 @@ implemented in the fight yet; equipment is, but there is no menu to equip it, so
   21:9, no background (the camera on the wall is the background). The contract is in
   [WEBUI_API.md](Guides/WEBUI_API.md#muscle-dome).
 - Input only through `handleUIInput` (keyboard locally in the JS, gamepad translated by the C++), so the remaps apply.
-- Custom is dimmed and skipped until the full customization exists. FIGHT! only on round 1.
+- Infinity is a plate only ("Coming soon"): it can be selected, and confirm just plays Cancel. FIGHT! only on round 1.
 - The sounds are in `Content/UI/SFX`: `SFX_MD_Hit`, `VO_MD_Welcome`, `VO_MD_Round_01..16`, `VO_MD_Fight`.
 - Fonts Anton, Bungee and Kaushan Script; textures in `WebUI/images/muscledome/`.
 - Tested in Chrome only. Ultralight still has to show the text fills and the stacked shadows (part 3).
@@ -139,15 +139,16 @@ The code is in; nothing has been compiled or played yet (one plugin build for th
 - **`AJRPGMuscleDome`** (`Source/.../MuscleDome/`), placed in the mode's map. Opens the menu on play (`bOpenOnBeginPlay`,
   `OpenMenu`) and drives each run: `'start'` → round card → fight → tally → next round → course clear or game over →
   menu. Every action from the JS is checked against the run's phase and the round number (rule 22); the rest is refused.
-  - `Courses`: key, kind, stars, waves file, score multiplier and par per fighter, level and bonus per fighter, `bRaiseStatCaps`. The
-    defaults are the four courses with the part 7 levels and bonuses, and Custom (dimmed).
+  - `Courses`: key, kind, stars, waves file, score multiplier and par per fighter, a level per round (`RoundLevels`) and a bonus per fighter, `bRaiseStatCaps`. The
+    defaults are the four courses with the part 7 levels and bonuses, and Infinity (plate only).
   - `Fighters` (Vahn, Noa, Gala), `RaSeruLevel` (1, as the simulator), `Waves` / `Arena` / `BattleMusic`, `AfterFightDelay`.
   - The fights run on an `AJRPGBattleWaves`: the one in `Waves` (with `bAutoStart` off) or one it spawns.
 - **The fighter**: the story party is kept at the start of the run and comes back at its end (also when play stops mid-run),
   with the level cap and the stat caps. During the run the party is the fighter alone, rebuilt from `DT_Characters` up
-  to the course level (`SetMaxLevel` past 99 when needed), with the course bonus on HP, ATK, UDF, LDF and SPD; Master
+  to the round's level (`SetMaxLevel` past 99 when needed), with the course bonus on HP, ATK, UDF, LDF and SPD; Master
   and Boss raise the caps to HP 99999 and 9999 for the rest (AGL stays 280). No equipment, every Art of the hero, the
-  Ra-Seru at level 1, full HP and MP, no AP.
+  Ra-Seru at level 1, full HP and MP, no AP. After a won round `SetFighterForRound` puts it on the next round's level: the % of HP
+  and MP, the AP and the conditions stay, and the recovery rows are then a % of the new max.
 - **Between rounds** (the original's `FUN_801D1184`): the round, turns and outcome rows heal the fighter, the round's points
   (our own score, part 7) add up. Turns = the battle's round count. The outcome index (`[8, 12, 4, 2]`) is not decoded in the RE yet: every win
   uses 8%.
@@ -175,13 +176,13 @@ To check after the build:
 
 ### Part 4 — WebUI: character pick, tally, final score, game over · **Done**
 
-- **Character pick** after the course: three plates with the portrait (grey until picked), the name and the course
-  level (`level` of the course: one number, or one per fighter). Cancel goes back to the plates.
+- **Character pick** after the course: three plates with the portrait (grey until picked), the name, the course's
+  bonus seal and the fighter's strong / weak points (no level: it changes every round). Cancel goes back to the plates.
 - **Tally** after each won round: the three HP rows (round, turns, outcome) count up and fill the HP bar (capped at the
   max), then the round's points and the running total. Confirm speeds it up. Sounds `SFX_MD_TallyCoin` per HP row and
   `SFX_MD_TallyCoinLast` on the points.
 - **Course clear**: the slam and the final score counting up.
-- **GAME OVER**: the wall darkens and the words slam in with `VO_MD_GameOver` (Baka Fighter's announcer).
+- **GAME OVER**: the words slam in on the wall, without a dark background, with `VO_MD_GameOver` (Baka Fighter's announcer).
 - Each screen ends by telling the C++ (`'tally_done'`, `'clear_done'`, `'gameover_done'`); the C++ answers with the
   next card or `menu()`. The round card closes the section itself before the fight (state `hud_only`), and the later
   screens reopen it. Contract: [WEBUI_API.md](Guides/WEBUI_API.md#muscle-dome).
@@ -193,7 +194,7 @@ To check after the build:
 - Under the plates: **Multiplayer** with a "Coming soon" tag (grey, skipped by the cursor), **Rankings** and
   **Options**. Down / up moves between the plates and the row.
 - **Rankings**: a scrap board with tabs, **All** first (every course, most points on top, with the course name) and then
-  one per course; Custom never counts. Each row is the place, the fighter's name and the points; six rows show, up / down
+  one per course; Infinity does not count yet. Each row is the place, the fighter's name and the points; six rows show, up / down
   scroll the rest, left / right or Q / E (LB / RB) change tab. Local only for now (this player's runs); online comes with
   multiplayer. The scores come from the C++ (`open({ranks})`, `setRanks()`), which keeps them in the save (part 3).
 - **Options**: a scrap board with **Language** (left / right cycles through the language files, applied at once) and
@@ -294,7 +295,7 @@ at 280). Past 99 the growth keeps its late-game rate. The simulator clamps to th
 
 Open: the battle HUD and status screens must show HP past 9999 (five digits) before this lands.
 
-**Chosen (2026-12-21)**, checked with 400 runs each:
+**First choice (2026-12-21), one level for the whole course; replaced by the round levels below:**
 
 | Course (target) | Vahn | Noa | Gala | Measured |
 |---|---|---|---|---|
@@ -303,9 +304,36 @@ Open: the battle HUD and status screens must show HP past 9999 (five digits) bef
 | Master (45%) | lv 143 | lv 174 | lv 133 | 50% / 42% / 45% |
 | Boss (25%) | lv 300 +80% | lv 300 +95% | lv 300 +65% | 29% / 27% / 22% |
 
+**First real runs (user, 2026-12-22, Vahn):** Beginner and Master cleared on the first try, Expert lost to Xain with about 1500 of his
+9511 HP left. The simulator matches the Master run (60% HP after Zora, 27% after Jette). A level that beats the last boss flattens
+everyone before: 6 of Beginner's 8 rounds and Master's first 6 ended in one turn.
+
+**A level per round (2026-12-22, `COURSE_SETUP` = `RoundLevels`).** Goal: no enemy falls in one turn (median 2 or more for the smart
+player), and the opponents stay untouched. A weak enemy in the middle of a course (Caruban, Aluru, Viguro) gets a lower level, so
+the level can go down; the UI never shows it.
+
+| Course | Vahn | Noa | Gala |
+|---|---|---|---|
+| Beginner | 2 3 5 17 22 30 31 45 | 1 3 5 19 22 31 30 42 | 3 4 3 18 22 30 31 43 |
+| Expert | 2 27 44 44 45 24 33 45 | 1 19 47 47 47 23 31 48 | 3 24 42 42 42 22 32 43 |
+| Master | 45 27 50 20 54 57 66 74 77 82 90 132 146 | 45 25 51 19 55 59 72 88 91 97 106 152 187 | 44 27 49 20 53 56 64 75 78 81 87 124 136 |
+| Boss | 10 14 28 34 42 50 56 60 61 62 64 90 130 185 278 | 10 13 26 31 40 48 54 58 59 60 62 86 135 195 287 | 10 16 28 34 44 52 57 61 62 63 65 92 135 190 283 |
+
+Simulated (Vahn / Noa / Gala; 300 runs, Master 150, Boss 100):
+
+| Course (target) | Smart player clears | Casual | Turns of a run | Fights ending in one turn (worst round) |
+|---|---|---|---|---|
+| Beginner (80%) | 79 / 78 / 81% | 11 / 10 / 30% | 30 / 24 / 34 | 8% (Noa, round 1) |
+| Expert (60%) | 61 / 62 / 57% | 7 / 17 / 7% | 24 / 19 / 24 | 6% (Noa, round 2) |
+| Master (40%) | 39 / 46 / 38% | 2 / 0 / 0% | 48 / 47 / 45 | 0% |
+| Boss (20%) | 27 / 26 / 23% | 0% | 48 / 46 / 50 | 0% |
+
+- High Gomboo at level 10 (the first idea) loses every fight; Noa's window there is one level wide (19: 6% end in one turn, 20: 26%).
+- The level goes up before the recovery. Healing on the old max instead left the fighter nearly dead at the boss (0% clear).
+
 Master and Boss raise the level cap and the stat caps for the run (HP 99999, the rest 9999; AGL stays 280). Almost every
 loss is to the course's last boss (Xain, Jette, Lapis): the rounds before are safe at these levels. The fighter pick shows
-the level, the bonus seal and each fighter's strong and weak points ([WEBUI_API.md](Guides/WEBUI_API.md#muscle-dome)).
+the bonus seal and each fighter's strong and weak points ([WEBUI_API.md](Guides/WEBUI_API.md#muscle-dome)).
 
 - With the waves in place, pick a starting level per course (per character if needed) and simulate fights to see the
   difficulty.
@@ -335,7 +363,7 @@ points = base × (100 + speed + health + no damage + style + hits) / 100
 Clearing the course adds `ClearBonus` (1000) × the multiplier × the HP left after the last fight. Every weight is a
 property on the actor (`Muscle Dome|Score`).
 
-- **Par**: the median turns of the smart player per round and fighter at the course levels (`--par` rebuilds them; they
+- **Par**: the median turns of the smart player per round and fighter at the round levels (`--par` rebuilds them; they
   live in the course's `Par`). Fast fights score well, but a fighter is never compared with another's pace.
 - **Hits per fighter**: Noa chains more hits per turn; over a fixed cap she ended 7% above the others in Master. Over her
   own cap the three medians are within 3%.
@@ -346,10 +374,10 @@ random, never saves AP for a Miracle and never uses Spirit), median points:
 
 | Course | Max | Vahn | Noa | Gala | Casual (median) |
 |---|---|---|---|---|---|
-| Beginner | 22240 | 14345 | 14652 | 14315 | ~13200 |
-| Expert | 44480 | 26056 | 27491 | 26433 | ~23500 |
-| Master | 218760 | 142329 | 146456 | 144901 | ~130000 (closes 0–2%) |
-| Boss | 574400 | 391556 | 394390 | 397536 | ~380000 (closes ≤ 1%) |
+| Beginner | 22240 | 11984 | 12933 | 11230 | ~10300 |
+| Expert | 44480 | 24044 | 25343 | 23656 | ~21000 |
+| Master | 218760 | 138075 | 140429 | 139178 | ~121000 (closes 0–2%) |
+| Boss | 574400 | 359514 | 365194 | 358810 | — (does not close) |
 
 Each course's range sits above the one before, so the **All** ranking orders by course first, then by how it was played.
 
@@ -427,10 +455,15 @@ Rules the Muscle Dome CSS follows now (15–20 ms per frame on every screen):
   box (the selected option became a solid orange bar): use `inset`.
 - **The Boss fire is a sprite sheet** (`images/muscledome/md_aura.png`, 32 frames that loop at 20 fps). It is made by
   `JRPGMuscleDome.bakeAura()` in Chrome from the same noise code; the sparks stay live on top. Re-bake after changing
-  `AU` or the plate size.
+  `AU` or the plate size. Infinity has its own aura, not fire: thin strands of light leave the bottom, climb both sides in waves and meet at the top,
+  always along the edge, magenta inside and blue outside, with stars rising (`strandField`, `md_aura_infinity.png`, 48 frames, `bakeAura('infinity')`).
 
 ## Decisions
 
+- 2026-12-22: an endless Infinity mode takes Custom's place on the menu. Only the plate exists for now.
+- 2026-12-22: a level per round instead of one per course, low where the enemy is weak, so that no enemy falls in one turn. The
+  opponents stay untouched. The fighter pick no longer shows the level. Targets for a good player: 80 / 60 / 40 / 20% (a course
+  should take a few tries). Idea for later, not built: a bonus for a player who keeps losing the same course.
 - 2026-12-21: no back / cancel on the menu; a cleared course goes back to the menu.
 - 2026-12-21: balance by buffing the fighter, never the opponents: a level per fighter and course, and for Master / Boss
   levels past 99 with raised caps (Boss adds a % bonus). Lapis stays as in the story. Targets 85 / 70 / 45 / 25%.
@@ -456,7 +489,7 @@ Rules the Muscle Dome CSS follows now (15–20 ms per frame on every screen):
 - 2026-12-21: cancel only steps back inside the menu (fighter → plates, options → plates), never out of it.
 - 2026-12-21: the ROUND / FIGHT! cards stay in English in every language, like the announcer.
 - 2026-12-21: a Rankings card between Multiplayer and Options. Local scores only (character name and points) until
-  multiplayer brings online ones; an All tab first, most points on top, then one tab per course; Custom does not count.
+  multiplayer brings online ones; an All tab first, most points on top, then one tab per course; Infinity does not count yet.
 - 2026-12-21: only a cleared course enters the ranking; a game over records nothing.
 - 2026-12-21: the Boss course is 15 story bosses (Caruban to Lapis, list in part 1); it is the hard course, with a
   red plate that catches fire when selected.

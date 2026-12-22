@@ -530,8 +530,10 @@ HEAL = None   # None = a recuperação original; um número = % do HP máximo de
 
 
 def run_course(data, kit, course, hero_key, level, rng, raseru_tier, spirit, detail=False, log=None):
-    """Rounds vencidos. log (uma lista) recebe um dict por round lutado: turns, hp (depois da luta), max, taken, kind, won."""
-    hero = make_hero(data, hero_key, level, rng, raseru_tier)
+    """Rounds vencidos. log (uma lista) recebe um dict por round lutado: turns, hp (depois da luta), max, taken, kind, won.
+    level: um número (fixo) ou uma lista, um por round (o último vale dali em diante)."""
+    levels = level if isinstance(level, (list, tuple)) else [level]
+    hero = make_hero(data, hero_key, levels[0], rng, raseru_tier)
     lineup = [w["enemies"][0]["key"] for w in json.load(open(WAVES / f"md_{course}.json", encoding="utf-8"))["waves"]]
     for rnd_i, key in enumerate(lineup, 1):
         enemy = make_enemy(data, key)
@@ -544,6 +546,12 @@ def run_course(data, kit, course, hero_key, level, rng, raseru_tier, spirit, det
             print(f"  R{rnd_i:2} {key:16} {'won ' if won else 'LOST'} turns {turns:2}  HP {hp0:5} -> {hero['HP']:5} / {hero['MaxHP']}")
         if not won:
             return rnd_i - 1
+        # O level do próximo round entra antes da recuperação: a % de HP fica, e a cura é sobre o máximo novo
+        now, then = (levels[min(i, len(levels) - 1)] for i in (rnd_i - 1, rnd_i))
+        if then != now and rnd_i < len(lineup):
+            old, hero = hero, make_hero(data, hero_key, then, rng, raseru_tier)
+            hero["AP"], hero["spirit_last"] = old["AP"], old["spirit_last"]
+            hero["HP"] = max(1, old["HP"] * hero["MaxHP"] // old["MaxHP"])
         mx = hero["MaxHP"]
         if HEAL is None:
             hero["HP"] = min(mx, hero["HP"] + rnd_i * 2 * mx // 100 + min(turns, 8) * mx // 100 + 8 * mx // 100)
@@ -554,12 +562,19 @@ def run_course(data, kit, course, hero_key, level, rng, raseru_tier, spirit, det
 
 # ------------------------------------------------------------------------------------------------------- pontuação
 
-# Os cursos como o AJRPGMuscleDome os monta (o construtor dele): nível e bônus por herói, tetos levantados
+# Os cursos como o AJRPGMuscleDome os monta (o construtor dele): nível de cada round e bônus por herói, tetos levantados
 COURSE_SETUP = {
-    "beginner": ({"Vahn": 44, "Noa": 43, "Gala": 41}, {}, False),
-    "expert": ({"Vahn": 44, "Noa": 43, "Gala": 42}, {}, False),
-    "master": ({"Vahn": 143, "Noa": 174, "Gala": 133}, {}, True),
-    "boss": ({"Vahn": 300, "Noa": 300, "Gala": 300}, {"Vahn": 80, "Noa": 95, "Gala": 65}, True),
+    "beginner": ({"Vahn": [2, 3, 5, 17, 22, 30, 31, 45], "Noa": [1, 3, 5, 19, 22, 31, 30, 42],
+                  "Gala": [3, 4, 3, 18, 22, 30, 31, 43]}, {}, False),
+    "expert": ({"Vahn": [2, 27, 44, 44, 45, 24, 33, 45], "Noa": [1, 19, 47, 47, 47, 23, 31, 48],
+                "Gala": [3, 24, 42, 42, 42, 22, 32, 43]}, {}, False),
+    "master": ({"Vahn": [45, 27, 50, 20, 54, 57, 66, 74, 77, 82, 90, 132, 146],
+                "Noa": [45, 25, 51, 19, 55, 59, 72, 88, 91, 97, 106, 152, 187],
+                "Gala": [44, 27, 49, 20, 53, 56, 64, 75, 78, 81, 87, 124, 136]}, {}, True),
+    "boss": ({"Vahn": [10, 14, 28, 34, 42, 50, 56, 60, 61, 62, 64, 90, 130, 185, 278],
+              "Noa": [10, 13, 26, 31, 40, 48, 54, 58, 59, 60, 62, 86, 135, 195, 287],
+              "Gala": [10, 16, 28, 34, 44, 52, 57, 61, 62, 63, 65, 92, 135, 190, 283]},
+             {"Vahn": 80, "Noa": 95, "Gala": 65}, True),
 }
 
 # A pontuação própria (o espelho de AJRPGMuscleDome::ScoreRound; mudou aqui, muda lá)
@@ -575,12 +590,18 @@ CLEAR_BONUS = 1000     # * SCORE_MULT * % do HP no fim do curso / 100
 
 # O par de turnos de cada round, por herói: a mediana do jogador esperto nos níveis acima (--par refaz)
 PAR = {
-    "beginner": {"Vahn": [1, 1, 1, 1, 1, 3, 1, 8], "Noa": [1, 1, 1, 1, 2, 3, 1, 5], "Gala": [1, 1, 1, 1, 1, 4, 1, 7]},
-    "expert": {"Vahn": [1, 1, 4, 3, 2, 1, 1, 7], "Noa": [1, 1, 3, 2, 2, 1, 1, 5], "Gala": [1, 1, 3, 3, 2, 1, 1, 7]},
-    "master": {"Vahn": [1, 1, 1, 1, 1, 1, 2, 3, 2, 2, 2, 5, 7], "Noa": [1, 1, 1, 2, 1, 1, 3, 3, 2, 2, 3, 5, 8],
-               "Gala": [1, 1, 1, 2, 1, 1, 3, 3, 2, 2, 2, 5, 7]},
-    "boss": {"Vahn": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 3, 5], "Noa": [1, 1, 1, 2, 1, 1, 1, 2, 1, 1, 1, 2, 2, 2, 6],
-             "Gala": [1, 1, 1, 2, 1, 1, 1, 2, 1, 1, 1, 2, 2, 2, 6]},
+    "beginner": {"Vahn": [2, 2, 2, 5, 3, 7, 2, 7],
+                "Noa": [2, 2, 2, 3, 2, 5, 2, 6],
+                "Gala": [3, 4, 6, 3, 3, 7, 2, 7]},
+    "expert": {"Vahn": [2, 2, 4, 3, 2, 2, 2, 7],
+              "Noa": [2, 2, 3, 2, 2, 2, 2, 5],
+              "Gala": [4, 2, 3, 3, 2, 2, 2, 7]},
+    "master": {"Vahn": [2, 3, 3, 3, 2, 2, 4, 6, 3, 5, 4, 6, 7],
+              "Noa": [2, 3, 2, 3, 2, 2, 4, 6, 3, 4, 4, 6, 7],
+              "Gala": [2, 3, 3, 3, 2, 2, 4, 5, 3, 4, 3, 6, 7]},
+    "boss": {"Vahn": [4, 3, 4, 3, 3, 3, 3, 4, 2, 2, 2, 3, 3, 4, 5],
+            "Noa": [3, 2, 4, 2, 3, 3, 3, 4, 2, 2, 2, 4, 4, 3, 5],
+            "Gala": [4, 3, 4, 3, 3, 3, 4, 4, 2, 2, 2, 3, 3, 4, 5]},
 }
 
 

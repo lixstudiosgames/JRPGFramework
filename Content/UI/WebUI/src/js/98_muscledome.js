@@ -7,8 +7,8 @@
 //
 // C++ → JS
 //   JRPGMuscleDome.open({courses, fighters, lang, intro})
-//       courses:  [{key, name?, rounds, stars, kind, level?}]   kind: '' | 'boss' | 'custom' (custom: apagada, não escolhível)
-//                 level: número, ou {vahn: 12, noa: 11, gala: 13} por lutador; só aparece na placa do lutador
+//       courses:  [{key, name?, rounds, stars, kind, bonus?}]   kind: '' | 'boss' | 'infinity' (infinity: em breve, seleciona mas não entra)
+//                 bonus: o reforço em %, número ou {vahn: 80, noa: 95, gala: 65} por lutador: o selo da placa do lutador
 //       fighters: [{key, name?}] (padrão Vahn, Noa, Gala; a foto é images/<key>.png)
 //       lang:     código do idioma salvo ('en', 'pt'...); intro: false = direto nas placas, sem o Welcome
 //       ranks:    [{course, fighter, points, time?, hits?, name?, mine?}] (course e fighter são keys; time = ms das lutas
@@ -32,7 +32,7 @@
 //   'language', código          o jogador trocou o idioma nas opções: salvar
 //
 // Ranking: por enquanto só local (o jogador e seus lutadores); quando houver multiplayer, online. Aba Geral primeiro
-// (todos os cursos, mais pontos no topo), depois uma por curso; cursos 'custom' não entram.
+// (todos os cursos, mais pontos no topo), depois uma por curso; o 'infinity' ainda não entra.
 //
 // Entrada: só pelas ações semânticas do handleUIInput (o C++ traduz teclado e controle, com os remaps).
 // Textos: src/lang/muscledome.<código>.js, um arquivo por idioma. Sons: Next / Select / Cancel e os SFX/VO_MD_*.
@@ -51,13 +51,13 @@ window.JRPGMuscleDome = (function () {
         gala: [['atk', 1], ['hp', 1], ['spd', -1]],
     };
     const DEFAULT_FIGHTERS = [{ key: 'vahn' }, { key: 'noa' }, { key: 'gala' }];
-    // Só para o preview: os levels e bônus achados pelo Extras/muscle_dome_sim.py (parte 7 do MUSCLE_DOME.md)
+    // Só para o preview: os bônus achados pelo Extras/muscle_dome_sim.py (parte 7 do MUSCLE_DOME.md)
     const PREVIEW_COURSES = [
-        { key: 'beginner', rounds: 8, stars: 1, kind: '', level: { vahn: 44, noa: 43, gala: 41 } },
-        { key: 'expert', rounds: 8, stars: 2, kind: '', level: { vahn: 44, noa: 43, gala: 42 } },
-        { key: 'master', rounds: 13, stars: 3, kind: '', level: { vahn: 143, noa: 174, gala: 133 } },
-        { key: 'boss', rounds: 15, stars: 0, kind: 'boss', level: 300, bonus: { vahn: 80, noa: 95, gala: 65 } },
-        { key: 'custom', rounds: 8, stars: 0, kind: 'custom' },
+        { key: 'beginner', rounds: 8, stars: 1, kind: '' },
+        { key: 'expert', rounds: 8, stars: 2, kind: '' },
+        { key: 'master', rounds: 13, stars: 3, kind: '' },
+        { key: 'boss', rounds: 15, stars: 0, kind: 'boss', bonus: { vahn: 80, noa: 95, gala: 65 } },
+        { key: 'infinity', rounds: 1, stars: 0, kind: 'infinity' },
     ];
     // Só para o preview: pontuações inventadas na escala da pontuação própria (parte 7) para ver o painel cheio
     const PREVIEW_RANKS = [
@@ -70,7 +70,7 @@ window.JRPGMuscleDome = (function () {
         { course: 'master', fighter: 'noa', points: 146456, time: 1067200, hits: 18, name: 'Meta' },
         { course: 'boss', fighter: 'noa', points: 399041, time: 1502330, hits: 18, name: 'WWWWWWWWWWWW' },
         { course: 'boss', fighter: 'gala', points: 397536, time: 3725010, hits: 13, name: 'Muscle_Dome1' },
-        { course: 'custom', fighter: 'vahn', points: 99999 },
+        { course: 'infinity', fighter: 'vahn', points: 99999 },
     ];
     const PREVIEW_MULT = { beginner: 1, expert: 2, master: 4, boss: 8 };
     const ROW_ITEMS = [{ id: 'multiplayer', off: true }, { id: 'rankings' }, { id: 'options' }];
@@ -504,17 +504,23 @@ window.JRPGMuscleDome = (function () {
     }
 
     // ---------- Cursos ----------
-    // Custom: placeholder da customização completa (nível, inimigos...); até lá a placa não é escolhível
-    const isOff = (c) => c.kind === 'custom';
+    // Infinity: por enquanto só a placa. Dá para selecionar (a aura acende), mas o modo ainda não existe: não entra
+    const isSoon = (c) => c.kind === 'infinity';
     const courseName = (c) => c.name || T('course_' + c.key);
 
     // O selo leva o relevo em cópias do próprio ícone (o drop-shadow de antes custava um quadro inteiro no Ultralight)
     const mark = (id) => `<svg><use class="md-mk-sh" href="#${id}" transform="translate(1.5 3.5)"/>` +
         `<use class="md-mk-sh" href="#${id}" transform="translate(1 3)"/><use class="md-mk-dk" href="#${id}" transform="translate(0 2)"/>` +
         `<use class="md-mk-hi" href="#${id}" transform="translate(0 -1)"/><use href="#${id}"/></svg>`;
+    // O infinito: o relevo por trás, a fita em degradê, dois fios de luz soltos e a estrela no cruzamento
+    const INFINITY = '<svg viewBox="0 0 48 24"><use class="md-inf-sh" href="#md-i-inf" transform="translate(1 2.4)"/>' +
+        '<use class="md-inf-dk" href="#md-i-inf"/><use class="md-inf-body" href="#md-i-inf"/>' +
+        '<use class="md-inf-wire" href="#md-i-inf" transform="translate(24 12) scale(1.09 1.16) rotate(-3) translate(-24 -12)"/>' +
+        '<use class="md-inf-wire md-b" href="#md-i-inf" transform="translate(24 12) scale(0.95 0.86) rotate(3) translate(-24 -12)"/>' +
+        '<path class="md-inf-star" d="M24 4.5l1.3 6.2 6.2 1.3-6.2 1.3L24 19.5l-1.3-6.2-6.2-1.3 6.2-1.3z"/></svg>';
     function markHtml(c) {
         if (c.kind === 'boss') return mark('md-i-skull');
-        if (c.kind === 'custom') return mark('md-i-gear');
+        if (c.kind === 'infinity') return INFINITY;
         return mark('md-i-star').repeat(Math.max(1, c.stars || 1));
     }
 
@@ -524,19 +530,25 @@ window.JRPGMuscleDome = (function () {
     // fagulhas subindo. O ruído e o truque do ponto lido (que entra no card pelo ruído) vêm do AnimeAura.ush; a silhueta
     // é o retângulo arredondado do card. A borda incandescente e a brasa por dentro são CSS (.md-face).
     // O canvas fica POR CIMA do card: o fogo cobre uma faixa rasgada nas bordas (até INSET px para dentro) e o
-    // centro continua à mostra. Só anima com o Boss selecionado.
+    // centro continua à mostra. Só anima com a placa selecionada.
+    // A do Infinity não é fogo: fios finos de luz saem de baixo, sobem ondulando pelos dois lados e se encontram em cima, rente à
+    // borda, magenta por dentro e azul por fora, com estrelas subindo (strandField).
     const PLATE_W = 146, PLATE_H = 182, PLATE_R = 14;     // .md-plate no CSS
     const AURA_BOX = { l: 24, r: 24, t: 46, b: 20 };       // folga em volta do card (px do palco) = .md-aura no CSS
     const AURA_RES = 1.25;                                 // pixels do canvas por pixel do palco (o palco é ampliado ~2x)
     // O fogo vem pronto de uma folha de quadros (images/muscledome/md_aura.png, gerada por bakeAura): calcular o ruído
     // no jogo custava ~100 ms por quadro no JS do Ultralight (no Chrome, ~10), e travava a UI com o Boss selecionado
-    const AURA_FRAMES = 32, AURA_COLS = 8, AURA_FPS = 20;  // 1,6 s de loop
-    const auraSheet = new Image();
-    auraSheet.src = 'images/muscledome/md_aura.png';
+    const AURA_COLS = 8, AURA_FPS = 20;  // quadros por linha da folha; quantos quadros: o frames da AURAS
     const INSET = 18;                                      // até onde o fogo entra no card (px do palco)
     // size = raio da chama (px do palco); out/up = quanto a língua sai da borda e quanto puxa para cima
     const AU = { size: 12, out: 0.95, up: 1.15, speed: 3.0, scale: 3.0, softness: 0.12, halo: 0.5 };
+    const sheetOf = (name) => { const img = new Image(); img.src = `images/muscledome/${name}.png`; return img; };
+    const AURAS = {
+        boss: { sheet: sheetOf('md_aura'), frames: 32 },
+        infinity: { sheet: sheetOf('md_aura_infinity'), frames: 48, stars: true },
+    };
     const AU_CORE = [255, 226, 120], AU_MAIN = [255, 128, 16], AU_TIP = [200, 30, 6], AU_HALO = [255, 80, 8];
+    const IRIS = [[255, 40, 150], [255, 70, 215], [150, 70, 255], [60, 110, 255], [70, 215, 255]];   // Infinity: de dentro para fora
     const SPARKS = 22;                                     // fagulhas vivas ao mesmo tempo
     const AURA = '<div class="md-face"></div><div class="md-aura"><canvas></canvas></div>';
 
@@ -567,7 +579,14 @@ window.JRPGMuscleDome = (function () {
     const sat = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
     const smooth = (e0, e1, v) => { const k = sat((v - e0) / (e1 - e0)); return k * k * (3 - 2 * k); };
 
-    let auraCanvas = null, auraCtx = null, auraTimer = 0, auraMs = 0, auraLast = 0;
+    // A cor da paleta em h (0 a 1)
+    function irisAt(h) {
+        const x = sat(h) * (IRIS.length - 1), i = Math.min(Math.floor(x), IRIS.length - 2), k = x - i;
+        const a = IRIS[i], b = IRIS[i + 1];
+        return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+    }
+
+    let aura = AURAS.boss, auraCanvas = null, auraCtx = null, auraTimer = 0, auraMs = 0, auraLast = 0;
     const auraT0 = Date.now();
     const sparks = [];
 
@@ -576,14 +595,15 @@ window.JRPGMuscleDome = (function () {
             auraCanvas.parentNode.parentNode.classList.contains('md-sel');
     }
 
-    // Liga o laço se o Boss acabou de ser selecionado (chamado a cada mudança de seleção)
+    // Liga o laço se uma placa com aura acabou de ser selecionada (chamado a cada mudança de seleção)
     function auraUpdate() {
-        const boss = plates.filter((p) => p.classList.contains('md-boss'))[0];
-        const cv = boss ? boss.querySelector('.md-aura canvas') : null;
+        const cv = plates.map((p) => (p.classList.contains('md-sel') ? p.querySelector('.md-aura canvas') : null)).filter(Boolean)[0] || null;
         if (cv !== auraCanvas) {
             auraCanvas = cv;
             auraCtx = null;
             if (cv) {
+                aura = AURAS[courses[sel].kind];
+                sparks.length = 0;
                 cv.width = Math.round((PLATE_W + AURA_BOX.l + AURA_BOX.r) * AURA_RES);
                 cv.height = Math.round((PLATE_H + AURA_BOX.t + AURA_BOX.b) * AURA_RES);
                 auraCtx = cv.getContext('2d');
@@ -594,6 +614,17 @@ window.JRPGMuscleDome = (function () {
 
     // Fagulha nova: nasce na borda de cima ou nos lados (mais em cima) e sobe balançando
     function newSpark(sp) {
+        if (aura.stars) {
+            // estrela do Infinity: nasce nos lados (ou na borda de cima) e sobe devagar com os fios
+            const top = Math.random() < 0.4, side = Math.random() < 0.5 ? 0 : 1;
+            sp.x = AURA_BOX.l + (top ? Math.random() * PLATE_W : side * PLATE_W + (side ? 1 : -1) * (Math.random() * 16 - 3));
+            sp.y = AURA_BOX.t + (top ? Math.random() * 4 : (0.15 + 0.85 * Math.random()) * PLATE_H);
+            sp.vx = 0;
+            sp.vy = -(16 + Math.random() * 26);
+            sp.life = sp.max = 0.7 + Math.random() * 1.1;
+            sp.ph = Math.random() * 6.28;
+            return;
+        }
         const top = Math.random() < 0.6;
         const side = Math.random() < 0.5 ? 0 : 1;
         sp.x = AURA_BOX.l + (top ? Math.random() * PLATE_W : side * PLATE_W + (side ? 4 : -4));
@@ -671,11 +702,69 @@ window.JRPGMuscleDome = (function () {
         }
     }
 
-    // Gera a folha de quadros do fogo (md_aura.png): AURA_FRAMES quadros que fecham em loop — cada um mistura o fogo
+    // Um quadro dos fios do Infinity, t de 0 a 1 no loop (cada onda anda um número inteiro de voltas, então fecha sozinho).
+    // Cada pixel vira (a, d): o caminho pela borda desde o meio de baixo até o meio de cima, igual dos dois lados, e a distância da
+    // borda; os fios são ondas de d que correm por a: sobem pelos lados e se encontram em cima
+    const STRANDS = [];
+    for (let k = 0; k < 18; k++) {
+        const r = (n) => HASH[k * 37 + n * 101 + 5], out = k / 17;
+        STRANDS.push({ base: -4 + out * 13, amp: 2.5 + r(1) * 4.5, f: 1.1 + r(2) * 1.5, n: r(3) < 0.6 ? 1 : 2, ph: r(4) * 6.28, skew: (r(5) - 0.5) * 7,
+            pf: 1 + r(6) * 1.4, pp: r(7) * 6.28, w: 0.3 + 0.55 * r(8), color: sat(out + (r(9) - 0.5) * 0.35) });
+    }
+    STRANDS.forEach((l) => (l.rgb = irisAt(l.color)));
+    function strandField(t, img) {
+        const TAU = Math.PI * 2;
+        const cw = img.width, ch = img.height, px = img.data;
+        const W = PLATE_W + AURA_BOX.l + AURA_BOX.r, H = PLATE_H + AURA_BOX.t + AURA_BOX.b;
+        const hx = PLATE_W / 2 - PLATE_R, hy = PLATE_H / 2 - PLATE_R, arc = Math.PI / 2 * PLATE_R;
+        const L = 2 * (hx + arc + hy);
+        for (let j = 0, o = 0; j < ch; j++) {
+            for (let i = 0; i < cw; i++, o += 4) {
+                const sx = (i + 0.5) * W / cw, sy = (j + 0.5) * H / ch;
+                const rx = sx - AURA_BOX.l - PLATE_W / 2, ry = sy - AURA_BOX.t - PLATE_H / 2;
+                const qx = Math.abs(rx) - hx, qy = Math.abs(ry) - hy;
+                px[o + 3] = 0;
+                let a, d;
+                if (qy > 0 && qx > 0) { a = hx + Math.atan2(qx, qy) * PLATE_R; d = Math.sqrt(qx * qx + qy * qy) - PLATE_R; }
+                else if (qy > qx) { a = hx + qx; d = qy - PLATE_R; }
+                else { a = hx + arc - qy; d = qx - PLATE_R; }
+                if (d < -INSET) continue;
+                if (ry < 0) a = L - a;                                      // a metade de cima espelha a de baixo
+                let r = 0, g = 0, b = 0;
+                // a onda chega deitada no meio de cima e no de baixo: os dois lados se emendam sem bico
+                const m = a / L, E = 0.14, flat = Math.min(1, m / E, (1 - m) / E);
+                const u = m < E ? m * m / (2 * E) : m > 1 - E ? 1 - E - (1 - m) * (1 - m) / (2 * E) : m - E / 2;
+                const side = rx < 0 ? -1 : 1, lean = side * 0.6 * Math.sin(Math.PI * m);
+                for (let k = 0; k < STRANDS.length; k++) {
+                    const l = STRANDS[k], w = TAU * (l.f * u - l.n * t) + l.ph;
+                    const off = l.base + l.skew * lean + l.amp * Math.sin(w), slope = l.amp * Math.cos(w) * TAU * l.f / L * flat;
+                    const dd = Math.abs(d - off) / Math.sqrt(1 + slope * slope);
+                    if (dd > 14) continue;
+                    // pulsos de luz que correm pelo fio
+                    const v = l.w * (0.3 + 0.9 * Math.pow(0.5 + 0.5 * Math.cos(TAU * (l.pf * u - l.n * t) + l.pp), 3));
+                    const line = Math.exp(-dd * dd / 0.55), tint = v * (line * 0.8 + Math.exp(-dd / 2.6) * 0.26), white = 255 * v * line * 0.16;
+                    r += l.rgb[0] * tint + white; g += l.rgb[1] * tint + white; b += l.rgb[2] * tint + white;
+                }
+                const win = smooth(0, 8, Math.min(sx, W - sx, sy, H - sy)) * smooth(-INSET, -INSET + 8, d);
+                r *= win; g *= win; b *= win;
+                // soma de luz num canvas de mistura normal: o alfa é o canal mais forte
+                const A = Math.min(255, Math.max(r, g, b));
+                if (A < 3) continue;
+                px[o] = Math.min(255, r) * 255 / A;
+                px[o + 1] = Math.min(255, g) * 255 / A;
+                px[o + 2] = Math.min(255, b) * 255 / A;
+                px[o + 3] = A;
+            }
+        }
+    }
+
+    // Gera a folha de quadros da aura: md_aura.png (bakeAura()) ou md_aura_infinity.png (bakeAura('infinity'), cujo loop já fecha
+    // sozinho, na resolução do canvas porque os fios são finos). O fogo fecha em loop assim: cada quadro mistura o fogo
     // de agora com o de um ciclo antes, na proporção de onde está no ciclo. Ferramenta: roda no Chrome
     // (JRPGMuscleDome.bakeAura()), nunca no jogo, onde o JS é lento demais para isso
-    function bakeAura() {
-        const fw = PLATE_W + AURA_BOX.l + AURA_BOX.r, fh = PLATE_H + AURA_BOX.t + AURA_BOX.b;
+    function bakeAura(kind) {
+        const AURA_FRAMES = AURAS[kind || 'boss'].frames, res = kind === 'infinity' ? AURA_RES : 1;
+        const fw = Math.round((PLATE_W + AURA_BOX.l + AURA_BOX.r) * res), fh = Math.round((PLATE_H + AURA_BOX.t + AURA_BOX.b) * res);
         const rows = Math.ceil(AURA_FRAMES / AURA_COLS);
         const sheet = document.createElement('canvas');
         sheet.width = fw * AURA_COLS;
@@ -685,6 +774,11 @@ window.JRPGMuscleDome = (function () {
         const L = AURA_FRAMES / AURA_FPS * AU.speed;
         for (let f = 0; f < AURA_FRAMES; f++) {
             const t = f / AURA_FRAMES * L, w = f / AURA_FRAMES;
+            if (kind === 'infinity') {
+                strandField(w, out);
+                sc.putImageData(out, (f % AURA_COLS) * fw, Math.floor(f / AURA_COLS) * fh);
+                continue;
+            }
             fireField(t, a);
             fireField(t - L, b);
             const pa = a.data, pb = b.data, po = out.data;
@@ -701,7 +795,7 @@ window.JRPGMuscleDome = (function () {
         return sheet.toDataURL('image/png');
     }
 
-    // No jogo o fogo só toca os quadros da folha (barato); as fagulhas continuam vivas por cima
+    // No jogo a aura só toca os quadros da folha (barato); as fagulhas (ou estrelas) continuam vivas por cima
     function drawAura() {
         auraTimer = 0;
         if (!auraOn()) return;
@@ -709,6 +803,7 @@ window.JRPGMuscleDome = (function () {
         auraLast = now;
         const t = (now - auraT0) / 1000 * AU.speed;
         const cw = auraCanvas.width, ch = auraCanvas.height;
+        const auraSheet = aura.sheet, AURA_FRAMES = aura.frames;
         auraCtx.clearRect(0, 0, cw, ch);
         if (auraSheet.complete && auraSheet.naturalWidth) {
             const fw = auraSheet.naturalWidth / AURA_COLS, fh = auraSheet.naturalHeight / Math.ceil(AURA_FRAMES / AURA_COLS);
@@ -726,6 +821,16 @@ window.JRPGMuscleDome = (function () {
             sp.x += (sp.vx + Math.sin(t * 2 + sp.ph) * 14) * dt;
             sp.y += sp.vy * dt;
             const k = sp.life / sp.max;
+            if (aura.stars) {
+                // uma estrela de quatro pontas que abre e fecha
+                const s = Math.sin(k * Math.PI), len = (3 + (i % 4) * 1.6) * s, x = sp.x / fx, y = sp.y / fy;
+                auraCtx.globalAlpha = s;
+                auraCtx.fillStyle = i % 3 === 0 ? '#ffc4f2' : i % 3 === 1 ? '#bdf4ff' : '#ffffff';
+                auraCtx.fillRect(x - len, y - 0.5, len * 2, 1);
+                auraCtx.fillRect(x - 0.5, y - len, 1, len * 2);
+                auraCtx.fillRect(x - 1, y - 1, 2, 2);
+                continue;
+            }
             auraCtx.globalAlpha = Math.min(1, k * 1.6);
             auraCtx.fillStyle = k > 0.5 ? '#fff0a0' : '#ff8a20';
             const sz = k > 0.6 ? 2 : 1.5;
@@ -740,13 +845,13 @@ window.JRPGMuscleDome = (function () {
         setFx(el('md-tag'), T('title'));
         const box = el('md-plates');
         box.innerHTML = courses.map((c) =>
-            `<div class="md-plate${c.kind ? ' md-' + c.kind : ''}${isOff(c) ? ' md-off' : ''}">${c.kind === 'boss' ? AURA : ''}<div class="md-brush"></div>` +
+            `<div class="md-plate${c.kind ? ' md-' + c.kind : ''}">${AURAS[c.kind] ? AURA : ''}<div class="md-brush"></div>` +
             `<div class="md-name"></div><div class="md-mark${c.kind ? ' md-big' : ''}">${markHtml(c)}</div>` +
             `<div class="md-count"></div></div>`).join('');
         plates = Array.from(box.children);
         plates.forEach((p, i) => {
             setArt(p.querySelector('.md-name'), courseName(courses[i]));
-            withNumber(p.querySelector('.md-count'), isOff(courses[i]) ? '' : 'rounds', courses[i].rounds);
+            withNumber(p.querySelector('.md-count'), isSoon(courses[i]) ? 'coming_soon' : 'rounds', courses[i].rounds);
         });
 
         const row = el('md-row');
@@ -772,7 +877,6 @@ window.JRPGMuscleDome = (function () {
     }
 
     function readyCourse() {
-        if (isOff(courses[sel])) sel = stepIn(courses, sel, 1, isOff);
         renderCourseSel();
         courseHint();
         phase = 'pick';
@@ -786,10 +890,6 @@ window.JRPGMuscleDome = (function () {
         stage.style.transitionDuration = '300ms';
         stage.style.opacity = '0';
         await wait(300);
-        if (section.classList.contains('md-dim')) {
-            section.classList.remove('md-dim');   // o escuro do game over some e a parede volta (0.6 s, no CSS)
-            await wait(600);
-        }
         if (myRun !== run) return;
         await cut('course', 0, () => fitNames(plates));
         if (myRun !== run) return;
@@ -826,7 +926,7 @@ window.JRPGMuscleDome = (function () {
     function courseInput(action) {
         if (focus === 'plates') {
             if (action === 'left' || action === 'right') {
-                const next = stepIn(courses, sel, action === 'left' ? -1 : 1, isOff);
+                const next = stepIn(courses, sel, action === 'left' ? -1 : 1, () => false);
                 if (next === sel) return;
                 sel = next;
             } else if (action === 'down') {
@@ -834,7 +934,9 @@ window.JRPGMuscleDome = (function () {
                 if (ROW_ITEMS[rowSel].off) rowSel = stepIn(ROW_ITEMS, rowSel, 1, (it) => it.off);
                 courseHint();
             } else {
-                if (action === 'confirm') confirmCourse();
+                if (action !== 'confirm') return;
+                if (isSoon(courses[sel])) playSound('Cancel');
+                else confirmCourse();
                 return;
             }
         } else {
@@ -876,10 +978,6 @@ window.JRPGMuscleDome = (function () {
         return v && typeof v === 'object' ? v[f.key] : v;
     }
 
-    function fighterLevel(f) {
-        return perFighter('level', f);
-    }
-
     // As plaquinhas do forte e do fraco: ícone + "+ATK" / "-HP" (ou "Equilibrado")
     function traitsHtml(f) {
         const list = f.traits || DEFAULT_TRAITS[f.key] || [];
@@ -897,12 +995,11 @@ window.JRPGMuscleDome = (function () {
         box.innerHTML = fighters.map((f) =>
             `<div class="md-plate md-fplate"><div class="md-portrait"><img src="images/${f.key}.png" alt=""></div>` +
             `<div class="md-bonus"><i></i><b></b></div>` +
-            `<div class="md-name"></div><div class="md-count"></div><div class="md-traits">${traitsHtml(f)}</div></div>`).join('');
+            `<div class="md-name"></div><div class="md-traits">${traitsHtml(f)}</div></div>`).join('');
         fplates = Array.from(box.children);
         fplates.forEach((p, i) => {
-            const f = fighters[i], lv = fighterLevel(f), bonus = perFighter('bonus', f);
+            const f = fighters[i], bonus = perFighter('bonus', f);
             setArt(p.querySelector('.md-name'), f.name || T('fighter_' + f.key));
-            withNumber(p.querySelector('.md-count'), lv ? 'level' : '', lv);
             // O reforço do curso (Master / Boss): um selo no canto do retrato
             const tag = p.querySelector('.md-bonus');
             tag.style.display = bonus ? '' : 'none';
@@ -965,13 +1062,13 @@ window.JRPGMuscleDome = (function () {
 
     // ---------- Ranking ----------
     function rankTabs() {
-        return [{ key: '', name: T('ranks_all') }].concat(courses.filter((c) => !isOff(c)).map((c) => ({ key: c.key, name: courseName(c) })));
+        return [{ key: '', name: T('ranks_all') }].concat(courses.filter((c) => !isSoon(c)).map((c) => ({ key: c.key, name: courseName(c) })));
     }
 
     // A aba Geral junta todos os cursos que contam (o Livre fica fora mesmo se o C++ mandar)
     function rankList() {
         const key = rtabs[rtab].key;
-        const counts = (r) => courses.some((c) => c.key === r.course && !isOff(c));
+        const counts = (r) => courses.some((c) => c.key === r.course && !isSoon(c));
         // Desempate: menos tempo; sem tempo vai depois; o resto fica na ordem recebida (a mais antiga primeiro)
         const t = (r) => (r.time > 0 ? r.time : Infinity);
         return ranks.filter((r) => (key ? r.course === key : counts(r)))
@@ -1012,7 +1109,7 @@ window.JRPGMuscleDome = (function () {
         return h ? `${h}:${two(m)}:${two(r)}` : `${m}:${two(r)}`;
     }
 
-    // Um texto traduzido com o número ({n}) num <b> à parte, para ele ter a fonte dos números ("LV <b>44</b>")
+    // Um texto traduzido com o número ({n}) num <b> à parte, para ele ter a fonte dos números ("<b>8</b> Rounds")
     function withNumber(node, key, n) {
         node.textContent = '';
         if (!key) return;
@@ -1242,7 +1339,7 @@ window.JRPGMuscleDome = (function () {
     function release() {
         run++;
         phase = 'closed';
-        section.classList.remove('active', 'md-dim');
+        section.classList.remove('active');
         show(null);
         setHint('', null);
         UIState.set('hud_only');
@@ -1469,7 +1566,7 @@ window.JRPGMuscleDome = (function () {
             send('clear_done');
         },
 
-        // Derrota: GAME OVER na parede escurecida, depois o C++ chama menu()
+        // Derrota: GAME OVER na parede, depois o C++ chama menu()
         async gameOver() {
             if (!ensureOpen()) return;
             const myRun = ++run;
@@ -1478,7 +1575,6 @@ window.JRPGMuscleDome = (function () {
             setHint('', null);
             clearScreen(screens.over);
             setFx(el('md-over-tag'), T('game_over'));
-            section.classList.add('md-dim');
             await cut('over', 300);
             await wait(300);
             if (myRun !== run) return;
@@ -1538,7 +1634,7 @@ window.JRPGMuscleDome = (function () {
             api.open({ ranks: list, me });
         },
 
-        // Quanto custou o último quadro da aura do Boss (ms), para conferir no Ultralight
+        // Quanto custou o último quadro da aura (ms), para conferir no Ultralight
         auraCost() { return auraMs; },
         bakeAura,
 
@@ -1551,7 +1647,7 @@ window.JRPGMuscleDome = (function () {
             run++;
             phase = 'closed';
             previewMode = false;
-            section.classList.remove('active', 'md-dim');
+            section.classList.remove('active');
             show(null);
             setHint('', null);
             Object.keys(screens).forEach((k) => clearScreen(screens[k]));

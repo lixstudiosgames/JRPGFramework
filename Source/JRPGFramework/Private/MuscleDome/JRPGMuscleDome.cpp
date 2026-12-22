@@ -51,8 +51,8 @@ namespace
 	{
 		switch (Kind)
 		{
-		case EJRPGMuscleDomeCourseKind::Boss:   return TEXT("boss");
-		case EJRPGMuscleDomeCourseKind::Custom: return TEXT("custom");
+		case EJRPGMuscleDomeCourseKind::Boss:     return TEXT("boss");
+		case EJRPGMuscleDomeCourseKind::Infinity: return TEXT("infinity");
 		default:                                return TEXT("");
 		}
 	}
@@ -69,7 +69,7 @@ namespace
 	}
 
 	FJRPGMuscleDomeCourse MakeCourse(const TCHAR* Key, EJRPGMuscleDomeCourseKind Kind, int32 Stars, const TCHAR* Waves,
-		int32 ScoreMultiplier, int32 Vahn, int32 Noa, int32 Gala)
+		int32 ScoreMultiplier)
 	{
 		FJRPGMuscleDomeCourse Course;
 		Course.Key = Key;
@@ -77,13 +77,12 @@ namespace
 		Course.Stars = Stars;
 		Course.WavesFile = Waves;
 		Course.ScoreMultiplier = ScoreMultiplier;
-		if (Vahn > 0)
-		{
-			Course.Levels.Add(TEXT("Vahn"), Vahn);
-			Course.Levels.Add(TEXT("Noa"), Noa);
-			Course.Levels.Add(TEXT("Gala"), Gala);
-		}
 		return Course;
+	}
+
+	void SetLevels(FJRPGMuscleDomeCourse& Course, const TCHAR* Fighter, TArray<int32> Rounds)
+	{
+		Course.RoundLevels.Add(Fighter).Rounds = MoveTemp(Rounds);
 	}
 
 	void SetPar(FJRPGMuscleDomeCourse& Course, const TCHAR* Fighter, TArray<int32> Turns)
@@ -111,39 +110,51 @@ AJRPGMuscleDome::AJRPGMuscleDome()
 
 	Fighters = { TEXT("Vahn"), TEXT("Noa"), TEXT("Gala") };
 
-	// Os levels e os reforços da parte 7 (Extras/muscle_dome_sim.py, metas 85 / 70 / 45 / 25% de vitória) e a pontuação
+	// Os levels de cada round e os reforços da parte 7 (Extras/muscle_dome_sim.py, o COURSE_SETUP de lá) e a pontuação
 	// própria: o multiplicador do curso e o par de turnos de cada round (muscle_dome_sim.py --par; o PAR de lá)
 	using EKind = EJRPGMuscleDomeCourseKind;
 	FJRPGMuscleDomeCourse& Beginner = Courses.Add_GetRef(MakeCourse(TEXT("beginner"), EKind::Plain, 1, TEXT("Data/Waves/md_beginner.json"),
-		1, 44, 43, 41));
-	SetPar(Beginner, TEXT("Vahn"), { 1, 1, 1, 1, 1, 3, 1, 8 });
-	SetPar(Beginner, TEXT("Noa"), { 1, 1, 1, 1, 2, 3, 1, 5 });
-	SetPar(Beginner, TEXT("Gala"), { 1, 1, 1, 1, 1, 4, 1, 7 });
+		1));
+	SetLevels(Beginner, TEXT("Vahn"), { 2, 3, 5, 17, 22, 30, 31, 45 });
+	SetLevels(Beginner, TEXT("Noa"), { 1, 3, 5, 19, 22, 31, 30, 42 });
+	SetLevels(Beginner, TEXT("Gala"), { 3, 4, 3, 18, 22, 30, 31, 43 });
+	SetPar(Beginner, TEXT("Vahn"), { 2, 2, 2, 5, 3, 7, 2, 7 });
+	SetPar(Beginner, TEXT("Noa"), { 2, 2, 2, 3, 2, 5, 2, 6 });
+	SetPar(Beginner, TEXT("Gala"), { 3, 4, 6, 3, 3, 7, 2, 7 });
 
 	FJRPGMuscleDomeCourse& Expert = Courses.Add_GetRef(MakeCourse(TEXT("expert"), EKind::Plain, 2, TEXT("Data/Waves/md_expert.json"),
-		2, 44, 43, 42));
-	SetPar(Expert, TEXT("Vahn"), { 1, 1, 4, 3, 2, 1, 1, 7 });
-	SetPar(Expert, TEXT("Noa"), { 1, 1, 3, 2, 2, 1, 1, 5 });
-	SetPar(Expert, TEXT("Gala"), { 1, 1, 3, 3, 2, 1, 1, 7 });
+		2));
+	SetLevels(Expert, TEXT("Vahn"), { 2, 27, 44, 44, 45, 24, 33, 45 });
+	SetLevels(Expert, TEXT("Noa"), { 1, 19, 47, 47, 47, 23, 31, 48 });
+	SetLevels(Expert, TEXT("Gala"), { 3, 24, 42, 42, 42, 22, 32, 43 });
+	SetPar(Expert, TEXT("Vahn"), { 2, 2, 4, 3, 2, 2, 2, 7 });
+	SetPar(Expert, TEXT("Noa"), { 2, 2, 3, 2, 2, 2, 2, 5 });
+	SetPar(Expert, TEXT("Gala"), { 4, 2, 3, 3, 2, 2, 2, 7 });
 
 	FJRPGMuscleDomeCourse& Master = Courses.Add_GetRef(MakeCourse(TEXT("master"), EKind::Plain, 3, TEXT("Data/Waves/md_master.json"),
-		4, 143, 174, 133));
+		4));
 	Master.bRaiseStatCaps = true;
-	SetPar(Master, TEXT("Vahn"), { 1, 1, 1, 1, 1, 1, 2, 3, 2, 2, 2, 5, 7 });
-	SetPar(Master, TEXT("Noa"), { 1, 1, 1, 2, 1, 1, 3, 3, 2, 2, 3, 5, 8 });
-	SetPar(Master, TEXT("Gala"), { 1, 1, 1, 2, 1, 1, 3, 3, 2, 2, 2, 5, 7 });
+	SetLevels(Master, TEXT("Vahn"), { 45, 27, 50, 20, 54, 57, 66, 74, 77, 82, 90, 132, 146 });
+	SetLevels(Master, TEXT("Noa"), { 45, 25, 51, 19, 55, 59, 72, 88, 91, 97, 106, 152, 187 });
+	SetLevels(Master, TEXT("Gala"), { 44, 27, 49, 20, 53, 56, 64, 75, 78, 81, 87, 124, 136 });
+	SetPar(Master, TEXT("Vahn"), { 2, 3, 3, 3, 2, 2, 4, 6, 3, 5, 4, 6, 7 });
+	SetPar(Master, TEXT("Noa"), { 2, 3, 2, 3, 2, 2, 4, 6, 3, 4, 4, 6, 7 });
+	SetPar(Master, TEXT("Gala"), { 2, 3, 3, 3, 2, 2, 4, 5, 3, 4, 3, 6, 7 });
 
 	FJRPGMuscleDomeCourse& Boss = Courses.Add_GetRef(MakeCourse(TEXT("boss"), EKind::Boss, 0, TEXT("Data/Waves/md_boss.json"),
-		8, 300, 300, 300));
+		8));
 	Boss.bRaiseStatCaps = true;
 	Boss.Bonus.Add(TEXT("Vahn"), 80);
 	Boss.Bonus.Add(TEXT("Noa"), 95);
 	Boss.Bonus.Add(TEXT("Gala"), 65);
-	SetPar(Boss, TEXT("Vahn"), { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 3, 5 });
-	SetPar(Boss, TEXT("Noa"), { 1, 1, 1, 2, 1, 1, 1, 2, 1, 1, 1, 2, 2, 2, 6 });
-	SetPar(Boss, TEXT("Gala"), { 1, 1, 1, 2, 1, 1, 1, 2, 1, 1, 1, 2, 2, 2, 6 });
+	SetLevels(Boss, TEXT("Vahn"), { 10, 14, 28, 34, 42, 50, 56, 60, 61, 62, 64, 90, 130, 185, 278 });
+	SetLevels(Boss, TEXT("Noa"), { 10, 13, 26, 31, 40, 48, 54, 58, 59, 60, 62, 86, 135, 195, 287 });
+	SetLevels(Boss, TEXT("Gala"), { 10, 16, 28, 34, 44, 52, 57, 61, 62, 63, 65, 92, 135, 190, 283 });
+	SetPar(Boss, TEXT("Vahn"), { 4, 3, 4, 3, 3, 3, 3, 4, 2, 2, 2, 3, 3, 4, 5 });
+	SetPar(Boss, TEXT("Noa"), { 3, 2, 4, 2, 3, 3, 3, 4, 2, 2, 2, 4, 4, 3, 5 });
+	SetPar(Boss, TEXT("Gala"), { 4, 3, 4, 3, 3, 3, 4, 4, 2, 2, 2, 3, 3, 4, 5 });
 
-	Courses.Add(MakeCourse(TEXT("custom"), EKind::Custom, 0, TEXT(""), 0, 0, 0, 0));
+	Courses.Add(MakeCourse(TEXT("infinity"), EKind::Infinity, 0, TEXT(""), 0));
 
 	HitCap.Add(TEXT("Vahn"), 14);
 	HitCap.Add(TEXT("Noa"), 18);
@@ -321,7 +332,7 @@ bool AJRPGMuscleDome::StartRun(int32 InCourseIndex, int32 FighterIndex)
 		return false;
 	}
 	const FJRPGMuscleDomeCourse& Course = Courses[InCourseIndex];
-	if (Course.Kind == EJRPGMuscleDomeCourseKind::Custom)
+	if (Course.Kind == EJRPGMuscleDomeCourseKind::Infinity)
 	{
 		return false;
 	}
@@ -380,12 +391,7 @@ bool AJRPGMuscleDome::BuildFighter(const FJRPGMuscleDomeCourse& Course, FName Ke
 		return false;
 	}
 
-	// Os tetos primeiro: o level e os atributos são presos a eles
-	const int32 Level = FMath::Clamp(Course.Levels.FindRef(Key), 1, UCoreSubsystem::AbsoluteMaxLevel);
-	if (Level > Core->GetMaxLevel())
-	{
-		Core->SetMaxLevel(Level);
-	}
+	// Os tetos primeiro: os atributos são presos a eles
 	if (Course.bRaiseStatCaps)
 	{
 		for (const TCHAR* Stat : RaisedStats)
@@ -394,9 +400,35 @@ bool AJRPGMuscleDome::BuildFighter(const FJRPGMuscleDomeCourse& Course, FName Ke
 		}
 	}
 
-	// Sozinho na party, do zero: os atributos do DT_Characters, sem equipamento, e a subida até o level do curso
+	// Sozinho na party, do zero: os atributos do DT_Characters, sem equipamento, cheio, e a subida até o level do round 1
 	Party->ResetParty();
-	if (!Party->RecruitCharacter(Key) || !Party->SetMemberLevel(Key, Level))
+	return Party->RecruitCharacter(Key) && SetFighterForRound(Course, Key, 1);
+}
+
+bool AJRPGMuscleDome::SetFighterForRound(const FJRPGMuscleDomeCourse& Course, FName Key, int32 InRound)
+{
+	UGameInstance* GI = GetGameInstance();
+	UPartySubsystem* Party = GI ? GI->GetSubsystem<UPartySubsystem>() : nullptr;
+	UCoreSubsystem* Core = GI ? GI->GetSubsystem<UCoreSubsystem>() : nullptr;
+	FJRPGPartyMember Before;
+	if (!Party || !Core || !Party->GetMember(Key, Before))
+	{
+		return false;
+	}
+
+	const FJRPGMuscleDomeLevels* Levels = Course.RoundLevels.Find(Key);
+	const int32 Wanted = Levels && Levels->Rounds.Num() > 0 ? Levels->Rounds[FMath::Clamp(InRound - 1, 0, Levels->Rounds.Num() - 1)] : 1;
+	const int32 Level = FMath::Clamp(Wanted, 1, UCoreSubsystem::AbsoluteMaxLevel);
+	if (InRound > 1 && Level == Before.Level)
+	{
+		return true;
+	}
+	if (Level > Core->GetMaxLevel())
+	{
+		Core->SetMaxLevel(Level);
+	}
+	// Pelo level 1: refaz os atributos do DT_Characters, para o reforço não entrar em cima do reforço do round anterior
+	if (!Party->SetMemberLevel(Key, 1) || !Party->SetMemberLevel(Key, Level))
 	{
 		return false;
 	}
@@ -420,17 +452,21 @@ bool AJRPGMuscleDome::BuildFighter(const FJRPGMuscleDomeCourse& Course, FName Ke
 	{
 		return false;
 	}
-	// Todas as Arts dele (a parte 7 balanceou assim) e o Ra-Seru; cheio de HP e MP, sem AP e sem condições
+	// Todas as Arts dele (a parte 7 balanceou assim) e o Ra-Seru. No round 1 ele vem do recrutamento: cheio, sem AP e sem condições
 	Member->LearnedArts = UJRPGArtSequenceLibrary::HeroArts(Key, false);
 	Member->RaSeruLevel = FMath::Max(RaSeruLevel, 0);
-	Member->Conditions.Empty();
-	Member->AP = 0;
-	Member->HP = Member->MaxHP;
-	Member->MP = Member->MaxMP;
+	Member->Conditions = Before.Conditions;
+	Member->AP = Before.AP;
+	auto SameShare = [](int32 Value, int32 OldMax, int32 NewMax)
+	{
+		return OldMax > 0 ? static_cast<int32>(static_cast<int64>(Value) * NewMax / OldMax) : NewMax;
+	};
+	Member->HP = FMath::Clamp(SameShare(Before.HP, Before.MaxHP, Member->MaxHP), 1, Member->MaxHP);
+	Member->MP = FMath::Clamp(SameShare(Before.MP, Before.MaxMP, Member->MaxMP), 0, Member->MaxMP);
 	Party->NotifyMemberChanged();
 
-	UE_LOG(LogTemp, Log, TEXT("MuscleDome: %s no level %d, +%d%% (HP %d, ATK %d, UDF %d, LDF %d, SPD %d), %d Arts."),
-		*Key.ToString(), Member->Level, Bonus, Member->MaxHP, Member->ATK, Member->UDF, Member->LDF, Member->SPD, Member->LearnedArts.Num());
+	UE_LOG(LogTemp, Log, TEXT("MuscleDome: round %d, %s no level %d, +%d%% (HP %d, ATK %d, UDF %d, LDF %d, SPD %d), %d Arts."),
+		InRound, *Key.ToString(), Member->Level, Bonus, Member->MaxHP, Member->ATK, Member->UDF, Member->LDF, Member->SPD, Member->LearnedArts.Num());
 	return true;
 }
 
@@ -589,18 +625,28 @@ void AJRPGMuscleDome::HandleBattleEnded(EJRPGBattleResult Result)
 
 	if (bWon)
 	{
-		// A contagem do original (FUN_801D1184): três linhas de HP em % do máximo; os pontos são os nossos (ScoreRound)
-		const int32 MaxHP = Member.MaxHP;
+		// Os pontos são os nossos (ScoreRound), com o HP da luta que acabou
 		const int32 Turns = Battle ? Battle->GetState().Round : 1;
-		const int32 RowRound = Round * 2 * MaxHP / 100;
-		const int32 RowTurns = FMath::Min(Turns, 8) * MaxHP / 100;
-		const int32 RowOutcome = OutcomePercent * MaxHP / 100;
-		const int32 RoundPoints = ScoreRound(Turns, Member.HP, MaxHP, FMath::Max(HPBeforeFight - Member.HP, 0));
+		const int32 RoundPoints = ScoreRound(Turns, Member.HP, Member.MaxHP, FMath::Max(HPBeforeFight - Member.HP, 0));
 		RunFightSeconds += FMath::Max(GetWorld()->GetRealTimeSeconds() - FightStartTime, 0.0);
 		RunMaxHit = FMath::Max(RunMaxHit, BestComboThisFight());
 		Total += RoundPoints;
 		LastFightHP = Member.HP;
-		LastFightMaxHP = MaxHP;
+		LastFightMaxHP = Member.MaxHP;
+		// O level do próximo round entra antes da recuperação: a % de HP fica, e a cura é sobre o máximo novo
+		if (Round < Rounds)
+		{
+			if (!SetFighterForRound(Courses[CourseIndex], Fighter, Round + 1))
+			{
+				UE_LOG(LogTemp, Error, TEXT("MuscleDome: %s ficou no level do round %d."), *Fighter.ToString(), Round);
+			}
+			Party->GetMember(Fighter, Member);
+		}
+		// A contagem do original (FUN_801D1184): três linhas de HP em % do máximo
+		const int32 MaxHP = Member.MaxHP;
+		const int32 RowRound = Round * 2 * MaxHP / 100;
+		const int32 RowTurns = FMath::Min(Turns, 8) * MaxHP / 100;
+		const int32 RowOutcome = OutcomePercent * MaxHP / 100;
 		Party->HealHP(Fighter, RowRound + RowTurns + RowOutcome);
 
 		PendingTallyJS = FString::Printf(TEXT("tally({round:%d,hp:%d,hpMax:%d,rows:{round:%d,turns:%d,outcome:%d},points:%d,total:%d})"),
@@ -700,7 +746,7 @@ void AJRPGMuscleDome::RetryScreen()
 
 FString AJRPGMuscleDome::BuildOpenPayloadJS(bool bWithIntro) const
 {
-	// Um lutador → valor, no formato {vahn:44,noa:43,gala:41}
+	// Um lutador → valor, no formato {vahn:80,noa:95,gala:65}
 	auto PerFighter = [this](const TMap<FName, int32>& Map)
 	{
 		TArray<FString> Parts;
@@ -717,10 +763,6 @@ FString AJRPGMuscleDome::BuildOpenPayloadJS(bool bWithIntro) const
 		FString Entry = FString::Printf(TEXT("{key:%s,rounds:%d,stars:%d,kind:%s"),
 			*JRPGWebUI::ToJSStringLiteral(Lower(Course.Key)), CountRounds(Course), Course.Stars,
 			*JRPGWebUI::ToJSStringLiteral(CourseKindToJS(Course.Kind)));
-		if (Course.Levels.Num() > 0)
-		{
-			Entry += TEXT(",level:") + PerFighter(Course.Levels);
-		}
 		bool bHasBonus = false;
 		for (const TPair<FName, int32>& Pair : Course.Bonus)
 		{
@@ -804,7 +846,7 @@ void AJRPGMuscleDome::LoadSave()
 	const int32 Dropped = Save->Ranks.RemoveAll([this, &Seen](const FJRPGMuscleDomeRank& Rank)
 	{
 		const FJRPGMuscleDomeCourse* Course = FindCourse(Rank.Course);
-		const bool bValid = Course && Course->Kind != EJRPGMuscleDomeCourseKind::Custom && IsKnownFighter(Rank.Fighter)
+		const bool bValid = Course && Course->Kind != EJRPGMuscleDomeCourseKind::Infinity && IsKnownFighter(Rank.Fighter)
 			&& Rank.Points > 0 && Rank.Points <= GetCourseMaxPoints(Rank.Course) && Rank.Id.IsValid() && !Seen.Contains(Rank.Id)
 			&& Rank.TimeMs >= 0 && Rank.MaxHit >= 0 && Rank.MaxHit <= MaxPlausibleHit
 			&& UJRPGMuscleDomeSave::IsSigned(Rank, RankingSecret);
@@ -898,7 +940,7 @@ TArray<FJRPGMuscleDomeRank> AJRPGMuscleDome::GetRanks() const
 int32 AJRPGMuscleDome::GetCourseMaxPoints(FName CourseKey) const
 {
 	const FJRPGMuscleDomeCourse* Course = FindCourse(CourseKey);
-	if (!Course || Course->Kind == EJRPGMuscleDomeCourseKind::Custom)
+	if (!Course || Course->Kind == EJRPGMuscleDomeCourseKind::Infinity)
 	{
 		return 0;
 	}
@@ -939,13 +981,13 @@ int32 AJRPGMuscleDome::BestComboThisFight() const
 	{
 		return 0;
 	}
-	// ComboTotal: um por alvo no fim de cada ação; num alvo inimigo, a combo é do lutador (ele luta sozinho)
+	// ComboTotal: um por alvo no fim de cada ação; o SlotIndex é quem bateu
 	int32 Best = 0;
 	const TArray<FJRPGCombatant>& Combatants = Battle->GetCombatants();
 	for (const FJRPGBattleEvent& Event : Battle->GetEventLog())
 	{
 		if (Event.Type == EJRPGBattleEventType::ComboTotal && Combatants.IsValidIndex(Event.SlotIndex)
-			&& Combatants[Event.SlotIndex].Side == EJRPGBattleSide::Enemy)
+			&& Combatants[Event.SlotIndex].Side == EJRPGBattleSide::Party)
 		{
 			Best = FMath::Max(Best, Event.Count);
 		}

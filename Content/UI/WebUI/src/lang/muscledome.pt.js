@@ -10,7 +10,7 @@
     course_expert: 'Experiente',
     course_master: 'Mestre',
     course_boss: 'Chefes',
-    course_custom: 'Livre',
+    course_infinity: 'Infinito',
     rounds: '{n} Rounds',
 
     multiplayer: 'Multijogador',
@@ -22,7 +22,6 @@
     fighter_vahn: 'Vahn',
     fighter_noa: 'Noa',
     fighter_gala: 'Gala',
-    level: 'Nv {n}',
     bonus: 'Bônus',
     stat_hp: 'HP',
     stat_atk: 'ATQ',
