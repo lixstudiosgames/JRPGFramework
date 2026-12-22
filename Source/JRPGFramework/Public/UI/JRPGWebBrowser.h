@@ -42,6 +42,13 @@ public:
 
 	void SetRenderTargetTexture(UTexture2D* InTexture) { RenderTargetTexture = InTexture; }
 
+	/**
+	 * Desenha a página na tela (true, o normal) ou não. Fora da tela a textura (RenderTargetTexture) continua recebendo
+	 * os quadros, para ser usada num material no mundo (UWebUISubsystem::SetUIOnWorldSurface).
+	 */
+	UFUNCTION(BlueprintCallable, Category = "JRPG|WebBrowser")
+	void SetDrawOnScreen(bool bInDraw);
+
 	/** Retorna o Slate widget interno para focagem direta do teclado */
 	TSharedPtr<SWidget> GetSlateWidget() const;
 
@@ -56,4 +63,5 @@ private:
 	FString InitialURL;
 
 	bool bSupportsTransparency;
+	bool bDrawOnScreen = true;
 };

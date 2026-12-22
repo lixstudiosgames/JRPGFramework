@@ -99,8 +99,10 @@ problem someone already paid for.
    `ExecuteOnGameThread`.
 5. Thread/Renderer/View are process singletons — do not stop and recreate them between PIE
    sessions.
-6. KeyedMutex protocol: UL acquires(0) → draws → releases(1); UE acquires(1) → blits →
-   releases(0). Never acquire or release without drawing.
+6. KeyedMutex protocol: UL draws into its private render target, then acquires(0) without
+   waiting → copies the frame into the shared texture → releases(1); UE acquires(1) → blits →
+   releases(0). Never acquire or release without a new frame, and never make the drawing wait
+   for UE.
 
 ### Shell / JS
 

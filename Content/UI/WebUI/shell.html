@@ -6017,8 +6017,6 @@ html.kbd-mode #screen-dev * {
     --md-pick: #ff8c1e;
     transition: background-color 0.6s linear;
 }
-/* O Welcome abre sobre preto (no build do Muscle Dome ele vem antes do mapa aparecer) */
-#screen-muscledome.md-dark { background-color: #000; }
 /* GAME OVER: a parede escurece por baixo das letras */
 #screen-muscledome.md-dim { background-color: rgba(0, 0, 0, 0.62); }
 
@@ -6062,17 +6060,18 @@ html.kbd-mode #screen-dev * {
     font-family: 'Anton', sans-serif;
     text-transform: uppercase;
     letter-spacing: 1px;
+    position: relative;
     transform: skewX(-9deg);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-    background-image: var(--md-speck), var(--md-rust), linear-gradient(90deg, #fff 0 48%, #f4a35c 60%),
-        linear-gradient(180deg, #f6f2ec 0%, #c9c2b8 36%, #6c645b 50%, #b0a69a 62%, #efe4d4 80%, #776b5f 100%);
-    background-size: 160px, 240px, 100% 100%, 100% 100%;
-    background-blend-mode: normal, normal, multiply, normal;
-    filter: drop-shadow(0 2px 0 #3b2a1d) drop-shadow(1px 2px 0 #24180f) drop-shadow(2px 0 0 var(--md-ink)) drop-shadow(-2px 0 0 var(--md-ink))
-            drop-shadow(0 2px 0 var(--md-ink)) drop-shadow(0 -2px 0 var(--md-ink)) drop-shadow(6px 9px 3px rgba(0, 0, 0, 0.8));
+    /* O metal (degradê, ferrugem, sombras) é desenhado num canvas pelo JS (paintArt); esta cor chapada só aparece se
+       o canvas não pintar. Ver "Ultralight performance" no Docs/MUSCLE_DOME.md */
+    color: #ece6dd;
+    text-shadow: 2px 2px 0 var(--md-ink), -2px 2px 0 var(--md-ink), 2px -2px 0 var(--md-ink), -2px -2px 0 var(--md-ink),
+        0 4px 0 #24180f, 6px 9px 0 rgba(0, 0, 0, 0.45);
 }
+/* Letras pintadas: o texto fica no layout, invisível, e o canvas por cima */
+.md-painted > .md-tx { visibility: hidden; }
+.md-bl { display: inline-block; width: 0; height: 0; }
+.md-art { position: absolute; max-width: none; pointer-events: none; }
 /* O Welcome é cursivo (como no jogo) */
 .md-script .md-fx { font-family: 'Kaushan Script', cursive; text-transform: none; padding: 0 12px; }
 
@@ -6115,7 +6114,7 @@ html.kbd-mode #screen-dev * {
     height: 20px;
     transform: translateX(-50%) rotate(-3deg);
     border-radius: 3px;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 0 0 1px #0d0a08, 0 5px 6px rgba(0, 0, 0, 0.75);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 0 0 1px #0d0a08, 0 4px 0 rgba(0, 0, 0, 0.5);
     background:
         radial-gradient(circle at 12px 50%, #d6cec2 0 2px, #4a3f36 3px, #0d0a08 4px, transparent 5px),
         radial-gradient(circle at calc(100% - 12px) 50%, #d6cec2 0 2px, #4a3f36 3px, #0d0a08 4px, transparent 5px),
@@ -6138,20 +6137,35 @@ html.kbd-mode #screen-dev * {
     overflow: hidden;
     border-radius: 14px;
     corner-shape: bevel;
-    --inset: inset 0 0 0 2px #0d0a08, inset 0 0 0 4px #6d655c, inset 0 0 0 6px #1b1511, inset 0 0 34px rgba(0, 0, 0, 0.8);
-    /* as duas sombras têm o mesmo número de camadas da selecionada: a transição anda reto, sem passar por laranja deslocado */
-    box-shadow: var(--inset), 0 0 0 0 transparent, 3px 5px 8px rgba(0, 0, 0, 0.8);
+    --inset: inset 0 0 0 2px #0d0a08, inset 0 0 0 4px #6d655c, inset 0 0 0 6px #1b1511;
+    /* Sem desfoque: sombra borrada custa caro no Ultralight; a vinheta de dentro são os dois primeiros gradientes do fundo.
+       A seleção troca na hora, sem transição: cada quadro de transição é a tela inteira repintada, e a troca parecia atrasada */
+    box-shadow: var(--inset), 0 0 0 0 transparent, 3px 5px 0 rgba(0, 0, 0, 0.45);
     background:
-        radial-gradient(circle at 14px 14px, #d6cec2 0 2px, #4a3f36 3px, #0d0a08 4px, transparent 5px),
+        linear-gradient(90deg, rgba(0, 0, 0, 0.5), transparent 16%, transparent 84%, rgba(0, 0, 0, 0.5)),
+        linear-gradient(rgba(0, 0, 0, 0.5), transparent 14%, transparent 86%, rgba(0, 0, 0, 0.55)),
+                radial-gradient(circle at 14px 14px, #d6cec2 0 2px, #4a3f36 3px, #0d0a08 4px, transparent 5px),
         radial-gradient(circle at calc(100% - 14px) 14px, #d6cec2 0 2px, #4a3f36 3px, #0d0a08 4px, transparent 5px),
         radial-gradient(circle at 14px calc(100% - 14px), #d6cec2 0 2px, #4a3f36 3px, #0d0a08 4px, transparent 5px),
         radial-gradient(circle at calc(100% - 14px) calc(100% - 14px), #d6cec2 0 2px, #4a3f36 3px, #0d0a08 4px, transparent 5px),
         var(--md-speck) 0 0 / 160px, var(--md-scratch) 0 0 / 200px, var(--md-rust) 30px 10px / 240px,
-        linear-gradient(165deg, #8e8982, #504b46 45%, #6c665f 70%, #3a3632);
-    filter: brightness(0.72) saturate(0.75);
+        linear-gradient(165deg, #b3aea7, #746f69 45%, #928c84 70%, #5a5650);
     transform: rotate(var(--tilt));
-    transition: transform 0.18s, filter 0.18s, box-shadow 0.18s;
 }
+/* A não escolhida fica apagada por uma película por cima (era filter: brightness, caro demais no Ultralight) */
+.md-plate::after, .md-bar::after, .md-tab::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    pointer-events: none;
+    border-radius: inherit;
+    background-color: rgba(14, 10, 8, 0.14);
+}
+/* A escolhida clareia um pouco por cima (na parede, com a luz da cena, o metal escuro some) */
+.md-plate.md-sel::after, .md-bar.md-sel::after, .md-tab.md-sel::after { background-color: rgba(255, 244, 228, 0.2); }
+.md-plate.md-off::after { background-color: rgba(12, 10, 9, 0.62); }
+.md-bar.md-off::after { background-color: rgba(24, 22, 20, 0.6); }
 .md-plate:nth-child(odd) { --tilt: -2deg; }
 .md-plate:nth-child(4n+3) { --tilt: 1.5deg; }
 .md-plate:nth-child(4) { --tilt: 1deg; }
@@ -6160,14 +6174,13 @@ html.kbd-mode #screen-dev * {
 @keyframes md-mount { from { opacity: 0; transform: rotate(var(--tilt)) scale(1.6); } to { opacity: 1; transform: rotate(var(--tilt)) scale(1); } }
 .md-plate.md-sel {
     z-index: 2;
-    filter: none;
     transform: rotate(var(--tilt)) translateY(-8px) scale(1.08);
-    box-shadow: var(--inset), 0 0 0 3px var(--md-pick), 6px 14px 16px rgba(0, 0, 0, 0.8);
+    box-shadow: var(--inset), 0 0 0 3px var(--md-pick), 6px 12px 0 rgba(0, 0, 0, 0.4);
 }
 .md-plate.md-fall { animation: md-fall 0.7s cubic-bezier(.5, 0, 1, .6) forwards; }
 @keyframes md-fall { from { opacity: 1; } to { opacity: 1; transform: translateY(560px) rotate(35deg); } }
-.md-plate.md-chosen { animation: md-flash 0.5s; }
-@keyframes md-flash { 30% { filter: brightness(2.2); } }
+.md-plate.md-chosen::after { animation: md-flash 0.5s; }
+@keyframes md-flash { 30% { background-color: rgba(255, 236, 210, 0.55); } }
 
 /* Pincelada escura atrás do nome, com um traço embaixo */
 .md-plate .md-brush {
@@ -6180,10 +6193,13 @@ html.kbd-mode #screen-dev * {
     content: '';
     position: absolute;
     left: 14%; right: 8%; bottom: 0;
-    height: 2px;
+    height: 3px;
     transform: rotate(-2deg);
-    background: linear-gradient(90deg, transparent, #cfc6ba 20%, #cfc6ba 80%, transparent);
-    box-shadow: 0 1px 0 #000;
+    /* o traço claro e a sombra de 1 px embaixo, os dois em gradiente: o Ultralight pinta um box-shadow de fora por baixo
+       do elemento inteiro, e as pontas transparentes ficavam pretas */
+    background:
+        linear-gradient(90deg, transparent, #cfc6ba 20%, #cfc6ba 80%, transparent) 0 0 / 100% 2px no-repeat,
+        linear-gradient(90deg, transparent, #000 20%, #000 80%, transparent) 0 2px / 100% 1px no-repeat;
 }
 .md-plate .md-name {
     position: relative;
@@ -6194,21 +6210,21 @@ html.kbd-mode #screen-dev * {
     letter-spacing: 1px;
     white-space: nowrap;
     transform: skewX(-9deg);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-    background-image: var(--md-speck), linear-gradient(180deg, #fdf9f2, #cbc4ba 45%, #78716a 56%, #dbd3c8 85%);
-    background-size: 160px, 100% 100%;
-    filter: drop-shadow(1px 0 0 var(--md-ink)) drop-shadow(-1px 0 0 var(--md-ink)) drop-shadow(0 1px 0 var(--md-ink))
-            drop-shadow(0 -1px 0 var(--md-ink)) drop-shadow(2px 3px 0 rgba(0, 0, 0, 0.7));
+    color: #ece6dd;
+    text-shadow: 1px 1px 0 var(--md-ink), -1px 1px 0 var(--md-ink), 1px -1px 0 var(--md-ink), -1px -1px 0 var(--md-ink),
+        2px 3px 0 rgba(0, 0, 0, 0.7);
 }
 /* Selo de bronze: estrelas, caveira (Chefes) ou engrenagem (Livre) */
 .md-plate .md-mark { height: 26px; margin-top: 14px; color: #cf8f42; }
 .md-plate .md-mark svg {
     width: 26px; height: 26px; margin: 0 2px;
+    overflow: visible;
     fill: currentColor;
-    filter: drop-shadow(0 -1px 0 #ffe2ae) drop-shadow(0 2px 0 #3a2410) drop-shadow(1px 3px 2px rgba(0, 0, 0, 0.8));
 }
+/* Relevo do selo: cópias do ícone por trás (brilho em cima, borda escura embaixo, sombra) no lugar do drop-shadow */
+.md-plate .md-mark .md-mk-sh { fill: rgba(0, 0, 0, 0.45); color: rgba(0, 0, 0, 0.45); }
+.md-plate .md-mark .md-mk-dk { fill: #3a2410; color: #3a2410; }
+.md-plate .md-mark .md-mk-hi { fill: #ffe2ae; color: #ffe2ae; }
 .md-plate .md-mark.md-big { height: 38px; margin-top: 8px; }
 .md-plate .md-mark.md-big svg { width: 38px; height: 38px; }
 .md-plate .md-count {
@@ -6216,14 +6232,14 @@ html.kbd-mode #screen-dev * {
     font: 17px var(--md-text);
     letter-spacing: 1px;
     text-transform: uppercase;
-    text-shadow: 0 2px 0 var(--md-ink), 0 0 6px rgba(0, 0, 0, 0.8);
+    text-shadow: 0 2px 0 var(--md-ink);
 }
 /* ---------- Curso Boss (difícil): aço em brasa; selecionado, queima como a aura dos VFX ---------- */
 /* A placa do Boss não pinta fundo: ele está na .md-face (z -1) e a aura fica atrás dela (z -2), vazando pelas bordas */
 .md-plate.md-boss {
     overflow: visible;
     background: none;
-    box-shadow: 0 0 0 0 transparent, 0 0 0 0 transparent, 3px 5px 8px rgba(0, 0, 0, 0.8);
+    box-shadow: 0 0 0 0 transparent, 0 0 0 0 transparent, 3px 5px 0 rgba(0, 0, 0, 0.45);
 }
 .md-plate.md-boss.md-sel { box-shadow: none; }
 .md-plate.md-boss .md-face {
@@ -6240,28 +6256,25 @@ html.kbd-mode #screen-dev * {
         radial-gradient(circle at calc(100% - 14px) calc(100% - 14px), #f0d2b8 0 2px, #6a2a18 3px, #0d0a08 4px, transparent 5px),
         var(--md-speck) 0 0 / 160px, var(--md-scratch) 0 0 / 200px, var(--md-rust) 30px 10px / 240px,
         linear-gradient(165deg, #7a2416, #3a0d08 45%, #5a160c 70%, #200604);
-    transition: box-shadow 0.25s;
 }
 /* Selecionado: a borda vira metal incandescente e a brasa entra pelas beiradas */
 .md-plate.md-boss.md-sel .md-face {
-    box-shadow: inset 0 0 0 2px #ffd870, inset 0 0 4px 3px #ff9a20, inset 0 0 26px 6px rgba(255, 70, 0, 0.6), inset 0 0 60px 10px rgba(160, 20, 0, 0.45);
+    box-shadow: inset 0 0 0 2px #ffd870, inset 0 0 0 5px rgba(255, 154, 32, 0.8), inset 0 0 0 9px rgba(255, 70, 0, 0.4), inset 0 0 0 14px rgba(160, 20, 0, 0.25);
 }
 .md-plate.md-boss .md-mark { color: #ff8a3c; }
 
 /* O fogo (desenhado pelo JS num canvas) fica por cima do card, só nas bordas, e sobra para fora:
    24 px dos lados, 46 em cima (as chamas sobem), 20 embaixo — igual ao AURA_BOX do JS */
-.md-plate .md-aura { position: absolute; left: -24px; right: -24px; top: -46px; bottom: -20px; z-index: 1; pointer-events: none; opacity: 0; transition: opacity 0.25s; }
+.md-plate .md-aura { position: absolute; left: -24px; right: -24px; top: -46px; bottom: -20px; z-index: 1; pointer-events: none; opacity: 0; }
 .md-plate.md-sel .md-aura { opacity: 1; }
 /* O glow faz o papel do bloom do jogo (lá a aura é aditiva com bloom) */
 .md-plate .md-aura canvas {
     display: block;
     width: 100%;
     height: 100%;
-    filter: drop-shadow(0 0 5px rgba(255, 140, 30, 0.8));
 }
 
 /* Placa desligada (Custom, até a customização completa existir): mais apagada e nunca escolhida */
-.md-plate.md-off { filter: brightness(0.45) saturate(0.3); }
 
 /* Dica do rodapé numa plaquinha parafusada (comum às telas que esperam o jogador) */
 #md-hint {
@@ -6278,7 +6291,7 @@ html.kbd-mode #screen-dev * {
     text-shadow: 2px 2px 0 #000;
     border-radius: 8px;
     corner-shape: bevel;
-    box-shadow: inset 0 0 0 2px #0d0a08, inset 0 0 0 3px #6d655c, 0 4px 8px rgba(0, 0, 0, 0.8);
+    box-shadow: inset 0 0 0 2px #0d0a08, inset 0 0 0 3px #6d655c, 0 4px 0 rgba(0, 0, 0, 0.45);
     background:
         radial-gradient(circle at 12px 50%, #d6cec2 0 2px, #4a3f36 3px, #0d0a08 4px, transparent 5px),
         radial-gradient(circle at calc(100% - 12px) 50%, #d6cec2 0 2px, #4a3f36 3px, #0d0a08 4px, transparent 5px),
@@ -6322,28 +6335,25 @@ html.kbd-mode #screen-dev * {
     letter-spacing: 1px;
     text-transform: uppercase;
     color: #ddd5ca;
-    text-shadow: 0 2px 0 var(--md-ink), 0 0 6px rgba(0, 0, 0, 0.8);
+    text-shadow: 0 2px 0 var(--md-ink);
     border-radius: 8px;
     corner-shape: bevel;
-    --inset: inset 0 0 0 2px #0d0a08, inset 0 0 0 3px #6d655c, inset 0 0 18px rgba(0, 0, 0, 0.7);
-    box-shadow: var(--inset), 0 0 0 0 transparent, 2px 4px 6px rgba(0, 0, 0, 0.8);
+    --inset: inset 0 0 0 2px #0d0a08, inset 0 0 0 3px #6d655c;
+    box-shadow: var(--inset), 0 0 0 0 transparent, 2px 4px 0 rgba(0, 0, 0, 0.45);
     background:
+        linear-gradient(90deg, rgba(0, 0, 0, 0.45), transparent 10%, transparent 90%, rgba(0, 0, 0, 0.45)),
         radial-gradient(circle at 12px 50%, #d6cec2 0 2px, #4a3f36 3px, #0d0a08 4px, transparent 5px),
         radial-gradient(circle at calc(100% - 12px) 50%, #d6cec2 0 2px, #4a3f36 3px, #0d0a08 4px, transparent 5px),
         var(--md-speck) 0 0 / 160px, var(--md-scratch) 0 0 / 200px, var(--md-rust) 60px 0 / 240px,
-        linear-gradient(#7c776f, #45403b 55%, #2e2a26);
-    filter: brightness(0.72) saturate(0.75);
-    transition: transform 0.18s, filter 0.18s, box-shadow 0.18s;
+        linear-gradient(#a59f97, #6a655f 55%, #4e4944);
 }
-.md-bar svg { flex: none; width: 18px; height: 18px; margin-right: 8px; fill: currentColor; filter: drop-shadow(0 2px 0 var(--md-ink)); }
+.md-bar svg { flex: none; width: 18px; height: 18px; margin-right: 8px; fill: currentColor; }
 .md-bar.md-in { opacity: 1; animation: md-mount 0.22s cubic-bezier(.55, 0, 1, .45); }
 .md-bar.md-sel {
     z-index: 2;
-    filter: none;
-    transform: translateY(-3px) scale(1.05);
-    box-shadow: var(--inset), 0 0 0 3px var(--md-pick), 4px 9px 10px rgba(0, 0, 0, 0.8);
+    transform: translateY(-3px);
+    box-shadow: var(--inset), 0 0 0 3px var(--md-pick), 4px 8px 0 rgba(0, 0, 0, 0.4);
 }
-.md-bar.md-off { filter: brightness(0.5) saturate(0); }
 /* Etiqueta "em breve" pregada no canto da placa, fora do fluxo (não come a largura do nome) */
 .md-bar .md-soon {
     position: absolute;
@@ -6374,8 +6384,11 @@ html.kbd-mode #screen-dev * {
     box-shadow: 0 0 0 2px #0d0a08, 0 0 0 4px #6d655c, 0 0 0 6px #1b1511;
     background: #1b1511;
 }
-.md-fplate .md-portrait img { display: block; width: 100%; height: 100%; filter: grayscale(0.85) brightness(0.75); transition: filter 0.18s; }
-.md-fplate.md-sel .md-portrait img { filter: none; }
+.md-fplate .md-portrait img { display: block; width: 100%; height: 100%; }
+/* O não escolhido: mais escuro que a película da placa (era grayscale + brightness, caro no Ultralight) */
+.md-fplate .md-portrait { position: relative; }
+.md-fplate .md-portrait::after { content: ''; position: absolute; inset: 0; background: rgba(20, 22, 26, 0.45); }
+.md-fplate.md-sel .md-portrait::after { opacity: 0; }
 .md-fplate .md-name { margin-top: 8px; }
 .md-fplate .md-count { margin-top: -2px; color: #ffc27a; }
 
@@ -6423,9 +6436,11 @@ html.kbd-mode #screen-dev * {
     transform: translateX(-50%) rotate(-1deg);
     border-radius: 16px;
     corner-shape: bevel;
-    box-shadow: inset 0 0 0 2px #0d0a08, inset 0 0 0 4px #6d655c, inset 0 0 0 6px #1b1511, inset 0 0 50px rgba(0, 0, 0, 0.85),
-        4px 8px 12px rgba(0, 0, 0, 0.8);
+    box-shadow: inset 0 0 0 2px #0d0a08, inset 0 0 0 4px #6d655c, inset 0 0 0 6px #1b1511,
+        4px 8px 0 rgba(0, 0, 0, 0.45);
     background:
+        linear-gradient(90deg, rgba(0, 0, 0, 0.5), transparent 16%, transparent 84%, rgba(0, 0, 0, 0.5)),
+        linear-gradient(rgba(0, 0, 0, 0.5), transparent 14%, transparent 86%, rgba(0, 0, 0, 0.55)),
         radial-gradient(circle at 16px 16px, #d6cec2 0 2px, #4a3f36 3px, #0d0a08 4px, transparent 5px),
         radial-gradient(circle at calc(100% - 16px) 16px, #d6cec2 0 2px, #4a3f36 3px, #0d0a08 4px, transparent 5px),
         radial-gradient(circle at 16px calc(100% - 16px), #d6cec2 0 2px, #4a3f36 3px, #0d0a08 4px, transparent 5px),
@@ -6443,7 +6458,7 @@ html.kbd-mode #screen-dev * {
     letter-spacing: 1px;
     text-transform: uppercase;
     color: #ddd5ca;
-    text-shadow: 0 2px 0 var(--md-ink), 0 0 6px rgba(0, 0, 0, 0.8);
+    text-shadow: 0 2px 0 var(--md-ink);
 }
 .md-tl { display: flex; justify-content: space-between; align-items: baseline; }
 .md-tl .md-val { font: 20px var(--md-digits); color: #ffc27a; text-shadow: 2px 2px 0 var(--md-ink); }
@@ -6451,10 +6466,11 @@ html.kbd-mode #screen-dev * {
 .md-tl.md-tot .md-lbl { font-size: 28px; }
 .md-tl.md-tot .md-val { font-size: 30px; color: var(--md-pick); }
 .md-sep {
-    height: 2px;
-    margin: 10px 0 6px;
-    background: linear-gradient(90deg, transparent, #8a8279 15%, #8a8279 85%, transparent);
-    box-shadow: 0 1px 0 #000;
+    height: 4px;
+    margin: 9px 0 5px;
+    background:
+        linear-gradient(90deg, rgba(138, 130, 121, 0), #8a8279 15%, #8a8279 85%, rgba(138, 130, 121, 0)) 0 0 / 100% 2px no-repeat,
+        linear-gradient(90deg, rgba(0, 0, 0, 0), #000 15%, #000 85%, rgba(0, 0, 0, 0)) 0 2px / 100% 2px no-repeat;
 }
 
 /* Barra de HP: enche com o HP recuperado de cada linha */
@@ -6465,7 +6481,7 @@ html.kbd-mode #screen-dev * {
     height: 18px;
     overflow: hidden;
     border-radius: 3px;
-    box-shadow: inset 0 0 0 2px #0d0a08, inset 0 2px 6px rgba(0, 0, 0, 0.9);
+    box-shadow: inset 0 0 0 2px #0d0a08, inset 0 3px 0 rgba(0, 0, 0, 0.6);
     background: #1b1511;
 }
 .md-hpfill {
@@ -6506,12 +6522,10 @@ html.kbd-mode #screen-dev * {
     corner-shape: bevel;
     box-shadow: inset 0 0 0 2px #0d0a08, inset 0 0 0 3px #6d655c, 0 0 0 0 transparent;
     background: var(--md-speck) 0 0 / 160px, linear-gradient(#5f5a54, #2f2b28);
-    filter: brightness(0.75);
-    transition: transform 0.15s, filter 0.15s, box-shadow 0.15s;
+    position: relative;
 }
 .md-tab.md-sel {
     color: #f3ede4;
-    filter: none;
     transform: translateY(-2px);
     box-shadow: inset 0 0 0 2px #0d0a08, inset 0 0 0 3px #6d655c, 0 0 0 2px var(--md-pick);
 }
@@ -6538,11 +6552,10 @@ html.kbd-mode #screen-dev * {
     right: -14px;
     top: -6px;
     bottom: -8px;
-    border-top: 1px solid #6d655c;
-    box-shadow: 0 -1px 0 #000;
+    border-top: 1px solid #000;
     border-radius: 0 0 10px 10px;
     corner-shape: bevel;
-    background: linear-gradient(rgba(10, 7, 5, 0.62), rgba(10, 7, 5, 0.5));
+    background: linear-gradient(#6d655c, #6d655c) 0 0 / 100% 1px no-repeat, linear-gradient(rgba(10, 7, 5, 0.62), rgba(10, 7, 5, 0.5));
 }
 .md-rk-me-none { flex: 1; text-align: center; font: 15px var(--md-text); letter-spacing: 1px; color: #c9c1b6; text-shadow: 0 2px 0 var(--md-ink); }
 .md-rk span { overflow: hidden; text-overflow: ellipsis; }
@@ -6553,7 +6566,7 @@ html.kbd-mode #screen-dev * {
     font: 15px var(--md-text);
     letter-spacing: 1px;
     color: #f3ede4;
-    text-shadow: 0 2px 0 var(--md-ink), 0 0 6px rgba(0, 0, 0, 0.8);
+    text-shadow: 0 2px 0 var(--md-ink);
 }
 .md-rk .md-rk-name.md-rk-none { color: #8d867d; }
 .md-rk .md-rk-who {
@@ -6562,14 +6575,20 @@ html.kbd-mode #screen-dev * {
     letter-spacing: 1px;
     text-transform: uppercase;
     color: #ddd5ca;
-    text-shadow: 0 2px 0 var(--md-ink), 0 0 6px rgba(0, 0, 0, 0.8);
+    text-shadow: 0 2px 0 var(--md-ink);
 }
 .md-rk .md-rk-course { width: 104px; font: 14px var(--md-text); letter-spacing: 1px; text-transform: uppercase; color: #a9a196; text-shadow: 0 2px 0 var(--md-ink); }
 /* Tempo e hit: dados de apoio, menores e mais apagados que os pontos */
 .md-rk .md-rk-time { width: 64px; text-align: right; font: 13px var(--md-digits); color: #c9c1b6; text-shadow: 1px 1px 0 var(--md-ink); }
 .md-rk .md-rk-hits { width: 58px; text-align: right; font: 13px var(--md-digits); color: #c9c1b6; text-shadow: 1px 1px 0 var(--md-ink); }
 .md-rk .md-rk-pts { width: 96px; text-align: right; font: 15px var(--md-digits); color: #ffc27a; text-shadow: 2px 2px 0 var(--md-ink); }
-.md-rk.md-rk-head { height: 22px; margin-bottom: 4px; border-bottom: 1px solid #6d655c; box-shadow: 0 1px 0 #000; }
+/* O traço do cabeçalho: com o quadro inclinado, o Ultralight desenha linhas de 1-2 px duras em degraus. Com 4 px e
+   as beiradas transparentes a linha sai inteira */
+.md-rk.md-rk-head { position: relative; height: 22px; margin-bottom: 4px; }
+.md-rk.md-rk-head::after {
+    content: ''; position: absolute; left: 0; right: 0; bottom: -3px; height: 4px;
+    background: linear-gradient(rgba(109, 101, 92, 0), #6d655c 35%, #000 65%, rgba(0, 0, 0, 0));
+}
 .md-rk.md-rk-head span { font: 9px var(--md-num); letter-spacing: 1px; color: #9a948c; text-shadow: 1px 1px 0 #000; }
 /* O font: de cada coluna volta o line-height ao normal (o da Anton passa de 21px e o texto escorrega para baixo da
    faixa da linha): aqui toda célula fica com a altura da linha */
@@ -6603,9 +6622,9 @@ html.kbd-mode #screen-dev * {
     padding: 0 18px;
     margin: 4px 0;
     border-radius: 6px;
-    transition: box-shadow 0.15s, background-color 0.15s;
 }
-.md-opt.md-sel { background-color: rgba(0, 0, 0, 0.3); box-shadow: 0 0 0 3px var(--md-pick); }
+/* Contorno por dentro: o Ultralight pinta a sombra de fora por baixo de um fundo translúcido (a linha ficava toda laranja) */
+.md-opt.md-sel { background-color: rgba(0, 0, 0, 0.3); box-shadow: inset 0 0 0 3px var(--md-pick); }
 .md-opt.md-opt-back { justify-content: center; }
 .md-opt .md-pickv { display: flex; align-items: center; font: 18px var(--md-num); color: #ffc27a; text-shadow: 2px 2px 0 var(--md-ink); }
 .md-opt .md-pickv svg { width: 11px; height: 11px; margin: 0 12px; fill: currentColor; opacity: 0.35; }
@@ -14196,13 +14215,225 @@ window.JRPGMuscleDome = (function () {
     }
 
     // Palco: 480 de altura e largura pela proporção da tela, de 16:9 a 21:9
+    // Na parede (wall(true)): o palco fica na proporção da malha, no meio da página; o material corta o resto
+    let wallAspect = 0;
     function fitStage() {
         if (!window.innerWidth || !window.innerHeight) return;
-        const w = Math.round(480 * Math.min(21 / 9, Math.max(16 / 9, window.innerWidth / window.innerHeight)));
+        const w = Math.round(480 * (wallAspect || Math.min(21 / 9, Math.max(16 / 9, window.innerWidth / window.innerHeight))));
         stage.style.width = w + 'px';
         const k = Math.min(window.innerWidth / w, window.innerHeight / 480);
-        stage.style.transform = `translate(-50%, -50%) scale(${k})`;
+        // zoom, não transform: scale — o Ultralight desenha o texto de uma camada ampliada com as letras emboladas.
+        // Com zoom, left/top também são multiplicados por k, daí a divisão
+        stage.style.transform = 'none';
+        stage.style.zoom = String(k);
+        stage.style.left = ((window.innerWidth - w * k) / 2 / k) + 'px';
+        stage.style.top = ((window.innerHeight - 480 * k) / 2 / k) + 'px';
+        if (k !== stageK) { stageK = k; paintAll(); }
     }
+
+    // ---------- Letras de metal, desenhadas num canvas ----------
+    // O Ultralight não pinta background-clip: text, e filter em texto custa um quadro inteiro a cada mudança na tela. Então
+    // cada título (.md-fx) e cada nome de placa (.md-name) é desenhado uma vez num canvas com os efeitos do design: aço em
+    // degradê que vira ferrugem para a direita, a textura de ferrugem e os pontinhos dentro das letras, as sombras em
+    // degraus, o contorno e a sombra grande. Na tela fica uma imagem só (barata). O texto continua no DOM, invisível,
+    // para o layout e para medir onde as letras ficam; sem canvas (falhou ou ainda não pintou) ele aparece chapado.
+    // No canvas do Ultralight, gradiente e textura como fillStyle saem pretos e drawImage com source-atop não pinta:
+    // as silhuetas são texto em cor sólida, fillRect com source-atop e drawImage normal; o metal é calculado por pixel
+    const ART = {
+        fx: {
+            grad: [[0, '#f6f2ec'], [0.36, '#c9c2b8'], [0.5, '#6c645b'], [0.62, '#b0a69a'], [0.8, '#efe4d4'], [1, '#776b5f']],
+            rustSide: [0.48, 0.6, '#f4a35c'],          // multiplica o aço: branco até 48%, ferrugem a partir de 60%
+            tex: [['rust', 240], ['speck', 160]],
+            under: [['#24180f', 1, 4], ['#24180f', 1, 2], ['#3b2a1d', 0, 2]],
+            ink: 2,
+            shadow: [6, 9, 1.5, 0.8],                   // dx, dy, desfoque, opacidade
+        },
+        name: {
+            grad: [[0, '#fdf9f2'], [0.45, '#cbc4ba'], [0.56, '#78716a'], [0.85, '#dbd3c8'], [1, '#dbd3c8']],
+            rustSide: null,
+            tex: [['speck', 160]],
+            under: [],
+            ink: 1,
+            shadow: [2, 3, 0, 0.7],
+        },
+    };
+    const ART_M = [6, 6, 22, 24];                       // folga do canvas em volta do elemento: esquerda, cima, direita, baixo
+    const artTex = { rust: new Image(), speck: new Image() };
+    artTex.rust.src = 'images/muscledome/md_rustmap.png';
+    artTex.speck.src = 'images/muscledome/md_speck.png';
+    Object.keys(artTex).forEach((k) => { artTex[k].onload = () => { artEpoch++; paintAll(); }; });
+    const artEls = new Set();
+    let stageK = 1, artEpoch = 0;
+
+    function hexRgb(h) { return [parseInt(h.substr(1, 2), 16), parseInt(h.substr(3, 2), 16), parseInt(h.substr(5, 2), 16)]; }
+    function stopsAt(stops, t) {
+        for (let i = 1; i < stops.length; i++) {
+            if (t <= stops[i][0]) {
+                const a = hexRgb(stops[i - 1][1]), b = hexRgb(stops[i][1]);
+                const f = (t - stops[i - 1][0]) / Math.max(1e-6, stops[i][0] - stops[i - 1][0]);
+                return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
+            }
+        }
+        return hexRgb(stops[stops.length - 1][1]);
+    }
+    function newCanvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+    // Cópia de src numa cor só (mantém o alfa)
+    function tint(src, color) {
+        const c = newCanvas(src.width, src.height), x = c.getContext('2d');
+        x.drawImage(src, 0, 0);
+        x.globalCompositeOperation = 'source-atop';
+        x.fillStyle = color;
+        x.fillRect(0, 0, c.width, c.height);
+        return c;
+    }
+    // Pixels de uma textura (lidos uma vez); s = tamanho do ladrilho no canvas
+    const texCache = {};
+    function texPixels(name, s) {
+        const img = artTex[name];
+        if (!img.complete || !img.naturalWidth) return null;
+        if (!texCache[name]) {
+            const c = newCanvas(img.naturalWidth, img.naturalHeight), x = c.getContext('2d');
+            x.drawImage(img, 0, 0);
+            texCache[name] = { w: c.width, h: c.height, d: x.getImageData(0, 0, c.width, c.height).data };
+        }
+        return Object.assign({ s: s }, texCache[name]);
+    }
+    // src carimbado em cada deslocamento (em pixels do canvas)
+    function stamp(src, offs) {
+        const c = newCanvas(src.width, src.height), x = c.getContext('2d');
+        offs.forEach((o) => x.drawImage(src, o[0], o[1]));
+        return c;
+    }
+
+    // Texto de um título ou nome: entra no DOM (invisível depois de pintado) e vai para o canvas
+    function setArt(node, text) {
+        node.innerHTML = '<span class="md-tx"></span>';
+        node.firstChild.textContent = String(text);
+        node.firstChild.appendChild(document.createElement('i')).className = 'md-bl';
+        node.classList.remove('md-painted');
+        node._artKey = '';
+        artEls.add(node);
+        if (node.offsetHeight) paintArt(node);
+    }
+    function setFx(wrap, text) { setArt(wrap.firstElementChild, text); }
+
+    // Pinta o que estiver no layout e mudou (texto, tamanho da fonte, zoom do palco ou fontes/texturas que chegaram)
+    function paintAll() {
+        artEls.forEach((n) => {
+            if (!n.isConnected) { artEls.delete(n); return; }
+            if (n.offsetHeight) paintArt(n);
+        });
+    }
+
+    function paintArt(node) {
+        const tx = node.firstChild, bl = tx && tx.lastChild;
+        if (!bl) return;
+        const cs = getComputedStyle(node);
+        const fs = parseFloat(cs.fontSize), lh = parseFloat(cs.lineHeight);
+        const key = tx.textContent + '|' + fs + '|' + stageK + '|' + artEpoch;
+        if (node._artKey === key) return;
+        try {
+            const st = node.classList.contains('md-name') ? ART.name : ART.fx;
+            // offset* podem vir em pixels do palco ou da tela (zoom): u converte para pixels do palco
+            const u = isFinite(lh) && node.offsetHeight ? lh / node.offsetHeight : 1;
+            const W = node.offsetWidth * u, H = node.offsetHeight * u;
+            const x0 = tx.offsetLeft * u, base = bl.offsetTop * u;
+            const R = stageK, m = ART_M;
+            const cw = Math.ceil((W + m[0] + m[2]) * R), ch = Math.ceil((H + m[1] + m[3]) * R);
+            let text = tx.textContent;
+            if (cs.textTransform === 'uppercase') text = text.toUpperCase();
+            const ls = parseFloat(cs.letterSpacing) || 0;
+
+            // M: as letras em branco
+            const M = newCanvas(cw, ch), mx = M.getContext('2d');
+            mx.font = cs.fontStyle + ' ' + cs.fontWeight + ' ' + (fs * R) + 'px ' + cs.fontFamily;
+            mx.fillStyle = '#fff';
+            mx.textBaseline = 'alphabetic';
+            const by = (m[1] + base) * R;
+            if (ls) {
+                let x = (m[0] + x0) * R;
+                for (const chr of text) { mx.fillText(chr, x, by); x += mx.measureText(chr).width + ls * R; }
+            } else {
+                mx.fillText(text, (m[0] + x0) * R, by);
+            }
+
+            // T: as letras com o metal, calculado por pixel (no Ultralight, drawImage com source-atop não pinta nada):
+            // o degradê do elemento inteiro (como o background do design), a ferrugem da direita multiplicando, e as
+            // texturas por cima, presas no canto do elemento
+            const T = newCanvas(cw, ch), tc = T.getContext('2d');
+            const md = mx.getImageData(0, 0, cw, ch).data, ti = tc.createImageData(cw, ch), td = ti.data;
+            const ex = m[0] * R, ey = m[1] * R, ew = W * R, eh = H * R;
+            const rowC = [], colK = [];
+            for (let y = 0; y < ch; y++) rowC.push(stopsAt(st.grad, Math.min(1, Math.max(0, (y + 0.5 - ey) / eh))));
+            const side = st.rustSide, sideRgb = side ? hexRgb(side[2]) : null;
+            for (let x = 0; x < cw; x++) {
+                const f = side ? Math.min(1, Math.max(0, ((x + 0.5 - ex) / ew - side[0]) / (side[1] - side[0]))) : 0;
+                colK.push(side ? [1 + (sideRgb[0] / 255 - 1) * f, 1 + (sideRgb[1] / 255 - 1) * f, 1 + (sideRgb[2] / 255 - 1) * f] : [1, 1, 1]);
+            }
+            const texs = st.tex.map((t) => texPixels(t[0], t[1] * R)).filter((t) => t);
+            for (let y = 0, o = 0; y < ch; y++) {
+                const v = rowC[y];
+                for (let x = 0; x < cw; x++, o += 4) {
+                    const al = md[o + 3];
+                    if (!al) continue;
+                    const kk = colK[x];
+                    let r = v[0] * kk[0], g = v[1] * kk[1], b = v[2] * kk[2];
+                    for (let i = 0; i < texs.length; i++) {
+                        const t = texs[i];
+                        let tx2 = Math.floor((x - ex) / t.s * t.w) % t.w, ty2 = Math.floor((y - ey) / t.s * t.h) % t.h;
+                        if (tx2 < 0) tx2 += t.w;
+                        if (ty2 < 0) ty2 += t.h;
+                        const q = (ty2 * t.w + tx2) * 4, ta = t.d[q + 3] / 255;
+                        if (ta) { r += (t.d[q] - r) * ta; g += (t.d[q + 1] - g) * ta; b += (t.d[q + 2] - b) * ta; }
+                    }
+                    td[o] = r; td[o + 1] = g; td[o + 2] = b; td[o + 3] = al;
+                }
+            }
+            tc.putImageData(ti, 0, 0);
+
+            // B: as sombras em degraus por baixo, coloridas, e o metal por cima
+            const B = newCanvas(cw, ch), bx = B.getContext('2d');
+            st.under.forEach((d) => bx.drawImage(tint(M, d[0]), d[1] * R, d[2] * R));
+            bx.drawImage(T, 0, 0);
+            // contorno: a silhueta de B engordada ink px para cada lado (como os drop-shadows de 4 direções)
+            const k = st.ink * R;
+            const S = stamp(M, [[0, 0]].concat(st.under.map((d) => [d[1] * R, d[2] * R])));
+            const ink = stamp(stamp(S, [[-k, 0], [0, 0], [k, 0]]), [[0, -k], [0, 0], [0, k]]);
+
+            const C = newCanvas(cw, ch), cx = C.getContext('2d');
+            const sh = st.shadow, shade = tint(ink, '#000');
+            if (sh[2]) {
+                // desfoque aproximado: 9 cópias deslocadas que somam a opacidade pedida no miolo
+                const a = 1 - Math.pow(1 - sh[3], 1 / 9), b = sh[2] * R;
+                cx.globalAlpha = a;
+                for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) cx.drawImage(shade, sh[0] * R + i * b, sh[1] * R + j * b);
+            } else {
+                cx.globalAlpha = sh[3];
+                cx.drawImage(shade, sh[0] * R, sh[1] * R);
+            }
+            cx.globalAlpha = 1;
+            cx.drawImage(tint(ink, '#110b07'), 0, 0);
+            cx.drawImage(B, 0, 0);
+
+            // Na tela entra uma imagem, não o canvas: o canvas do Ultralight refaz os desenhos dele a cada quadro
+            const img = document.createElement('img');
+            img.className = 'md-art';
+            img.src = C.toDataURL('image/png');
+            img.style.left = -m[0] + 'px';
+            img.style.top = -m[1] + 'px';
+            img.style.width = (W + m[0] + m[2]) + 'px';
+            img.style.height = (H + m[1] + m[3]) + 'px';
+            const old = node.querySelector('.md-art');
+            if (old) old.remove();
+            node.appendChild(img);
+            node.classList.add('md-painted');
+            node._artKey = key;
+        } catch (e) {
+            log('[MuscleDome] letras de metal falharam: ' + e);
+            node._artKey = key;
+        }
+    }
+
     window.addEventListener('resize', () => { if (phase !== 'closed') fitStage(); });
 
     function restart(node, cls) {
@@ -14213,6 +14444,7 @@ window.JRPGMuscleDome = (function () {
 
     function show(name) {
         Object.keys(screens).forEach((k) => screens[k].classList.toggle('md-on', k === name));
+        if (name) paintAll();
     }
 
     // Troca de tela num fade do palco inteiro (na parede, uma cortina preta viraria um retângulo preto).
@@ -14343,10 +14575,13 @@ window.JRPGMuscleDome = (function () {
             const n = p.querySelector('.md-name');
             if (!n) return;
             n.style.fontSize = '';
-            for (let size = parseFloat(getComputedStyle(n).fontSize); n.scrollWidth > n.clientWidth && size > 14; size -= 2) {
+            // mede o texto (o canvas das letras passa da placa de propósito, por causa das sombras)
+            const tx = n.querySelector('.md-tx') || n, pad = tx === n ? 0 : 16;
+            for (let size = parseFloat(getComputedStyle(n).fontSize); tx.offsetWidth + pad > n.clientWidth && size > 14; size -= 2) {
                 n.style.fontSize = size + 'px';
             }
         });
+        paintAll();
     }
 
     // ---------- Cursos ----------
@@ -14354,10 +14589,14 @@ window.JRPGMuscleDome = (function () {
     const isOff = (c) => c.kind === 'custom';
     const courseName = (c) => c.name || T('course_' + c.key);
 
+    // O selo leva o relevo em cópias do próprio ícone (o drop-shadow de antes custava um quadro inteiro no Ultralight)
+    const mark = (id) => `<svg><use class="md-mk-sh" href="#${id}" transform="translate(1.5 3.5)"/>` +
+        `<use class="md-mk-sh" href="#${id}" transform="translate(1 3)"/><use class="md-mk-dk" href="#${id}" transform="translate(0 2)"/>` +
+        `<use class="md-mk-hi" href="#${id}" transform="translate(0 -1)"/><use href="#${id}"/></svg>`;
     function markHtml(c) {
-        if (c.kind === 'boss') return icon('md-i-skull');
-        if (c.kind === 'custom') return icon('md-i-gear');
-        return icon('md-i-star').repeat(Math.max(1, c.stars || 1));
+        if (c.kind === 'boss') return mark('md-i-skull');
+        if (c.kind === 'custom') return mark('md-i-gear');
+        return mark('md-i-star').repeat(Math.max(1, c.stars || 1));
     }
 
     // ---------- Aura do Boss: fogo em volta do card (ruído de chama do AnimeAura.ush dos VFX, em canvas) ----------
@@ -14370,6 +14609,11 @@ window.JRPGMuscleDome = (function () {
     const PLATE_W = 146, PLATE_H = 182, PLATE_R = 14;     // .md-plate no CSS
     const AURA_BOX = { l: 24, r: 24, t: 46, b: 20 };       // folga em volta do card (px do palco) = .md-aura no CSS
     const AURA_RES = 1.25;                                 // pixels do canvas por pixel do palco (o palco é ampliado ~2x)
+    // O fogo vem pronto de uma folha de quadros (images/muscledome/md_aura.png, gerada por bakeAura): calcular o ruído
+    // no jogo custava ~100 ms por quadro no JS do Ultralight (no Chrome, ~10), e travava a UI com o Boss selecionado
+    const AURA_FRAMES = 32, AURA_COLS = 8, AURA_FPS = 20;  // 1,6 s de loop
+    const auraSheet = new Image();
+    auraSheet.src = 'images/muscledome/md_aura.png';
     const INSET = 18;                                      // até onde o fogo entra no card (px do palco)
     // size = raio da chama (px do palco); out/up = quanto a língua sai da borda e quanto puxa para cima
     const AU = { size: 12, out: 0.95, up: 1.15, speed: 3.0, scale: 3.0, softness: 0.12, halo: 0.5 };
@@ -14404,7 +14648,7 @@ window.JRPGMuscleDome = (function () {
     const sat = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
     const smooth = (e0, e1, v) => { const k = sat((v - e0) / (e1 - e0)); return k * k * (3 - 2 * k); };
 
-    let auraCanvas = null, auraCtx = null, auraImg = null, auraTimer = 0, auraMs = 0, auraLast = 0;
+    let auraCanvas = null, auraCtx = null, auraTimer = 0, auraMs = 0, auraLast = 0;
     const auraT0 = Date.now();
     const sparks = [];
 
@@ -14424,7 +14668,6 @@ window.JRPGMuscleDome = (function () {
                 cv.width = Math.round((PLATE_W + AURA_BOX.l + AURA_BOX.r) * AURA_RES);
                 cv.height = Math.round((PLATE_H + AURA_BOX.t + AURA_BOX.b) * AURA_RES);
                 auraCtx = cv.getContext('2d');
-                auraImg = auraCtx ? auraCtx.createImageData(cv.width, cv.height) : null;
             }
         }
         if (!auraTimer && auraCtx && auraOn()) { auraLast = Date.now(); drawAura(); }
@@ -14442,14 +14685,10 @@ window.JRPGMuscleDome = (function () {
         sp.ph = Math.random() * 6.28;
     }
 
-    function drawAura() {
-        auraTimer = 0;
-        if (!auraOn()) return;
-        const now = Date.now(), dt = Math.min(0.1, (now - auraLast) / 1000);
-        auraLast = now;
-        const cw = auraCanvas.width, ch = auraCanvas.height, px = auraImg.data;
+    // Um quadro do fogo no tempo t (segundos x AU.speed), em img (ImageData do tamanho que for)
+    function fireField(t, img) {
+        const cw = img.width, ch = img.height, px = img.data;
         const kx = (PLATE_W + AURA_BOX.l + AURA_BOX.r) / cw, ky = (PLATE_H + AURA_BOX.t + AURA_BOX.b) / ch;
-        const t = (now - auraT0) / 1000 * AU.speed;
         const R = AU.size, soft = AU.softness;
         const cx = AURA_BOX.l + PLATE_W / 2, cy = AURA_BOX.t + PLATE_H / 2;
         const hx = PLATE_W / 2 - PLATE_R, hy = PLATE_H / 2 - PLATE_R;
@@ -14511,8 +14750,55 @@ window.JRPGMuscleDome = (function () {
                 px[o + 3] = A * 255;
             }
         }
-        auraCtx.putImageData(auraImg, 0, 0);
-        // fagulhas
+    }
+
+    // Gera a folha de quadros do fogo (md_aura.png): AURA_FRAMES quadros que fecham em loop — cada um mistura o fogo
+    // de agora com o de um ciclo antes, na proporção de onde está no ciclo. Ferramenta: roda no Chrome
+    // (JRPGMuscleDome.bakeAura()), nunca no jogo, onde o JS é lento demais para isso
+    function bakeAura() {
+        const fw = PLATE_W + AURA_BOX.l + AURA_BOX.r, fh = PLATE_H + AURA_BOX.t + AURA_BOX.b;
+        const rows = Math.ceil(AURA_FRAMES / AURA_COLS);
+        const sheet = document.createElement('canvas');
+        sheet.width = fw * AURA_COLS;
+        sheet.height = fh * rows;
+        const sc = sheet.getContext('2d');
+        const a = sc.createImageData(fw, fh), b = sc.createImageData(fw, fh), out = sc.createImageData(fw, fh);
+        const L = AURA_FRAMES / AURA_FPS * AU.speed;
+        for (let f = 0; f < AURA_FRAMES; f++) {
+            const t = f / AURA_FRAMES * L, w = f / AURA_FRAMES;
+            fireField(t, a);
+            fireField(t - L, b);
+            const pa = a.data, pb = b.data, po = out.data;
+            for (let o = 0; o < po.length; o += 4) {
+                const A1 = pa[o + 3] / 255 * (1 - w), A2 = pb[o + 3] / 255 * w, A = A1 + A2;
+                if (A <= 0.003) { po[o + 3] = 0; continue; }
+                po[o] = (pa[o] * A1 + pb[o] * A2) / A;
+                po[o + 1] = (pa[o + 1] * A1 + pb[o + 1] * A2) / A;
+                po[o + 2] = (pa[o + 2] * A1 + pb[o + 2] * A2) / A;
+                po[o + 3] = A * 255;
+            }
+            sc.putImageData(out, (f % AURA_COLS) * fw, Math.floor(f / AURA_COLS) * fh);
+        }
+        return sheet.toDataURL('image/png');
+    }
+
+    // No jogo o fogo só toca os quadros da folha (barato); as fagulhas continuam vivas por cima
+    function drawAura() {
+        auraTimer = 0;
+        if (!auraOn()) return;
+        const now = Date.now(), dt = Math.min(0.1, (now - auraLast) / 1000);
+        auraLast = now;
+        const t = (now - auraT0) / 1000 * AU.speed;
+        const cw = auraCanvas.width, ch = auraCanvas.height;
+        auraCtx.clearRect(0, 0, cw, ch);
+        if (auraSheet.complete && auraSheet.naturalWidth) {
+            const fw = auraSheet.naturalWidth / AURA_COLS, fh = auraSheet.naturalHeight / Math.ceil(AURA_FRAMES / AURA_COLS);
+            const f = Math.floor((now - auraT0) / (1000 / AURA_FPS)) % AURA_FRAMES;
+            auraCtx.imageSmoothingEnabled = true;
+            auraCtx.drawImage(auraSheet, (f % AURA_COLS) * fw, Math.floor(f / AURA_COLS) * fh, fw, fh, 0, 0, cw, ch);
+        }
+        // fagulhas (em pixels do palco, convertidas para o canvas)
+        const fx = (PLATE_W + AURA_BOX.l + AURA_BOX.r) / cw, fy = (PLATE_H + AURA_BOX.t + AURA_BOX.b) / ch;
         while (sparks.length < SPARKS) { const sp = {}; newSpark(sp); sp.life *= Math.random(); sparks.push(sp); }
         for (let i = 0; i < sparks.length; i++) {
             const sp = sparks[i];
@@ -14524,15 +14810,15 @@ window.JRPGMuscleDome = (function () {
             auraCtx.globalAlpha = Math.min(1, k * 1.6);
             auraCtx.fillStyle = k > 0.5 ? '#fff0a0' : '#ff8a20';
             const sz = k > 0.6 ? 2 : 1.5;
-            auraCtx.fillRect(sp.x / kx, sp.y / ky, sz, sz);
+            auraCtx.fillRect(sp.x / fx, sp.y / fy, sz, sz);
         }
         auraCtx.globalAlpha = 1;
         auraMs = Date.now() - now;
-        auraTimer = setTimeout(drawAura, 33);
+        auraTimer = setTimeout(drawAura, 1000 / AURA_FPS);
     }
 
     function buildCourse() {
-        el('md-tag').firstElementChild.textContent = T('title');
+        setFx(el('md-tag'), T('title'));
         const box = el('md-plates');
         box.innerHTML = courses.map((c) =>
             `<div class="md-plate${c.kind ? ' md-' + c.kind : ''}${isOff(c) ? ' md-off' : ''}">${c.kind === 'boss' ? AURA : ''}<div class="md-brush"></div>` +
@@ -14540,7 +14826,7 @@ window.JRPGMuscleDome = (function () {
             `<div class="md-count"></div></div>`).join('');
         plates = Array.from(box.children);
         plates.forEach((p, i) => {
-            p.querySelector('.md-name').textContent = courseName(courses[i]);
+            setArt(p.querySelector('.md-name'), courseName(courses[i]));
             withNumber(p.querySelector('.md-count'), isOff(courses[i]) ? '' : 'rounds', courses[i].rounds);
         });
 
@@ -14581,8 +14867,8 @@ window.JRPGMuscleDome = (function () {
         stage.style.transitionDuration = '300ms';
         stage.style.opacity = '0';
         await wait(300);
-        if (section.classList.contains('md-dark') || section.classList.contains('md-dim')) {
-            section.classList.remove('md-dark', 'md-dim');   // o preto some e o mapa aparece (0.6 s, no CSS)
+        if (section.classList.contains('md-dim')) {
+            section.classList.remove('md-dim');   // o escuro do game over some e a parede volta (0.6 s, no CSS)
             await wait(600);
         }
         if (myRun !== run) return;
@@ -14687,7 +14973,7 @@ window.JRPGMuscleDome = (function () {
     }
 
     function buildFighters() {
-        el('md-fighter-tag').firstElementChild.textContent = T('fighter_title');
+        setFx(el('md-fighter-tag'), T('fighter_title'));
         const box = el('md-fighters');
         box.innerHTML = fighters.map((f) =>
             `<div class="md-plate md-fplate"><div class="md-portrait"><img src="images/${f.key}.png" alt=""></div>` +
@@ -14696,7 +14982,7 @@ window.JRPGMuscleDome = (function () {
         fplates = Array.from(box.children);
         fplates.forEach((p, i) => {
             const f = fighters[i], lv = fighterLevel(f), bonus = perFighter('bonus', f);
-            p.querySelector('.md-name').textContent = f.name || T('fighter_' + f.key);
+            setArt(p.querySelector('.md-name'), f.name || T('fighter_' + f.key));
             withNumber(p.querySelector('.md-count'), lv ? 'level' : '', lv);
             // O reforço do curso (Master / Boss): um selo no canto do retrato
             const tag = p.querySelector('.md-bonus');
@@ -14887,7 +15173,7 @@ window.JRPGMuscleDome = (function () {
         setHint('', null);
         playSound('Select');
         clearScreen(screens.ranks);
-        el('md-ranks-tag').firstElementChild.textContent = T('rankings');
+        setFx(el('md-ranks-tag'), T('rankings'));
         rtabs = rankTabs();
         rtab = 0;
         rtop = 0;
@@ -14931,7 +15217,7 @@ window.JRPGMuscleDome = (function () {
 
     // ---------- Opções ----------
     function buildOptions() {
-        el('md-options-tag').firstElementChild.textContent = T('options');
+        setFx(el('md-options-tag'), T('options'));
         const board = el('md-options-board');
         board.innerHTML =
             `<div class="md-opt"><span class="md-lbl"></span>` +
@@ -14945,7 +15231,7 @@ window.JRPGMuscleDome = (function () {
         optRows[0].querySelector('.md-lbl').textContent = T('language');
         optRows[0].querySelector('.md-v').textContent = (langs()[lang] && langs()[lang]._name) || lang;
         optRows[1].querySelector('.md-lbl').textContent = T('back');
-        el('md-options-tag').firstElementChild.textContent = T('options');
+        setFx(el('md-options-tag'), T('options'));
     }
 
     function renderOptionSel() {
@@ -15037,7 +15323,7 @@ window.JRPGMuscleDome = (function () {
     function release() {
         run++;
         phase = 'closed';
-        section.classList.remove('active', 'md-dark', 'md-dim');
+        section.classList.remove('active', 'md-dim');
         show(null);
         setHint('', null);
         UIState.set('hud_only');
@@ -15100,8 +15386,7 @@ window.JRPGMuscleDome = (function () {
             (async () => {
                 if (withIntro) {
                     clearScreen(screens.intro);
-                    el('md-welcome').firstElementChild.textContent = T('welcome');
-                    section.classList.add('md-dark');
+                    setFx(el('md-welcome'), T('welcome'));   // direto sobre a câmera da parede, sem fundo
                     await cut('intro', 300);
                     await wait(400);
                     if (myRun !== run) return;
@@ -15112,6 +15397,14 @@ window.JRPGMuscleDome = (function () {
                 }
                 await chooseCourse(myRun);
             })();
+        },
+
+        // A UI foi para a parede (C++, AJRPGMuscleDome::WallScreen) ou voltou para a tela. Repetido a cada 0,25 s
+        wall(on, aspect) {
+            const a = on ? (Number(aspect) > 0 ? Number(aspect) : 16 / 9) : 0;
+            if (a === wallAspect) return;
+            wallAspect = a;
+            if (phase !== 'closed') fitStage();
         },
 
         setRanks(list, me) {
@@ -15135,9 +15428,9 @@ window.JRPGMuscleDome = (function () {
             phase = 'busy';
             setHint('', null);
             clearScreen(screens.round);
-            el('md-round-word').firstElementChild.textContent = T('round');
-            el('md-round-num').firstElementChild.textContent = String(n);
-            el('md-fight').firstElementChild.textContent = T('fight');
+            setFx(el('md-round-word'), T('round'));
+            setFx(el('md-round-num'), String(n));
+            setFx(el('md-fight'), T('fight'));
             await cut('round', 300);
             if (myRun !== run) return;
             if (n <= MAX_ROUNDS) playSound('VO_MD_Round_' + String(n).padStart(2, '0'));
@@ -15174,7 +15467,7 @@ window.JRPGMuscleDome = (function () {
             fast = false;
             setHint('', null);
             clearScreen(screens.tally);
-            el('md-tally-tag').firstElementChild.textContent = T('round_clear', { n: d.round });
+            setFx(el('md-tally-tag'), T('round_clear', { n: d.round }));
             const rows = d.rows || {};
             const lines = [['row_round', rows.round || 0], ['row_turns', rows.turns || 0], ['row_outcome', rows.outcome || 0]];
             const board = el('md-tally-board');
@@ -15235,7 +15528,7 @@ window.JRPGMuscleDome = (function () {
             fast = false;
             setHint('', null);
             clearScreen(screens.score);
-            el('md-score-tag').firstElementChild.textContent = T('course_clear');
+            setFx(el('md-score-tag'), T('course_clear'));
             const board = el('md-score-board');
             board.classList.remove('md-in');
             board.innerHTML = line('md-final');
@@ -15265,7 +15558,7 @@ window.JRPGMuscleDome = (function () {
             fast = false;
             setHint('', null);
             clearScreen(screens.over);
-            el('md-over-tag').firstElementChild.textContent = T('game_over');
+            setFx(el('md-over-tag'), T('game_over'));
             section.classList.add('md-dim');
             await cut('over', 300);
             await wait(300);
@@ -15328,6 +15621,7 @@ window.JRPGMuscleDome = (function () {
 
         // Quanto custou o último quadro da aura do Boss (ms), para conferir no Ultralight
         auraCost() { return auraMs; },
+        bakeAura,
 
         forceCloseIfVisible() {
             if (section.classList.contains('active') && UIState.get() !== 'muscledome_open') api.reset();
@@ -15338,7 +15632,7 @@ window.JRPGMuscleDome = (function () {
             run++;
             phase = 'closed';
             previewMode = false;
-            section.classList.remove('active', 'md-dark', 'md-dim');
+            section.classList.remove('active', 'md-dim');
             show(null);
             setHint('', null);
             Object.keys(screens).forEach((k) => clearScreen(screens[k]));

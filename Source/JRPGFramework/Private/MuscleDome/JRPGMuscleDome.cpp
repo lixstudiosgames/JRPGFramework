@@ -3,13 +3,19 @@
 #include "Arts/JRPGArtSequence.h"
 #include "Battle/BattleSubsystem.h"
 #include "Battle/JRPGBattleArena.h"
+#include "Battle/JRPGBattleSceneSubsystem.h"
 #include "Battle/JRPGBattleWaves.h"
 #include "Components/BillboardComponent.h"
+#include "Components/MeshComponent.h"
 #include "Core/CoreSubsystem.h"
 #include "Dom/JsonObject.h"
 #include "Engine/GameInstance.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "Kismet/GameplayStatics.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
 #include "Misc/FileHelper.h"
 #include "Party/PartySubsystem.h"
 #include "Serialization/JsonReader.h"
@@ -186,6 +192,15 @@ void AJRPGMuscleDome::BeginPlay()
 	{
 		UIActionHandle = WebUI->OnMuscleDomeAction.AddUObject(this, &AJRPGMuscleDome::HandleUIAction);
 	}
+	if (UJRPGBattleSceneSubsystem* Scene = GetWorld()->GetSubsystem<UJRPGBattleSceneSubsystem>())
+	{
+		Scene->OnFieldShown.AddDynamic(this, &AJRPGMuscleDome::HandleFieldShown);
+	}
+	// A malha da parede só aparece com a UI nela
+	if (WallScreen)
+	{
+		WallScreen->SetActorHiddenInGame(true);
+	}
 
 	if (bOpenOnBeginPlay)
 	{
@@ -202,7 +217,13 @@ void AJRPGMuscleDome::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	{
 		EndRun();
 	}
+	// O shell (do GameInstance) volta a desenhar na tela
+	SetUIOnWall(false);
 	GetWorldTimerManager().ClearAllTimersForObject(this);
+	if (UJRPGBattleSceneSubsystem* Scene = GetWorld() ? GetWorld()->GetSubsystem<UJRPGBattleSceneSubsystem>() : nullptr)
+	{
+		Scene->OnFieldShown.RemoveDynamic(this, &AJRPGMuscleDome::HandleFieldShown);
+	}
 	if (const UGameInstance* GI = GetGameInstance())
 	{
 		if (UBattleSubsystem* Battle = GI->GetSubsystem<UBattleSubsystem>())
@@ -229,6 +250,7 @@ void AJRPGMuscleDome::OpenMenu(bool bWithIntro)
 		return;
 	}
 	Phase = EPhase::Menu;
+	SetUIOnWall(true);
 	ShowScreen(FString::Printf(TEXT("open(%s)"), *BuildOpenPayloadJS(bWithIntro)));
 }
 
@@ -422,16 +444,126 @@ void AJRPGMuscleDome::StartFight()
 	// O relógio do jogo (sem pausa nem dilatação): um speedhack acelera o jogo e este relógio junto, então a luta conta
 	// o mesmo tempo de jogo; ver MUSCLE_DOME.md, "Cheats"
 	FightStartTime = GetWorld()->GetRealTimeSeconds();
+	// Sem MenuCamera, a vista de agora (a parede) é a que volta depois da luta
+	if (!MenuCamera)
+	{
+		const APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0);
+		ViewBeforeFight = PC ? PC->GetViewTarget() : nullptr;
+	}
+	// A luta usa a UI na tela (o HUD da batalha); ela volta para a parede quando a cena da luta sai (HandleFieldShown)
+	SetUIOnWall(false);
 	if (W && W->StartWave(Round - 1))
 	{
 		Phase = EPhase::Fighting;
 		return;
 	}
+	SetUIOnWall(true);
 	// A luta não começou: a corrida termina como derrota (nada vai para o ranking)
 	UE_LOG(LogTemp, Error, TEXT("MuscleDome: a luta do round %d não começou."), Round);
 	Phase = EPhase::Result;
 	bCleared = false;
 	ShowScreen(TEXT("gameOver()"));
+}
+
+void AJRPGMuscleDome::HandleFieldShown()
+{
+	// Só as lutas do dome: fora de uma corrida a vista é de quem a pôs
+	if (bRunActive)
+	{
+		ReturnToMenuCamera();
+		SetUIOnWall(true);
+	}
+}
+
+void AJRPGMuscleDome::SetUIOnWall(bool bOnWall)
+{
+	if (!WallScreen)
+	{
+		bOnWall = false;
+	}
+	if (bOnWall == bUIOnWall)
+	{
+		return;
+	}
+	bUIOnWall = bOnWall;
+	const UGameInstance* GI = GetGameInstance();
+	if (UWebUISubsystem* WebUI = GI ? GI->GetSubsystem<UWebUISubsystem>() : nullptr)
+	{
+		WebUI->SetUIOnWorldSurface(bOnWall);
+		if (!bOnWall && WebUI->GetUITexture())
+		{
+			WebUI->ExecuteJS(TEXT("if (window.JRPGMuscleDome) { JRPGMuscleDome.wall(false); }"));
+		}
+	}
+	if (WallScreen)
+	{
+		WallScreen->SetActorHiddenInGame(!bOnWall);
+	}
+	if (bOnWall)
+	{
+		RefreshWall();
+		GetWorldTimerManager().SetTimer(WallTimer, this, &AJRPGMuscleDome::RefreshWall, 0.25f, true);
+	}
+	else
+	{
+		GetWorldTimerManager().ClearTimer(WallTimer);
+	}
+}
+
+void AJRPGMuscleDome::RefreshWall()
+{
+	if (!WallScreen || !bUIOnWall)
+	{
+		return;
+	}
+	if (!WallMID)
+	{
+		UMaterialInterface* Base = WallMaterial.LoadSynchronous();
+		UMeshComponent* Mesh = WallScreen->FindComponentByClass<UMeshComponent>();
+		if (!Base || !Mesh)
+		{
+			if (!bWallWarned)
+			{
+				bWallWarned = true;
+				UE_LOG(LogTemp, Warning, TEXT("MuscleDome: a UI na parede precisa de um WallScreen com malha e de um WallMaterial (%s)."),
+					*WallMaterial.ToString());
+			}
+			return;
+		}
+		WallMID = UMaterialInstanceDynamic::Create(Base, this);
+		for (int32 i = 0; i < FMath::Max(1, Mesh->GetNumMaterials()); ++i)
+		{
+			Mesh->SetMaterial(i, WallMID);
+		}
+	}
+	const UGameInstance* GI = GetGameInstance();
+	UWebUISubsystem* WebUI = GI ? GI->GetSubsystem<UWebUISubsystem>() : nullptr;
+	UTexture2D* Tex = WebUI ? WebUI->GetUITexture() : nullptr;
+	if (!Tex)
+	{
+		return;   // o shell ainda não desenhou o primeiro quadro
+	}
+	// O shell pode ter sido criado depois de a parede ligar: reaplicar é de graça (o widget ignora se já está assim)
+	WebUI->SetUIOnWorldSurface(true);
+	WallMID->SetTextureParameterValue(TEXT("UITexture"), Tex);
+	WallMID->SetScalarParameterValue(TEXT("SourceAspect"), (float)Tex->GetSizeX() / FMath::Max(1, Tex->GetSizeY()));
+	WallMID->SetScalarParameterValue(TEXT("TargetAspect"), WallAspect);
+	// A cada vez: o documento do shell pode ainda não ter o JRPGMuscleDome (ou ter sido recarregado); no JS, repetir é
+	// de graça
+	WebUI->ExecuteJS(FString::Printf(TEXT("if (window.JRPGMuscleDome) { JRPGMuscleDome.wall(true, %s); }"),
+		*FString::SanitizeFloat(WallAspect)));
+}
+
+void AJRPGMuscleDome::ReturnToMenuCamera()
+{
+	AActor* Target = MenuCamera ? MenuCamera.Get() : ViewBeforeFight.Get();
+	APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0);
+	if (!PC || !Target)
+	{
+		return;
+	}
+	// Corte seco: a tela ainda está preta, e um blend pendente da arena (rumo ao personagem) é substituído por este
+	PC->SetViewTargetWithBlend(Target, 0.0f);
 }
 
 void AJRPGMuscleDome::HandleBattleEnded(EJRPGBattleResult Result)

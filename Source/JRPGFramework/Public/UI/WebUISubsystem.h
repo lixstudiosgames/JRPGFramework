@@ -14,6 +14,7 @@
 class UWebContainerWidget;
 class UWebUIBridge;
 class UUserWidget;
+class UTexture2D;
 class FUltralightRenderThread;
 class FRunnableThread;
 
@@ -360,6 +361,17 @@ public:
 	/** Executa JavaScript arbitrário no shell (uso avançado/debug). */
 	UFUNCTION(BlueprintCallable, Category = "JRPG|WebUI")
 	void ExecuteJS(const FString& JSCode);
+
+	/**
+	 * A UI no mundo: com true o shell para de ser desenhado na tela e a textura dele (GetUITexture) segue recebendo os
+	 * quadros, para um material numa superfície da cena (o Muscle Dome a põe na parede). O input não muda.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "JRPG|WebUI")
+	void SetUIOnWorldSurface(bool bOnSurface);
+
+	/** A textura com a página do shell (o tamanho da view; muda quando a view é recriada). Nula antes do primeiro quadro. */
+	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "JRPG|WebUI")
+	UTexture2D* GetUITexture() const;
 
 	UFUNCTION(BlueprintCallable, Category = "JRPG|WebUI")
 	UWebUIBridge* GetBridge() const { return Bridge; }

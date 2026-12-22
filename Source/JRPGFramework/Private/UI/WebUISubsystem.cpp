@@ -2435,6 +2435,20 @@ void UWebUISubsystem::ExecuteJS(const FString& JSCode)
 	}
 }
 
+void UWebUISubsystem::SetUIOnWorldSurface(bool bOnSurface)
+{
+	if (UJRPGWebBrowser* Browser = WebContainerWidget ? WebContainerWidget->GetWebBrowser() : nullptr)
+	{
+		Browser->SetDrawOnScreen(!bOnSurface);
+	}
+}
+
+UTexture2D* UWebUISubsystem::GetUITexture() const
+{
+	const UJRPGWebBrowser* Browser = WebContainerWidget ? WebContainerWidget->GetWebBrowser() : nullptr;
+	return Browser ? Browser->RenderTargetTexture : nullptr;
+}
+
 FUltralightRenderThread* UWebUISubsystem::GetRenderThread() const
 {
 	return GRenderThread;

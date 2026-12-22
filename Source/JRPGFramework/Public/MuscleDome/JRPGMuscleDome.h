@@ -10,6 +10,8 @@
 class AJRPGBattleArena;
 class AJRPGBattleWaves;
 class UBillboardComponent;
+class UMaterialInterface;
+class UMaterialInstanceDynamic;
 
 UENUM(BlueprintType)
 enum class EJRPGMuscleDomeCourseKind : uint8
@@ -125,6 +127,29 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Muscle Dome")
 	TObjectPtr<AJRPGBattleArena> Arena;
 
+	/**
+	 * A câmera do menu (a da parede). No fim de cada luta a arena devolve a vista ao personagem do campo; o dome a traz
+	 * de volta para cá quando a cena da luta sai. Vazia = a vista que estava ativa quando a luta começou.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Muscle Dome")
+	TObjectPtr<AActor> MenuCamera;
+
+	/**
+	 * A UI na parede: um ator com malha (um plano um pouco à frente da parede, de frente para a MenuCamera, na proporção
+	 * WallAspect). Com a câmera da parede o shell sai da tela e vai para esta malha num material translúcido iluminado
+	 * (WallMaterial): recebe a luz e a névoa da cena. Na luta volta para a tela. Vazio = a UI fica na tela.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Muscle Dome|Wall")
+	TObjectPtr<AActor> WallScreen;
+
+	/** O material da parede. Parâmetros: UITexture (a página), SourceAspect (da textura) e TargetAspect (WallAspect). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Muscle Dome|Wall")
+	TSoftObjectPtr<UMaterialInterface> WallMaterial = TSoftObjectPtr<UMaterialInterface>(FSoftObjectPath(TEXT("/JRPGFramework/UI/Materials/M_UIWall.M_UIWall")));
+
+	/** Largura / altura da malha da parede. O palco do Muscle Dome fica nessa proporção e o resto da página é cortado. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Muscle Dome|Wall", meta = (ClampMin = "0.5", ClampMax = "4.0"))
+	float WallAspect = 16.0f / 9.0f;
+
 	/** A música das lutas (só com Waves vazio): RowName no DT_BattleMusic. None = a automática. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Muscle Dome")
 	FName BattleMusic;
@@ -217,6 +242,14 @@ private:
 	void HandleUIAction(const FString& Action, const FString& A, const FString& B);
 	UFUNCTION()
 	void HandleBattleEnded(EJRPGBattleResult Result);
+	/** A cena da luta saiu (tela preta): a vista volta para a câmera do menu. */
+	UFUNCTION()
+	void HandleFieldShown();
+	void ReturnToMenuCamera();
+	/** Põe o shell na parede (true) ou de volta na tela. */
+	void SetUIOnWall(bool bOnWall);
+	/** Liga a textura da página no material (ela muda quando a view é recriada) e avisa o JS. */
+	void RefreshWall();
 
 	bool StartRun(int32 CourseIndex, int32 FighterIndex);
 	bool BuildFighter(const FJRPGMuscleDomeCourse& Course, FName Fighter);
@@ -284,4 +317,12 @@ private:
 	FTimerHandle ScreenTimer;
 	FTimerHandle FightTimer;
 	FDelegateHandle UIActionHandle;
+	/** A vista de antes da luta, quando MenuCamera está vazia. */
+	TWeakObjectPtr<AActor> ViewBeforeFight;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> WallMID;
+	bool bUIOnWall = false;
+	bool bWallWarned = false;
+	FTimerHandle WallTimer;
 };

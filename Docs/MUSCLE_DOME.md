@@ -213,7 +213,21 @@ To check after the build:
   PlayerController stays: it carries the UI input.
 - The map BeginPlay: Set View Target with Blend to the wall camera, `InitializeUIShell`, `OpenMuscleDome`.
 - Check that the Battle Arena works with no field character (the arena hides and freezes the field party; untested with
-  none), and that the camera returns to the wall after each fight.
+  none).
+- The camera back to the wall after each fight: the arena's teardown puts the view on the field pawn (in the dojo).
+  `AJRPGMuscleDome` listens to `UJRPGBattleSceneSubsystem::OnFieldShown` and, while a run is on, sets the view to
+  **`MenuCamera`** (the map's wall CineCamera) or, when it is empty, to the view it had before the first fight.
+- **The UI on the wall** (`WallScreen`, `WallMaterial`, `WallAspect`): with the wall camera the shell leaves the screen
+  and goes onto a mesh in front of the wall (`MuscleDome UI Wall` in the map: the engine plane, 16:9, 5 cm off the
+  bricks), so it takes the scene's light and fog. The fights use the screen (the battle HUD); the UI goes back to the
+  wall when the fight scene leaves. `M_UIWall` (`Content/UI/Materials`) is translucent with Surface ForwardShading
+  lighting. The UI texture is sRGB (the GPU already returns linear colours), but Ultralight premultiplied the alpha in
+  sRGB: the material goes back to sRGB, un-premultiplies, and returns to linear with `Gamma` (2.2 = the screen's exact
+  colours; lower lifts the dark parts). Decoding twice (the first version) crushed the dark metal of the plates. It
+  crops the middle of the page to `TargetAspect` and adds `EmissiveBoost` (0.35) through `EyeAdaptationInverse`, so
+  the glow does not change with the camera's exposure. An unlit version at 80% opacity was tried and looked washed
+  out against the lit wall. A decal was ruled out: the bricks would bend it. If
+  translucency lights it too weakly, the next try is a Masked plane.
 - The build: a Project Launcher profile that cooks only this map and starts on it. The waves JSON must be staged:
   `Data/Waves` in *Additional Non-Asset Directories to Package* covers the project's folder; check that the plugin's
   `Content/Data/Waves` is staged too (or stage it the same way).
@@ -360,6 +374,60 @@ highlighted.
   the server re-running the fights from the inputs (the battle is deterministic); see the local online plan.
 
 ---
+
+## Ultralight performance
+
+The menu ran at 60 fps in Chrome and dragged in the game (95–117 ms per frame on the course and fighter screens, the
+game itself at 60). Measured in PIE by toggling a 10 px square and timing the frames: **Ultralight repaints the whole
+visible Muscle Dome screen on any change**, so the cost is the paint of everything on screen, not of what changed.
+Style and layout took under 1 ms. What cost the most:
+
+| On screen | Cost per frame |
+|---|---|
+| `filter` on the bars (`brightness`) | ~25 ms |
+| `filter: drop-shadow` on the SVG marks | ~10 ms |
+| blurred `box-shadow` (outer and inset) | ~11 ms |
+| `filter` together with `background-clip` / `text-shadow` (the titles) | 166–198 ms |
+| the Boss fire computed per pixel in JS (75k pixels) | ~100 ms |
+
+The Ultralight D3D11 device was also created with the **D3D11 debug layer** in every non-Shipping build (editor and
+Development), which validates each draw call; it is now off unless the game starts with `-ULD3DDebug`.
+
+The remaining stutter was the hand-off to UE, not the page: one UI frame in five or six took 33 ms, with the Muscle
+Dome on screen or with an almost empty page. Ultralight now draws into its own texture and copies each frame into the
+shared one only when UE has released it (see `Docs/Reference/ULTRALIGHT_INTEGRATION.md`). `jrpg.UL.Stats 1` logs, once
+per second, the UI thread's cost (Update/Render/Draw in ms) and what it sent to the GPU.
+
+Rules the Muscle Dome CSS follows now (15–20 ms per frame on every screen):
+
+- **No `filter`.** Dimming and the chosen flash are an `::after` overlay with a translucent colour.
+- **No blurred shadows.** Hard offsets (`3px 5px 0`) and vignette gradients in the background.
+- **No selection transitions.** Ultralight 1.4 repaints the whole page on any change, so each frame of a 0.18 s
+  transition was a full repaint, and moving between cards felt delayed. The selection changes at once.
+- **What a repaint costs** (`jrpg.UL.Stats 1`): about 20 µs per draw, plus ~1 ms. Every background layer, gradient,
+  rivet, text run and rounded border is a draw, and `box-shadow` and `border` are also rasterized on the CPU into a new
+  texture each frame. The course menu is ~234 draws (5.7 ms) when anything moves, ~290 draws and 77 layers (11–12 ms)
+  while plates change state; an almost empty page is 1 draw (0.7 ms). The way out is Ultralight 2.0, whose GPU renderer
+  repaints only the changed area (`GPUDeviceCaps::supports_partial_redraw`) and caches composited layers; in 1.4,
+  fewer draws (decoration baked into images, `border-image` frames) is the only lever.
+- **No `background-clip: text`.** Ultralight does not paint it: every title and plate name was invisible. The titles
+  (`.md-fx`) and plate names (`.md-name`) are drawn once by `paintArt` in the JS, with the design's effects (steel
+  gradient turning to rust, the rust and speck textures, the stepped shadows, the outline and the big shadow), and shown
+  as an `<img>`. The text stays in the DOM, hidden, for the layout; it shows flat if the drawing fails. They are redrawn
+  when the text, the font size or the stage zoom change.
+- **Ultralight's canvas** draws gradients and patterns used as `fillStyle` in black, and `drawImage` under
+  `source-atop` / `destination-in` paints nothing: the silhouettes are solid-colour text, `fillRect` under
+  `source-atop` and plain `drawImage`; the metal is computed per pixel (`getImageData` / `putImageData`). A `<canvas>`
+  left on screen is replayed every frame (75 ms with the titles as canvases, 16 ms as images): show a
+  `toDataURL()` image instead.
+- **`zoom`, not `transform: scale()`, to fit the 854×480 stage.** Text in an upscaled layer came out with jumbled
+  letters ("8ROUNDS").
+- **Lines in a tilted board** (the ranking header) are drawn 4 px tall with transparent edges; a 1–2 px border or
+  `box-shadow` there comes out in steps. A `box-shadow` outside a translucent background is painted under the whole
+  box (the selected option became a solid orange bar): use `inset`.
+- **The Boss fire is a sprite sheet** (`images/muscledome/md_aura.png`, 32 frames that loop at 20 fps). It is made by
+  `JRPGMuscleDome.bakeAura()` in Chrome from the same noise code; the sparks stay live on top. Re-bake after changing
+  `AU` or the plate size.
 
 ## Decisions
 

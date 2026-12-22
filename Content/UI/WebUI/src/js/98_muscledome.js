@@ -134,13 +134,225 @@ window.JRPGMuscleDome = (function () {
     }
 
     // Palco: 480 de altura e largura pela proporção da tela, de 16:9 a 21:9
+    // Na parede (wall(true)): o palco fica na proporção da malha, no meio da página; o material corta o resto
+    let wallAspect = 0;
     function fitStage() {
         if (!window.innerWidth || !window.innerHeight) return;
-        const w = Math.round(480 * Math.min(21 / 9, Math.max(16 / 9, window.innerWidth / window.innerHeight)));
+        const w = Math.round(480 * (wallAspect || Math.min(21 / 9, Math.max(16 / 9, window.innerWidth / window.innerHeight))));
         stage.style.width = w + 'px';
         const k = Math.min(window.innerWidth / w, window.innerHeight / 480);
-        stage.style.transform = `translate(-50%, -50%) scale(${k})`;
+        // zoom, não transform: scale — o Ultralight desenha o texto de uma camada ampliada com as letras emboladas.
+        // Com zoom, left/top também são multiplicados por k, daí a divisão
+        stage.style.transform = 'none';
+        stage.style.zoom = String(k);
+        stage.style.left = ((window.innerWidth - w * k) / 2 / k) + 'px';
+        stage.style.top = ((window.innerHeight - 480 * k) / 2 / k) + 'px';
+        if (k !== stageK) { stageK = k; paintAll(); }
     }
+
+    // ---------- Letras de metal, desenhadas num canvas ----------
+    // O Ultralight não pinta background-clip: text, e filter em texto custa um quadro inteiro a cada mudança na tela. Então
+    // cada título (.md-fx) e cada nome de placa (.md-name) é desenhado uma vez num canvas com os efeitos do design: aço em
+    // degradê que vira ferrugem para a direita, a textura de ferrugem e os pontinhos dentro das letras, as sombras em
+    // degraus, o contorno e a sombra grande. Na tela fica uma imagem só (barata). O texto continua no DOM, invisível,
+    // para o layout e para medir onde as letras ficam; sem canvas (falhou ou ainda não pintou) ele aparece chapado.
+    // No canvas do Ultralight, gradiente e textura como fillStyle saem pretos e drawImage com source-atop não pinta:
+    // as silhuetas são texto em cor sólida, fillRect com source-atop e drawImage normal; o metal é calculado por pixel
+    const ART = {
+        fx: {
+            grad: [[0, '#f6f2ec'], [0.36, '#c9c2b8'], [0.5, '#6c645b'], [0.62, '#b0a69a'], [0.8, '#efe4d4'], [1, '#776b5f']],
+            rustSide: [0.48, 0.6, '#f4a35c'],          // multiplica o aço: branco até 48%, ferrugem a partir de 60%
+            tex: [['rust', 240], ['speck', 160]],
+            under: [['#24180f', 1, 4], ['#24180f', 1, 2], ['#3b2a1d', 0, 2]],
+            ink: 2,
+            shadow: [6, 9, 1.5, 0.8],                   // dx, dy, desfoque, opacidade
+        },
+        name: {
+            grad: [[0, '#fdf9f2'], [0.45, '#cbc4ba'], [0.56, '#78716a'], [0.85, '#dbd3c8'], [1, '#dbd3c8']],
+            rustSide: null,
+            tex: [['speck', 160]],
+            under: [],
+            ink: 1,
+            shadow: [2, 3, 0, 0.7],
+        },
+    };
+    const ART_M = [6, 6, 22, 24];                       // folga do canvas em volta do elemento: esquerda, cima, direita, baixo
+    const artTex = { rust: new Image(), speck: new Image() };
+    artTex.rust.src = 'images/muscledome/md_rustmap.png';
+    artTex.speck.src = 'images/muscledome/md_speck.png';
+    Object.keys(artTex).forEach((k) => { artTex[k].onload = () => { artEpoch++; paintAll(); }; });
+    const artEls = new Set();
+    let stageK = 1, artEpoch = 0;
+
+    function hexRgb(h) { return [parseInt(h.substr(1, 2), 16), parseInt(h.substr(3, 2), 16), parseInt(h.substr(5, 2), 16)]; }
+    function stopsAt(stops, t) {
+        for (let i = 1; i < stops.length; i++) {
+            if (t <= stops[i][0]) {
+                const a = hexRgb(stops[i - 1][1]), b = hexRgb(stops[i][1]);
+                const f = (t - stops[i - 1][0]) / Math.max(1e-6, stops[i][0] - stops[i - 1][0]);
+                return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
+            }
+        }
+        return hexRgb(stops[stops.length - 1][1]);
+    }
+    function newCanvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+    // Cópia de src numa cor só (mantém o alfa)
+    function tint(src, color) {
+        const c = newCanvas(src.width, src.height), x = c.getContext('2d');
+        x.drawImage(src, 0, 0);
+        x.globalCompositeOperation = 'source-atop';
+        x.fillStyle = color;
+        x.fillRect(0, 0, c.width, c.height);
+        return c;
+    }
+    // Pixels de uma textura (lidos uma vez); s = tamanho do ladrilho no canvas
+    const texCache = {};
+    function texPixels(name, s) {
+        const img = artTex[name];
+        if (!img.complete || !img.naturalWidth) return null;
+        if (!texCache[name]) {
+            const c = newCanvas(img.naturalWidth, img.naturalHeight), x = c.getContext('2d');
+            x.drawImage(img, 0, 0);
+            texCache[name] = { w: c.width, h: c.height, d: x.getImageData(0, 0, c.width, c.height).data };
+        }
+        return Object.assign({ s: s }, texCache[name]);
+    }
+    // src carimbado em cada deslocamento (em pixels do canvas)
+    function stamp(src, offs) {
+        const c = newCanvas(src.width, src.height), x = c.getContext('2d');
+        offs.forEach((o) => x.drawImage(src, o[0], o[1]));
+        return c;
+    }
+
+    // Texto de um título ou nome: entra no DOM (invisível depois de pintado) e vai para o canvas
+    function setArt(node, text) {
+        node.innerHTML = '<span class="md-tx"></span>';
+        node.firstChild.textContent = String(text);
+        node.firstChild.appendChild(document.createElement('i')).className = 'md-bl';
+        node.classList.remove('md-painted');
+        node._artKey = '';
+        artEls.add(node);
+        if (node.offsetHeight) paintArt(node);
+    }
+    function setFx(wrap, text) { setArt(wrap.firstElementChild, text); }
+
+    // Pinta o que estiver no layout e mudou (texto, tamanho da fonte, zoom do palco ou fontes/texturas que chegaram)
+    function paintAll() {
+        artEls.forEach((n) => {
+            if (!n.isConnected) { artEls.delete(n); return; }
+            if (n.offsetHeight) paintArt(n);
+        });
+    }
+
+    function paintArt(node) {
+        const tx = node.firstChild, bl = tx && tx.lastChild;
+        if (!bl) return;
+        const cs = getComputedStyle(node);
+        const fs = parseFloat(cs.fontSize), lh = parseFloat(cs.lineHeight);
+        const key = tx.textContent + '|' + fs + '|' + stageK + '|' + artEpoch;
+        if (node._artKey === key) return;
+        try {
+            const st = node.classList.contains('md-name') ? ART.name : ART.fx;
+            // offset* podem vir em pixels do palco ou da tela (zoom): u converte para pixels do palco
+            const u = isFinite(lh) && node.offsetHeight ? lh / node.offsetHeight : 1;
+            const W = node.offsetWidth * u, H = node.offsetHeight * u;
+            const x0 = tx.offsetLeft * u, base = bl.offsetTop * u;
+            const R = stageK, m = ART_M;
+            const cw = Math.ceil((W + m[0] + m[2]) * R), ch = Math.ceil((H + m[1] + m[3]) * R);
+            let text = tx.textContent;
+            if (cs.textTransform === 'uppercase') text = text.toUpperCase();
+            const ls = parseFloat(cs.letterSpacing) || 0;
+
+            // M: as letras em branco
+            const M = newCanvas(cw, ch), mx = M.getContext('2d');
+            mx.font = cs.fontStyle + ' ' + cs.fontWeight + ' ' + (fs * R) + 'px ' + cs.fontFamily;
+            mx.fillStyle = '#fff';
+            mx.textBaseline = 'alphabetic';
+            const by = (m[1] + base) * R;
+            if (ls) {
+                let x = (m[0] + x0) * R;
+                for (const chr of text) { mx.fillText(chr, x, by); x += mx.measureText(chr).width + ls * R; }
+            } else {
+                mx.fillText(text, (m[0] + x0) * R, by);
+            }
+
+            // T: as letras com o metal, calculado por pixel (no Ultralight, drawImage com source-atop não pinta nada):
+            // o degradê do elemento inteiro (como o background do design), a ferrugem da direita multiplicando, e as
+            // texturas por cima, presas no canto do elemento
+            const T = newCanvas(cw, ch), tc = T.getContext('2d');
+            const md = mx.getImageData(0, 0, cw, ch).data, ti = tc.createImageData(cw, ch), td = ti.data;
+            const ex = m[0] * R, ey = m[1] * R, ew = W * R, eh = H * R;
+            const rowC = [], colK = [];
+            for (let y = 0; y < ch; y++) rowC.push(stopsAt(st.grad, Math.min(1, Math.max(0, (y + 0.5 - ey) / eh))));
+            const side = st.rustSide, sideRgb = side ? hexRgb(side[2]) : null;
+            for (let x = 0; x < cw; x++) {
+                const f = side ? Math.min(1, Math.max(0, ((x + 0.5 - ex) / ew - side[0]) / (side[1] - side[0]))) : 0;
+                colK.push(side ? [1 + (sideRgb[0] / 255 - 1) * f, 1 + (sideRgb[1] / 255 - 1) * f, 1 + (sideRgb[2] / 255 - 1) * f] : [1, 1, 1]);
+            }
+            const texs = st.tex.map((t) => texPixels(t[0], t[1] * R)).filter((t) => t);
+            for (let y = 0, o = 0; y < ch; y++) {
+                const v = rowC[y];
+                for (let x = 0; x < cw; x++, o += 4) {
+                    const al = md[o + 3];
+                    if (!al) continue;
+                    const kk = colK[x];
+                    let r = v[0] * kk[0], g = v[1] * kk[1], b = v[2] * kk[2];
+                    for (let i = 0; i < texs.length; i++) {
+                        const t = texs[i];
+                        let tx2 = Math.floor((x - ex) / t.s * t.w) % t.w, ty2 = Math.floor((y - ey) / t.s * t.h) % t.h;
+                        if (tx2 < 0) tx2 += t.w;
+                        if (ty2 < 0) ty2 += t.h;
+                        const q = (ty2 * t.w + tx2) * 4, ta = t.d[q + 3] / 255;
+                        if (ta) { r += (t.d[q] - r) * ta; g += (t.d[q + 1] - g) * ta; b += (t.d[q + 2] - b) * ta; }
+                    }
+                    td[o] = r; td[o + 1] = g; td[o + 2] = b; td[o + 3] = al;
+                }
+            }
+            tc.putImageData(ti, 0, 0);
+
+            // B: as sombras em degraus por baixo, coloridas, e o metal por cima
+            const B = newCanvas(cw, ch), bx = B.getContext('2d');
+            st.under.forEach((d) => bx.drawImage(tint(M, d[0]), d[1] * R, d[2] * R));
+            bx.drawImage(T, 0, 0);
+            // contorno: a silhueta de B engordada ink px para cada lado (como os drop-shadows de 4 direções)
+            const k = st.ink * R;
+            const S = stamp(M, [[0, 0]].concat(st.under.map((d) => [d[1] * R, d[2] * R])));
+            const ink = stamp(stamp(S, [[-k, 0], [0, 0], [k, 0]]), [[0, -k], [0, 0], [0, k]]);
+
+            const C = newCanvas(cw, ch), cx = C.getContext('2d');
+            const sh = st.shadow, shade = tint(ink, '#000');
+            if (sh[2]) {
+                // desfoque aproximado: 9 cópias deslocadas que somam a opacidade pedida no miolo
+                const a = 1 - Math.pow(1 - sh[3], 1 / 9), b = sh[2] * R;
+                cx.globalAlpha = a;
+                for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) cx.drawImage(shade, sh[0] * R + i * b, sh[1] * R + j * b);
+            } else {
+                cx.globalAlpha = sh[3];
+                cx.drawImage(shade, sh[0] * R, sh[1] * R);
+            }
+            cx.globalAlpha = 1;
+            cx.drawImage(tint(ink, '#110b07'), 0, 0);
+            cx.drawImage(B, 0, 0);
+
+            // Na tela entra uma imagem, não o canvas: o canvas do Ultralight refaz os desenhos dele a cada quadro
+            const img = document.createElement('img');
+            img.className = 'md-art';
+            img.src = C.toDataURL('image/png');
+            img.style.left = -m[0] + 'px';
+            img.style.top = -m[1] + 'px';
+            img.style.width = (W + m[0] + m[2]) + 'px';
+            img.style.height = (H + m[1] + m[3]) + 'px';
+            const old = node.querySelector('.md-art');
+            if (old) old.remove();
+            node.appendChild(img);
+            node.classList.add('md-painted');
+            node._artKey = key;
+        } catch (e) {
+            log('[MuscleDome] letras de metal falharam: ' + e);
+            node._artKey = key;
+        }
+    }
+
     window.addEventListener('resize', () => { if (phase !== 'closed') fitStage(); });
 
     function restart(node, cls) {
@@ -151,6 +363,7 @@ window.JRPGMuscleDome = (function () {
 
     function show(name) {
         Object.keys(screens).forEach((k) => screens[k].classList.toggle('md-on', k === name));
+        if (name) paintAll();
     }
 
     // Troca de tela num fade do palco inteiro (na parede, uma cortina preta viraria um retângulo preto).
@@ -281,10 +494,13 @@ window.JRPGMuscleDome = (function () {
             const n = p.querySelector('.md-name');
             if (!n) return;
             n.style.fontSize = '';
-            for (let size = parseFloat(getComputedStyle(n).fontSize); n.scrollWidth > n.clientWidth && size > 14; size -= 2) {
+            // mede o texto (o canvas das letras passa da placa de propósito, por causa das sombras)
+            const tx = n.querySelector('.md-tx') || n, pad = tx === n ? 0 : 16;
+            for (let size = parseFloat(getComputedStyle(n).fontSize); tx.offsetWidth + pad > n.clientWidth && size > 14; size -= 2) {
                 n.style.fontSize = size + 'px';
             }
         });
+        paintAll();
     }
 
     // ---------- Cursos ----------
@@ -292,10 +508,14 @@ window.JRPGMuscleDome = (function () {
     const isOff = (c) => c.kind === 'custom';
     const courseName = (c) => c.name || T('course_' + c.key);
 
+    // O selo leva o relevo em cópias do próprio ícone (o drop-shadow de antes custava um quadro inteiro no Ultralight)
+    const mark = (id) => `<svg><use class="md-mk-sh" href="#${id}" transform="translate(1.5 3.5)"/>` +
+        `<use class="md-mk-sh" href="#${id}" transform="translate(1 3)"/><use class="md-mk-dk" href="#${id}" transform="translate(0 2)"/>` +
+        `<use class="md-mk-hi" href="#${id}" transform="translate(0 -1)"/><use href="#${id}"/></svg>`;
     function markHtml(c) {
-        if (c.kind === 'boss') return icon('md-i-skull');
-        if (c.kind === 'custom') return icon('md-i-gear');
-        return icon('md-i-star').repeat(Math.max(1, c.stars || 1));
+        if (c.kind === 'boss') return mark('md-i-skull');
+        if (c.kind === 'custom') return mark('md-i-gear');
+        return mark('md-i-star').repeat(Math.max(1, c.stars || 1));
     }
 
     // ---------- Aura do Boss: fogo em volta do card (ruído de chama do AnimeAura.ush dos VFX, em canvas) ----------
@@ -308,6 +528,11 @@ window.JRPGMuscleDome = (function () {
     const PLATE_W = 146, PLATE_H = 182, PLATE_R = 14;     // .md-plate no CSS
     const AURA_BOX = { l: 24, r: 24, t: 46, b: 20 };       // folga em volta do card (px do palco) = .md-aura no CSS
     const AURA_RES = 1.25;                                 // pixels do canvas por pixel do palco (o palco é ampliado ~2x)
+    // O fogo vem pronto de uma folha de quadros (images/muscledome/md_aura.png, gerada por bakeAura): calcular o ruído
+    // no jogo custava ~100 ms por quadro no JS do Ultralight (no Chrome, ~10), e travava a UI com o Boss selecionado
+    const AURA_FRAMES = 32, AURA_COLS = 8, AURA_FPS = 20;  // 1,6 s de loop
+    const auraSheet = new Image();
+    auraSheet.src = 'images/muscledome/md_aura.png';
     const INSET = 18;                                      // até onde o fogo entra no card (px do palco)
     // size = raio da chama (px do palco); out/up = quanto a língua sai da borda e quanto puxa para cima
     const AU = { size: 12, out: 0.95, up: 1.15, speed: 3.0, scale: 3.0, softness: 0.12, halo: 0.5 };
@@ -342,7 +567,7 @@ window.JRPGMuscleDome = (function () {
     const sat = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
     const smooth = (e0, e1, v) => { const k = sat((v - e0) / (e1 - e0)); return k * k * (3 - 2 * k); };
 
-    let auraCanvas = null, auraCtx = null, auraImg = null, auraTimer = 0, auraMs = 0, auraLast = 0;
+    let auraCanvas = null, auraCtx = null, auraTimer = 0, auraMs = 0, auraLast = 0;
     const auraT0 = Date.now();
     const sparks = [];
 
@@ -362,7 +587,6 @@ window.JRPGMuscleDome = (function () {
                 cv.width = Math.round((PLATE_W + AURA_BOX.l + AURA_BOX.r) * AURA_RES);
                 cv.height = Math.round((PLATE_H + AURA_BOX.t + AURA_BOX.b) * AURA_RES);
                 auraCtx = cv.getContext('2d');
-                auraImg = auraCtx ? auraCtx.createImageData(cv.width, cv.height) : null;
             }
         }
         if (!auraTimer && auraCtx && auraOn()) { auraLast = Date.now(); drawAura(); }
@@ -380,14 +604,10 @@ window.JRPGMuscleDome = (function () {
         sp.ph = Math.random() * 6.28;
     }
 
-    function drawAura() {
-        auraTimer = 0;
-        if (!auraOn()) return;
-        const now = Date.now(), dt = Math.min(0.1, (now - auraLast) / 1000);
-        auraLast = now;
-        const cw = auraCanvas.width, ch = auraCanvas.height, px = auraImg.data;
+    // Um quadro do fogo no tempo t (segundos x AU.speed), em img (ImageData do tamanho que for)
+    function fireField(t, img) {
+        const cw = img.width, ch = img.height, px = img.data;
         const kx = (PLATE_W + AURA_BOX.l + AURA_BOX.r) / cw, ky = (PLATE_H + AURA_BOX.t + AURA_BOX.b) / ch;
-        const t = (now - auraT0) / 1000 * AU.speed;
         const R = AU.size, soft = AU.softness;
         const cx = AURA_BOX.l + PLATE_W / 2, cy = AURA_BOX.t + PLATE_H / 2;
         const hx = PLATE_W / 2 - PLATE_R, hy = PLATE_H / 2 - PLATE_R;
@@ -449,8 +669,55 @@ window.JRPGMuscleDome = (function () {
                 px[o + 3] = A * 255;
             }
         }
-        auraCtx.putImageData(auraImg, 0, 0);
-        // fagulhas
+    }
+
+    // Gera a folha de quadros do fogo (md_aura.png): AURA_FRAMES quadros que fecham em loop — cada um mistura o fogo
+    // de agora com o de um ciclo antes, na proporção de onde está no ciclo. Ferramenta: roda no Chrome
+    // (JRPGMuscleDome.bakeAura()), nunca no jogo, onde o JS é lento demais para isso
+    function bakeAura() {
+        const fw = PLATE_W + AURA_BOX.l + AURA_BOX.r, fh = PLATE_H + AURA_BOX.t + AURA_BOX.b;
+        const rows = Math.ceil(AURA_FRAMES / AURA_COLS);
+        const sheet = document.createElement('canvas');
+        sheet.width = fw * AURA_COLS;
+        sheet.height = fh * rows;
+        const sc = sheet.getContext('2d');
+        const a = sc.createImageData(fw, fh), b = sc.createImageData(fw, fh), out = sc.createImageData(fw, fh);
+        const L = AURA_FRAMES / AURA_FPS * AU.speed;
+        for (let f = 0; f < AURA_FRAMES; f++) {
+            const t = f / AURA_FRAMES * L, w = f / AURA_FRAMES;
+            fireField(t, a);
+            fireField(t - L, b);
+            const pa = a.data, pb = b.data, po = out.data;
+            for (let o = 0; o < po.length; o += 4) {
+                const A1 = pa[o + 3] / 255 * (1 - w), A2 = pb[o + 3] / 255 * w, A = A1 + A2;
+                if (A <= 0.003) { po[o + 3] = 0; continue; }
+                po[o] = (pa[o] * A1 + pb[o] * A2) / A;
+                po[o + 1] = (pa[o + 1] * A1 + pb[o + 1] * A2) / A;
+                po[o + 2] = (pa[o + 2] * A1 + pb[o + 2] * A2) / A;
+                po[o + 3] = A * 255;
+            }
+            sc.putImageData(out, (f % AURA_COLS) * fw, Math.floor(f / AURA_COLS) * fh);
+        }
+        return sheet.toDataURL('image/png');
+    }
+
+    // No jogo o fogo só toca os quadros da folha (barato); as fagulhas continuam vivas por cima
+    function drawAura() {
+        auraTimer = 0;
+        if (!auraOn()) return;
+        const now = Date.now(), dt = Math.min(0.1, (now - auraLast) / 1000);
+        auraLast = now;
+        const t = (now - auraT0) / 1000 * AU.speed;
+        const cw = auraCanvas.width, ch = auraCanvas.height;
+        auraCtx.clearRect(0, 0, cw, ch);
+        if (auraSheet.complete && auraSheet.naturalWidth) {
+            const fw = auraSheet.naturalWidth / AURA_COLS, fh = auraSheet.naturalHeight / Math.ceil(AURA_FRAMES / AURA_COLS);
+            const f = Math.floor((now - auraT0) / (1000 / AURA_FPS)) % AURA_FRAMES;
+            auraCtx.imageSmoothingEnabled = true;
+            auraCtx.drawImage(auraSheet, (f % AURA_COLS) * fw, Math.floor(f / AURA_COLS) * fh, fw, fh, 0, 0, cw, ch);
+        }
+        // fagulhas (em pixels do palco, convertidas para o canvas)
+        const fx = (PLATE_W + AURA_BOX.l + AURA_BOX.r) / cw, fy = (PLATE_H + AURA_BOX.t + AURA_BOX.b) / ch;
         while (sparks.length < SPARKS) { const sp = {}; newSpark(sp); sp.life *= Math.random(); sparks.push(sp); }
         for (let i = 0; i < sparks.length; i++) {
             const sp = sparks[i];
@@ -462,15 +729,15 @@ window.JRPGMuscleDome = (function () {
             auraCtx.globalAlpha = Math.min(1, k * 1.6);
             auraCtx.fillStyle = k > 0.5 ? '#fff0a0' : '#ff8a20';
             const sz = k > 0.6 ? 2 : 1.5;
-            auraCtx.fillRect(sp.x / kx, sp.y / ky, sz, sz);
+            auraCtx.fillRect(sp.x / fx, sp.y / fy, sz, sz);
         }
         auraCtx.globalAlpha = 1;
         auraMs = Date.now() - now;
-        auraTimer = setTimeout(drawAura, 33);
+        auraTimer = setTimeout(drawAura, 1000 / AURA_FPS);
     }
 
     function buildCourse() {
-        el('md-tag').firstElementChild.textContent = T('title');
+        setFx(el('md-tag'), T('title'));
         const box = el('md-plates');
         box.innerHTML = courses.map((c) =>
             `<div class="md-plate${c.kind ? ' md-' + c.kind : ''}${isOff(c) ? ' md-off' : ''}">${c.kind === 'boss' ? AURA : ''}<div class="md-brush"></div>` +
@@ -478,7 +745,7 @@ window.JRPGMuscleDome = (function () {
             `<div class="md-count"></div></div>`).join('');
         plates = Array.from(box.children);
         plates.forEach((p, i) => {
-            p.querySelector('.md-name').textContent = courseName(courses[i]);
+            setArt(p.querySelector('.md-name'), courseName(courses[i]));
             withNumber(p.querySelector('.md-count'), isOff(courses[i]) ? '' : 'rounds', courses[i].rounds);
         });
 
@@ -519,8 +786,8 @@ window.JRPGMuscleDome = (function () {
         stage.style.transitionDuration = '300ms';
         stage.style.opacity = '0';
         await wait(300);
-        if (section.classList.contains('md-dark') || section.classList.contains('md-dim')) {
-            section.classList.remove('md-dark', 'md-dim');   // o preto some e o mapa aparece (0.6 s, no CSS)
+        if (section.classList.contains('md-dim')) {
+            section.classList.remove('md-dim');   // o escuro do game over some e a parede volta (0.6 s, no CSS)
             await wait(600);
         }
         if (myRun !== run) return;
@@ -625,7 +892,7 @@ window.JRPGMuscleDome = (function () {
     }
 
     function buildFighters() {
-        el('md-fighter-tag').firstElementChild.textContent = T('fighter_title');
+        setFx(el('md-fighter-tag'), T('fighter_title'));
         const box = el('md-fighters');
         box.innerHTML = fighters.map((f) =>
             `<div class="md-plate md-fplate"><div class="md-portrait"><img src="images/${f.key}.png" alt=""></div>` +
@@ -634,7 +901,7 @@ window.JRPGMuscleDome = (function () {
         fplates = Array.from(box.children);
         fplates.forEach((p, i) => {
             const f = fighters[i], lv = fighterLevel(f), bonus = perFighter('bonus', f);
-            p.querySelector('.md-name').textContent = f.name || T('fighter_' + f.key);
+            setArt(p.querySelector('.md-name'), f.name || T('fighter_' + f.key));
             withNumber(p.querySelector('.md-count'), lv ? 'level' : '', lv);
             // O reforço do curso (Master / Boss): um selo no canto do retrato
             const tag = p.querySelector('.md-bonus');
@@ -825,7 +1092,7 @@ window.JRPGMuscleDome = (function () {
         setHint('', null);
         playSound('Select');
         clearScreen(screens.ranks);
-        el('md-ranks-tag').firstElementChild.textContent = T('rankings');
+        setFx(el('md-ranks-tag'), T('rankings'));
         rtabs = rankTabs();
         rtab = 0;
         rtop = 0;
@@ -869,7 +1136,7 @@ window.JRPGMuscleDome = (function () {
 
     // ---------- Opções ----------
     function buildOptions() {
-        el('md-options-tag').firstElementChild.textContent = T('options');
+        setFx(el('md-options-tag'), T('options'));
         const board = el('md-options-board');
         board.innerHTML =
             `<div class="md-opt"><span class="md-lbl"></span>` +
@@ -883,7 +1150,7 @@ window.JRPGMuscleDome = (function () {
         optRows[0].querySelector('.md-lbl').textContent = T('language');
         optRows[0].querySelector('.md-v').textContent = (langs()[lang] && langs()[lang]._name) || lang;
         optRows[1].querySelector('.md-lbl').textContent = T('back');
-        el('md-options-tag').firstElementChild.textContent = T('options');
+        setFx(el('md-options-tag'), T('options'));
     }
 
     function renderOptionSel() {
@@ -975,7 +1242,7 @@ window.JRPGMuscleDome = (function () {
     function release() {
         run++;
         phase = 'closed';
-        section.classList.remove('active', 'md-dark', 'md-dim');
+        section.classList.remove('active', 'md-dim');
         show(null);
         setHint('', null);
         UIState.set('hud_only');
@@ -1038,8 +1305,7 @@ window.JRPGMuscleDome = (function () {
             (async () => {
                 if (withIntro) {
                     clearScreen(screens.intro);
-                    el('md-welcome').firstElementChild.textContent = T('welcome');
-                    section.classList.add('md-dark');
+                    setFx(el('md-welcome'), T('welcome'));   // direto sobre a câmera da parede, sem fundo
                     await cut('intro', 300);
                     await wait(400);
                     if (myRun !== run) return;
@@ -1050,6 +1316,14 @@ window.JRPGMuscleDome = (function () {
                 }
                 await chooseCourse(myRun);
             })();
+        },
+
+        // A UI foi para a parede (C++, AJRPGMuscleDome::WallScreen) ou voltou para a tela. Repetido a cada 0,25 s
+        wall(on, aspect) {
+            const a = on ? (Number(aspect) > 0 ? Number(aspect) : 16 / 9) : 0;
+            if (a === wallAspect) return;
+            wallAspect = a;
+            if (phase !== 'closed') fitStage();
         },
 
         setRanks(list, me) {
@@ -1073,9 +1347,9 @@ window.JRPGMuscleDome = (function () {
             phase = 'busy';
             setHint('', null);
             clearScreen(screens.round);
-            el('md-round-word').firstElementChild.textContent = T('round');
-            el('md-round-num').firstElementChild.textContent = String(n);
-            el('md-fight').firstElementChild.textContent = T('fight');
+            setFx(el('md-round-word'), T('round'));
+            setFx(el('md-round-num'), String(n));
+            setFx(el('md-fight'), T('fight'));
             await cut('round', 300);
             if (myRun !== run) return;
             if (n <= MAX_ROUNDS) playSound('VO_MD_Round_' + String(n).padStart(2, '0'));
@@ -1112,7 +1386,7 @@ window.JRPGMuscleDome = (function () {
             fast = false;
             setHint('', null);
             clearScreen(screens.tally);
-            el('md-tally-tag').firstElementChild.textContent = T('round_clear', { n: d.round });
+            setFx(el('md-tally-tag'), T('round_clear', { n: d.round }));
             const rows = d.rows || {};
             const lines = [['row_round', rows.round || 0], ['row_turns', rows.turns || 0], ['row_outcome', rows.outcome || 0]];
             const board = el('md-tally-board');
@@ -1173,7 +1447,7 @@ window.JRPGMuscleDome = (function () {
             fast = false;
             setHint('', null);
             clearScreen(screens.score);
-            el('md-score-tag').firstElementChild.textContent = T('course_clear');
+            setFx(el('md-score-tag'), T('course_clear'));
             const board = el('md-score-board');
             board.classList.remove('md-in');
             board.innerHTML = line('md-final');
@@ -1203,7 +1477,7 @@ window.JRPGMuscleDome = (function () {
             fast = false;
             setHint('', null);
             clearScreen(screens.over);
-            el('md-over-tag').firstElementChild.textContent = T('game_over');
+            setFx(el('md-over-tag'), T('game_over'));
             section.classList.add('md-dim');
             await cut('over', 300);
             await wait(300);
@@ -1266,6 +1540,7 @@ window.JRPGMuscleDome = (function () {
 
         // Quanto custou o último quadro da aura do Boss (ms), para conferir no Ultralight
         auraCost() { return auraMs; },
+        bakeAura,
 
         forceCloseIfVisible() {
             if (section.classList.contains('active') && UIState.get() !== 'muscledome_open') api.reset();
@@ -1276,7 +1551,7 @@ window.JRPGMuscleDome = (function () {
             run++;
             phase = 'closed';
             previewMode = false;
-            section.classList.remove('active', 'md-dark', 'md-dim');
+            section.classList.remove('active', 'md-dim');
             show(null);
             setHint('', null);
             Object.keys(screens).forEach((k) => clearScreen(screens[k]));

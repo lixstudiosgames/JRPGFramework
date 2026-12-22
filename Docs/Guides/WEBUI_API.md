@@ -245,6 +245,11 @@ no way out of the plates: the mode is the whole build. Cancel only steps back (f
 - `JRPGMuscleDome.gameOver()`: GAME OVER over the darkened wall.
 - `JRPGMuscleDome.menu()`: back to the plates with the title slam, no Welcome.
 - `JRPGMuscleDome.setRanks(ranks, me?)`: replaces the score list (after a run, before `menu()`).
+- `JRPGMuscleDome.wall(on, aspect?)`: the UI went to a mesh in the world (`AJRPGMuscleDome::WallScreen`) or came back to
+  the screen. On the wall the stage keeps the mesh's aspect (default 16:9) in the middle of the page, and the material
+  crops the rest. Sent again every 0.25 s while on; repeating it costs nothing.
+- C++: `UWebUISubsystem::SetUIOnWorldSurface(bool)` stops drawing the shell on screen while its texture
+  (`GetUITexture()`) keeps receiving frames, for a material in the scene. Input is unchanged.
 - On the Rankings board, left / right change the tab, up / down scroll one row, `tab_prev` / `tab_next` (LB / RB, Q / E)
   jump a page of 8; the hint shows the rows in view (`1–8 / 100`). `preview({online: true})` fills it with 130 runs
   per course and a footer.
