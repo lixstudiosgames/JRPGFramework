@@ -313,6 +313,13 @@ public:
 	float TransitionRevealSeconds = 0.5f;
 
 	/**
+	 * Os estilos que no original terminam num fade branco (Spin Up e Swirl, os das lutas de chefe, e o Scatter sub 2) terminam em
+	 * branco. Desligado, toda transição termina em preto.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Battle Arena|Transition")
+	bool bWhiteTransitionFade = false;
+
+	/**
 	 * A música da luta entra tantos segundos ANTES de a tela terminar de abrir (o fim do fade da transição ou da câmera). 0 = só com a
 	 * tela aberta. Ajustado no jogo (bug 90): 1 s, o fim do som da transição já não cobre o começo dela.
 	 */

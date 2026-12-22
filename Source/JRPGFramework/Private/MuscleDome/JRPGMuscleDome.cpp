@@ -452,6 +452,7 @@ void AJRPGMuscleDome::StartFight()
 	}
 	// A luta usa a UI na tela (o HUD da batalha); ela volta para a parede quando a cena da luta sai (HandleFieldShown)
 	SetUIOnWall(false);
+	bFieldBack = false;
 	if (W && W->StartWave(Round - 1))
 	{
 		Phase = EPhase::Fighting;
@@ -472,6 +473,13 @@ void AJRPGMuscleDome::HandleFieldShown()
 	{
 		ReturnToMenuCamera();
 		SetUIOnWall(true);
+		bFieldBack = true;
+		// A contagem da luta que acabou abre já, com a câmera na parede (não espera o AfterFightDelay)
+		if (GetWorldTimerManager().IsTimerActive(FightTimer))
+		{
+			GetWorldTimerManager().ClearTimer(FightTimer);
+			ShowScreen(PendingTallyJS);
+		}
 	}
 }
 
@@ -606,8 +614,10 @@ void AJRPGMuscleDome::HandleBattleEnded(EJRPGBattleResult Result)
 		Phase = EPhase::Result;
 		bCleared = false;
 	}
+	// Abre quando a câmera volta para a parede (HandleFieldShown); o timer é a reserva se esse aviso não chegar.
+	// Se a cena já saiu antes do fim da luta, abre no próximo tick
 	GetWorldTimerManager().SetTimer(FightTimer, FTimerDelegate::CreateWeakLambda(this, [this]() { ShowScreen(PendingTallyJS); }),
-		FMath::Max(AfterFightDelay, 0.01f), false);
+		bFieldBack ? 0.01f : FMath::Max(AfterFightDelay, 0.01f), false);
 }
 
 void AJRPGMuscleDome::NextRoundOrClear()

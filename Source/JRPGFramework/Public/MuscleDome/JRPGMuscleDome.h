@@ -162,7 +162,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Muscle Dome", meta = (ClampMin = "0.0"))
 	float OpenDelay = 0.5f;
 
-	/** Espera entre o fim da luta e a contagem (ou o game over): a cena da luta ainda está saindo. */
+	/**
+	 * Reserva: a contagem (ou o game over) abre assim que a câmera volta para a parede (OnFieldShown); se esse aviso
+	 * não chegar, abre este tanto depois do fim da luta.
+	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Muscle Dome", meta = (ClampMin = "0.0"))
 	float AfterFightDelay = 1.5f;
 
@@ -316,6 +319,8 @@ private:
 	int32 ScreenRetries = 0;
 	FTimerHandle ScreenTimer;
 	FTimerHandle FightTimer;
+	/** A cena da luta já saiu (OnFieldShown) desde o começo desta luta. */
+	bool bFieldBack = false;
 	FDelegateHandle UIActionHandle;
 	/** A vista de antes da luta, quando MenuCamera está vazia. */
 	TWeakObjectPtr<AActor> ViewBeforeFight;

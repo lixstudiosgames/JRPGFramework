@@ -502,6 +502,7 @@ bool UJRPGBattleSceneSubsystem::StartFieldTransition(const FJRPGBattleSetup& Set
 		Timing.PlaybackRate = Current->TransitionPlaybackRate;
 		Timing.HoldSeconds = Current->TransitionHoldSeconds;
 		Timing.RevealSeconds = Current->TransitionRevealSeconds;
+		Timing.bWhiteFade = Current->bWhiteTransitionFade;
 	}
 	TWeakObjectPtr<UJRPGBattleSceneSubsystem> WeakThis(this);
 	return Transition->Start(GetWorld(), Style, Sub, CurtainScale, Timing,
@@ -1568,7 +1569,8 @@ void UJRPGBattleSceneSubsystem::StartBattleMusic(const FJRPGBattleSetup& Setup)
 		FJRPGBossData Boss;
 		if (UJRPGEncounterLibrary::FindBossFight(Setup.Enemies, Boss))
 		{
-			if (Boss.bKeepCurrentMusic)
+			// Mantém o tema do duelo anterior só se houver um tocando: avulsa (a Muscle Dome), vale o Music da linha
+			if (Boss.bKeepCurrentMusic && Audio->IsBGMPlaying())
 			{
 				return;
 			}

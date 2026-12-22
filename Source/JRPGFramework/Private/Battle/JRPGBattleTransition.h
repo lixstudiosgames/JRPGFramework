@@ -22,6 +22,8 @@ struct FJRPGBattleTransitionTiming
 	float HoldSeconds = 0.6f;
 	/** O fade da cor final para a luta. */
 	float RevealSeconds = 0.5f;
+	/** Os estilos que no original terminam em branco (Spin Up, Swirl, Scatter sub 2) terminam em branco; falso = todos em preto. */
+	bool bWhiteFade = false;
 };
 
 /**

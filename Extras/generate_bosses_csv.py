@@ -79,8 +79,10 @@ MUSIC = {
     "songi_3rd": "Songi",        # noaru linha 4, set 3
     "cort_juggernaut": "Cort2",  # jouine linha 21, set 8
     "lapis": "Boss1",            # deene linha 11, set 2
+    "lu_delilas": "Boss1",       # nilboa linha 30: -1 depois do duelo da Che (linha 29, Boss1); só toca sem música tocando
 }
-# O -1 sem tema de evento antes: a luta segue na música que já toca (a do duelo anterior)
+# O -1 sem tema de evento antes: a luta segue na música que já toca (a do duelo anterior). Sem nenhuma tocando (a luta
+# avulsa, como na Muscle Dome), vale o Music da linha
 KEEP_MUSIC = {"lu_delilas"}       # nilboa linha 30
 
 

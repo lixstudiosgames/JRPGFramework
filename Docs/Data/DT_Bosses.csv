@@ -12,7 +12,7 @@ gaza,gaza,Gaza,Sol Top Floor,B000A,(gaza),True,12000,300,"(""Astral Slash"")",(0
 gaza_sim_seru,gaza_sim_seru,Gaza (Sim-Seru),Sol Basement,B000B,(gaza_sim_seru),True,15000,1200,"(""Astral Wave"",""Neo Star Slash"")","(50,200)",10500,7500,astral_sword,25-26,,,Boss1,False
 gi_delilas,gi_delilas,Gi Delilas,Nivora Ravine,B000C,(gi_delilas),True,10000,500,"(""Blazing Slash"")",(0),11250,7500,fire_book_iii,27,,Delilas trio fight; siblings attack on a fixed atk-atk-special cycle.,Boss2,False
 che_delilas,che_delilas,Che Delilas,Nivora Ravine,B000C,(che_delilas),True,12000,500,"(""Megaton Press"")",(0),11250,7500,thunder_book_iii,27,,,Boss1,False
-lu_delilas,lu_delilas,Lu Delilas,Nivora Ravine,B000C,(lu_delilas),True,9500,500,"(""Plasma Strike"")",(0),11250,7500,wind_book_iii,27,,,,True
+lu_delilas,lu_delilas,Lu Delilas,Nivora Ravine,B000C,(lu_delilas),True,9500,500,"(""Plasma Strike"")",(0),11250,7500,wind_book_iii,27,,,Boss1,True
 koru,koru,Koru,Nivora Ravine,B000D,(koru),True,20000,1000,"(""Blade Breath"",""Thunder Needle"",""Gigaton Press"",""Ultra Charge"",""Dead End Crisis"")","(100,100,100,100,100)",15000,15000,,28,,Four-turn timed kill; failure is game over.,Koru2,False
 zora,zora,Zora,Floating Castle,B000E,(zora),True,22422,2000,"(""Darkness Typhoon"",""Glare"")","(200,170)",11250,7500,,30,,Glare petrifies; Wonder Amulet bypass.,Boss2,False
 rogue,rogue,Rogue,Rogue's Tower,B000F,(rogue),True,28200,0,"(""Rogue Flame"",""Rogue Wind"",""Rogue Thunder"")","(0,0,0)",12000,12500,,33,,Cycles element each turn; alternate attack-then-spirit cadence.,Boss2,False

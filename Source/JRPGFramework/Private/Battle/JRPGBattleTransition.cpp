@@ -187,6 +187,7 @@ bool UJRPGBattleTransition::TickTransition(float DeltaSeconds)
 		AfterSeconds = 0.0f;
 		int32 Level = 0;
 		FJRPGBattleIntroEffect::FadeAt(Effect.GetStyle(), Effect.GetSub(), TotalFrames, Level, bEndWhite);
+		bEndWhite = bEndWhite && Timing.bWhiteFade;
 		TFunction<void(bool)> Callback = MoveTemp(FinishedCallback);
 		FinishedCallback = nullptr;
 		if (Callback)
@@ -468,6 +469,7 @@ int32 UJRPGBattleTransition::Paint(const FGeometry& Geometry, FSlateWindowElemen
 	bool bWhite = false;
 	if (FJRPGBattleIntroEffect::FadeAt(Effect.GetStyle(), Effect.GetSub(), Effect.GetFrame(), Level, bWhite))
 	{
+		bWhite = bWhite && Timing.bWhiteFade;
 		const uint8 L = static_cast<uint8>(Level);
 		AddScreenQuad(WhiteUV, bWhite ? FColor(L, L, L, 0) : FColor(0, 0, 0, L));
 	}

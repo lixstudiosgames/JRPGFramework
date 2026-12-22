@@ -121,6 +121,7 @@ A combatant without a model appears as its capsule only, and the arena says why 
 | `TransitionColor` | black | The colour of the `Fade` style and of the way out. |
 | `TransitionStyle` / `TransitionSubStyle` | Auto / -1 | The field-to-battle transition for fights here when the fight does not pick one (below). |
 | `TransitionHoldSeconds` / `TransitionRevealSeconds` | 0.6 / 0.5 | After the effect, the end colour stays full this long with the fight already assembled underneath (the original's CD load), then fades into the fight; the intro's sweep starts with that fade. |
+| `bWhiteTransitionFade` | false | The styles that whiten out in the original (spin-up, the scripted fights' one; swirl; scatter sub 2) end in white; off, every transition ends in black. |
 | `TransitionPlaybackRate` | 1 | The effect's speed (1 = the port's 60 frames a second; less = slower). |
 | `TransitionSoundFadeSeconds` | 1.5 | The battle-start sound fades out over this once the fight shows (0 = cut). |
 | `TransitionCurtainScale` | 3 | The curtain style's working image: 320 x 240 times this (two CPU passes a frame). |
@@ -141,8 +142,8 @@ intro presentation" and `cutscene.md` "Field-to-battle transition"). When a figh
    arena) before the screen has finished opening (the end of the reveal fade), not with the start sound that would cover its
    first bars;
 2. captures the last frame of the viewport and draws one of five styles over it, on a black base, at 60 frames a second, for
-   **132 frames** (2.2 s; the swirl 252, 4.2 s), each with its fade ramp at the end (white for spin-up, swirl and scatter sub 2,
-   black for the rest);
+   **132 frames** (2.2 s; the swirl 252, 4.2 s), each with its fade ramp at the end (white for spin-up, swirl and scatter sub 2 with
+   `bWhiteTransitionFade`, black otherwise and for the rest);
 3. with the screen fully on that colour, assembles the fight underneath, holds the colour (`TransitionHoldSeconds`) and fades it
    into the fight (`TransitionRevealSeconds`); the intro's sweep and the start sound's fade-out (`TransitionSoundFadeSeconds`)
    begin with that fade. With the `Fade` style the camera fade opens the fight (`TransitionTime`) and the sound fades then.
