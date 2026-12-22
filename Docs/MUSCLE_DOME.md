@@ -132,9 +132,10 @@ the edges. The flame noise comes from the VFX Lab's `AnimeAura` shader.
 Every opponent is already imported: models, battle animations and sounds. Only their effects (VFX) are missing, and the
 fights can be played without them.
 
-### Part 3 — C++: the Muscle Dome on the WebUI and in the map · **Written, waiting for the build**
+### Part 3 — C++: the Muscle Dome on the WebUI and in the map · **Done**
 
-The code is in; nothing has been compiled or played yet (one plugin build for the whole part, then the checks below).
+Built and played in PIE and in a packaged build (the first real runs are in part 7). The save checks at the end of
+this part have not been run one by one yet.
 
 - **`AJRPGMuscleDome`** (`Source/.../MuscleDome/`), placed in the mode's map. Opens the menu on play (`bOpenOnBeginPlay`,
   `OpenMenu`) and drives each run: `'start'` → round card → fight → tally → next round → course clear or game over →
@@ -168,7 +169,7 @@ The code is in; nothing has been compiled or played yet (one plugin build for th
   someone who takes the executable apart. Up to `MaxRanksPerCourse` (50) per course, highest first.
 - The battle HUD shows five-digit HP and three-digit levels (checked in the browser).
 
-To check after the build:
+Still to check:
 
 - Play the map: Welcome, plates, a Beginner run won and one lost; the tally numbers; the ranking after the clear and
   after a restart of the game; the language kept.
@@ -210,7 +211,10 @@ To check after the build:
 - The fonts are now loaded from the opening (`#md-fontload`): before that, the first title was measured with the
   fallback font and shrank to 100px instead of 112px.
 
-### Part 6 — The map and the build · Open
+### Part 6 — The map and the build · **In progress**
+
+The map plays in PIE and the first packaged Development build runs (2026-12-22). Left: retest the fixes below in the
+package, then a Shipping build (no console) before publishing.
 
 - A GameMode with no default pawn (a child of the field GameMode, as the map's World Settings override). The
   PlayerController stays: it carries the UI input.
@@ -231,10 +235,18 @@ To check after the build:
   the glow does not change with the camera's exposure. An unlit version at 80% opacity was tried and looked washed
   out against the lit wall. A decal was ruled out: the bricks would bend it. If
   translucency lights it too weakly, the next try is a Masked plane.
-- The build: a Project Launcher profile that cooks only this map and starts on it. The waves JSON must be staged:
-  `Data/Waves` in *Additional Non-Asset Directories to Package* covers the project's folder; check that the plugin's
-  `Content/Data/Waves` is staged too (or stage it the same way).
-- Set up and check the map through the Unreal MCP (after the plugin build).
+- **The build**: `python Extras/package_game.py` (RunUAT BuildCookRun; `--config Shipping`, `--map`, `--out`, default
+  `D:\Builds\MuscleDome`) cooks only this map. Run `build_plugin.py` first when the C++ changed. What the cook needs
+  (details in [BUILDING.md](Guides/BUILDING.md)):
+  - *Additional Asset Directories to Cook*: `/Game/Data` (the DataTables, loaded by path) and
+    `/Game/Legaia/Battle/Party` (the hero clips, loaded by name).
+  - `PAL_MuscleDome_AlwaysCook` in the map's folder (*Always Cook*): the music and sounds that only a C++ default points
+    to (`OST_Muscle_Dome`, the battle starter `SW_Battle_*` sounds, `SFX_ExpTick`, `SFX_LevelUp`). The `PrimaryAssetLabel` type needs
+    `bIsEditorOnly=False` in the Asset Manager settings, and a `GameFeatureData` rule must exist or the cook fails.
+  - The WebUI (`shell.html`, `fonts/`, `images/`) and the waves JSON go inside the encrypted `.pak` (`UFS` in
+    `JRPGFramework.Build.cs`); the host's `Config/DefaultCrypto.ini` holds the key (keep a copy, never in git).
+  - `M_UIWall` needs *Used with Static Lighting* (the wall is static-lit; without it the packaged wall is grey).
+  - Windows: `bGenerateNaniteFallbackMeshes=True`.
 
 ### Part 7 — Balance: levels, HP recovery and our own score · **In progress**
 

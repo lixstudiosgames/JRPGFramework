@@ -105,9 +105,16 @@ public class JRPGFramework : ModuleRules
 		// retrato novo entra no pacote sem precisar recompilar o módulo.
 		// A pasta src/ NÃO entra — é fonte do Extras/build_webui.py, não runtime.
 		string WebUIPath = Path.Combine(ModuleDirectory, "..", "..", "Content", "UI", "WebUI");
-		RuntimeDependencies.Add(Path.Combine(WebUIPath, "shell.html"));
-		RuntimeDependencies.Add(Path.Combine(WebUIPath, "fonts", "*.ttf"));
-		RuntimeDependencies.Add(Path.Combine(WebUIPath, "images", "*.png"));
+		//
+		// UFS = dentro do .pak (e criptografado com ele), nao solto ao lado do exe: o Ultralight le pelo
+		// FUltralightUEFileSystem (UltralightRenderThread.cpp), que passa pelo pak antes do disco.
+		RuntimeDependencies.Add(Path.Combine(WebUIPath, "shell.html"), StagedFileType.UFS);
+		// "..." = a pasta inteira, com subpastas e qualquer extensao (images/battle, images/muscledome, os .webp)
+		RuntimeDependencies.Add(Path.Combine(WebUIPath, "fonts", "..."), StagedFileType.UFS);
+		RuntimeDependencies.Add(Path.Combine(WebUIPath, "images", "..."), StagedFileType.UFS);
+		// As ondas do Muscle Dome: lidas como arquivo cru (AJRPGBattleWaves::ResolveWavesFilePath), pelo mesmo motivo.
+		// No pak para ninguem editar o JSON e melhorar o ranking.
+		RuntimeDependencies.Add(Path.Combine(ModuleDirectory, "..", "..", "Content", "Data", "Waves", "*.json"), StagedFileType.UFS);
 
 		// --- CÓPIA AUTOMÁTICA DE DLLS PARA EVITAR ERRO DE CARREGAMENTO DO MÓDULO ---
 		// O Windows precisa achar as DLLs quando carrega a DLL do plugin. Copiar para as pastas de Binários garante isso.

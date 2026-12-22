@@ -15,6 +15,8 @@ THIRD_PARTY_INCLUDES_END
 #include "HAL/PlatformTime.h"
 #include "HAL/IConsoleManager.h"
 #include "Misc/Paths.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Parse.h"
 #include "Logging/LogMacros.h"
 
 // Medição da UI: 1 = uma linha por segundo no log com o custo da thread do Ultralight (Update/Render/Draw em ms,
@@ -24,6 +26,65 @@ static TAutoConsoleVariable<int32> CVarULStats(TEXT("jrpg.UL.Stats"), 0,
 
 static TSharedPtr<FUltralightGPUDriverD3D11> GGPUDriver = nullptr;
 static ultralight::RefPtr<ultralight::Renderer> GULRenderer = nullptr;
+
+// O FileSystem do Ultralight pela camada de arquivos da UE (o .pak primeiro, depois o disco): o shell, as fontes e as
+// imagens vao dentro do pak no build empacotado. O GetPlatformFileSystem do AppCore so le do disco.
+class FUltralightUEFileSystem : public ultralight::FileSystem
+{
+public:
+	explicit FUltralightUEFileSystem(const FString& InBaseDir) : BaseDir(InBaseDir) {}
+
+	virtual bool FileExists(const ultralight::String& Path) override { return FPaths::FileExists(Resolve(Path)); }
+
+	virtual ultralight::String GetFileMimeType(const ultralight::String& Path) override
+	{
+		const FString Ext = FPaths::GetExtension(Resolve(Path)).ToLower();
+		static const TMap<FString, const char*> Types = {
+			{TEXT("html"), "text/html"}, {TEXT("htm"), "text/html"}, {TEXT("js"), "application/javascript"},
+			{TEXT("css"), "text/css"}, {TEXT("json"), "application/json"}, {TEXT("png"), "image/png"},
+			{TEXT("jpg"), "image/jpeg"}, {TEXT("jpeg"), "image/jpeg"}, {TEXT("webp"), "image/webp"}, {TEXT("svg"), "image/svg+xml"},
+			{TEXT("ttf"), "font/ttf"}, {TEXT("otf"), "font/otf"}, {TEXT("woff"), "font/woff"}, {TEXT("woff2"), "font/woff2"}};
+		const char* const* Found = Types.Find(Ext);
+		return Found ? *Found : "application/unknown";
+	}
+
+	virtual ultralight::String GetFileCharset(const ultralight::String&) override { return "utf-8"; }
+
+	virtual ultralight::RefPtr<ultralight::Buffer> OpenFile(const ultralight::String& Path) override
+	{
+		TArray<uint8> Data;
+		if (!FFileHelper::LoadFileToArray(Data, *Resolve(Path), FILEREAD_Silent))
+		{
+			return nullptr;
+		}
+		return ultralight::Buffer::CreateFromCopy(Data.GetData(), Data.Num());   // copia alinhada (o icudt67l.dat exige)
+	}
+
+private:
+	// O que vem depois do file:///, com %XX decodificado (o WebCore codifica espacos da URL); relativo = ao plugin
+	FString Resolve(const ultralight::String& Path) const
+	{
+		const char* Src = Path.utf8().data();
+		TArray<ANSICHAR> Bytes;
+		for (const char* C = Src; *C; ++C)
+		{
+			if (C[0] == '%' && FChar::IsHexDigit(C[1]) && FChar::IsHexDigit(C[2]))
+			{
+				Bytes.Add((ANSICHAR)(FParse::HexDigit(C[1]) * 16 + FParse::HexDigit(C[2])));
+				C += 2;
+			}
+			else
+			{
+				Bytes.Add(*C);
+			}
+		}
+		Bytes.Add('\0');
+		const FString File = UTF8_TO_TCHAR(Bytes.GetData());
+		return FPaths::IsRelative(File) ? FPaths::Combine(BaseDir, File) : File;
+	}
+
+	FString BaseDir;
+};
 
 // FontLoader e FileSystem — criados uma unica vez (stateless, seguros de reusar)
 static ultralight::FontLoader* GFontLoader = nullptr;
@@ -160,7 +221,7 @@ uint32 FUltralightRenderThread::Run()
 		}
 		if (!GFileSystem)
 		{
-			GFileSystem = ultralight::GetPlatformFileSystem(TCHAR_TO_UTF8(*PluginDir));
+			GFileSystem = new FUltralightUEFileSystem(PluginDir);   // como o do AppCore: vive o processo todo
 			ultralight::Platform::instance().set_file_system(GFileSystem);
 		}
 

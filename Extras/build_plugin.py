@@ -176,7 +176,14 @@ def main():
             if resposta == 's':
                 print("\nCopiando arquivos...")
                 try:
+                    # A copia so sobrescreve: um .cpp apagado no repo ficava no projeto e quebrava o build do jogo.
+                    # So Source/ e limpo; Content/ pode ter assets criados direto no editor.
+                    shutil.rmtree(os.path.join(dst_folder, "Source"), ignore_errors=True)
                     for root, dirs, files in os.walk(src_folder):
+                        # Intermediate/ nao vai: os .obj do BuildPlugin (com o caminho do HostProject temporario
+                        # no simbolo do PCH) se misturavam com os do projeto e o link do jogo dava LNK2011.
+                        if root == src_folder and "Intermediate" in dirs:
+                            dirs.remove("Intermediate")
                         rel_path = os.path.relpath(root, src_folder)
                         target_dir = os.path.join(dst_folder, rel_path)
                         os.makedirs(target_dir, exist_ok=True)
