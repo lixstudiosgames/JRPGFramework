@@ -44,12 +44,13 @@ public class JRPGFramework : ModuleRules
 		PrivateDependencyModuleNames.AddRange(
 			new string[]
 			{
+				"AssetRegistry",    // achar as receitas de VFX para o preaquecimento (JRPGVFXSubsystem.cpp)
 				"Slate",
 				"SlateCore",
 				"NavigationSystem", // a party no Field: lugares ao lado do líder no navmesh
 				"EngineSettings",   // a vitória em tela dividida: o split da engine em colunas (JRPGBattleSplitView.cpp)
 				"Niagara",          // as camadas de partículas dos efeitos (JRPGVFXSubsystem.cpp)
-				"D3D11RHI"     // Para OpenSharedResource1 no side Unreal (Parte 4)
+				"D3D11RHI",    // Para OpenSharedResource1 no side Unreal (Parte 4)
 			}
 		);
 

@@ -14,6 +14,7 @@ class UMaterialInterface;
 class UJRPGBattleTransition;
 class UJRPGBattleSplitView;
 class UAudioComponent;
+struct FStreamableHandle;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnJRPGBattleSceneEvent);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnJRPGBattleSceneAssembled, AJRPGBattleArena*, Arena, const TArray<AJRPGBattlePawn*>&, Pawns);
@@ -154,6 +155,14 @@ public:
 	 * valendo — é só a tela que fica limpa.
 	 */
 	void SetDebugPromptSuppressed(bool bSuppress);
+
+	/**
+	 * Carrega em segundo plano o que uma luta com estes heróis e inimigos usa (malhas, clips, Arts, vozes, sons e receitas de VFX) e
+	 * segura na memória até a próxima chamada. Sem isto cada clip, voz e efeito era lido do disco no quadro em que tocava, e o jogo
+	 * parava. A luta chama sozinha ao começar e espera o resto com a tela toda na cor da transição; quem souber antes (o cartão do
+	 * round) chama antes, e não sobra espera.
+	 */
+	void PreloadFight(const TArray<FName>& Heroes, const TArray<FName>& Enemies);
 
 protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
@@ -398,6 +407,9 @@ private:
 
 	EPhase Phase = EPhase::Idle;
 	FTimerHandle TransitionTimer;
+
+	/** O que o PreloadFight carregou: enquanto existir, nada disso sai da memória. */
+	TSharedPtr<FStreamableHandle> FightAssets;
 
 	/** A UI de comando está de pé: o prompt de debug na tela fica escondido (ver SetDebugPromptSuppressed). */
 	bool bDebugPromptSuppressed = false;
