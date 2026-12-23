@@ -247,7 +247,15 @@ no way out of the plates: the mode is the whole build. Cancel only steps back (f
 - `JRPGMuscleDome.tally({round, hp, hpMax, rows: {round, turns, outcome}, points, total})`: after a won round. `hp` is
   the HP before the restore, `rows` the HP each line restores (the bar fills with them, capped at `hpMax`), `points` the
   round's points and `total` the running total already including them. Confirm speeds the count up.
-- `JRPGMuscleDome.courseClear({total})`: COURSE CLEAR! and the final score.
+- `JRPGMuscleDome.courseClear({total, time?, hits?, register?: {name}, note?})`: COURSE CLEAR! and the final score. With
+  `register` the name keyboard comes next (`name` already typed in); `note` (`'offline'`, `'update'`) says why the run stays local.
+  `gameOver` takes `register` and `note` too.
+- `JRPGMuscleDome.registered({status, place?, placeAll?, points?})`: the answer to `'register'`: `ok`, `review`, `queued`,
+  `rejected`, `update`, or `bad_name` / `name_taken` (back to the keyboard).
+- `JRPGMuscleDome.onlineRanks(key, {top, me} | null)`: the answer to `'ranks'`; `null` = no connection.
+- `JRPGMuscleDome.setCourses(courses)`: the balance changed (same list as in `open`). `open` also takes `online: {mode}`
+  (-1 not asked yet, 0 declined, 2 accepted; missing = no online, and no Feedback button) and `version`.
+- `JRPGMuscleDome.feedbackSent('ok' | 'offline' | 'wait')`: the answer to `'feedback'`; only `ok` clears the text.
 - `JRPGMuscleDome.gameOver({rounds, total}?)`: GAME OVER straight on the wall, no dark background; with the argument (Infinity), a board with the
   rounds cleared and the final score.
 - `JRPGMuscleDome.setSettings(settings)`: what the options hold after a `'setting'` `display` (same object as `settings` in `open`).
@@ -277,6 +285,10 @@ every one against the run's phase and refuses the rest):
 | `'tally_done'` | round | `roundCard(n + 1)`, or `courseClear()` after the last |
 | `'clear_done'` | | save the run's score, `setRanks(...)`, then `menu()` |
 | `'gameover_done'` | | `menu()` (a lost run is not ranked) |
+| `'online'` | mode (0 or 2) | save the player's choice |
+| `'feedback'` | `bug` / `idea` / `balance` / `other`, text | send it, then `feedbackSent(...)` |
+| `'register'` | name, `''` = no | send the run, then `registered(...)` |
+| `'ranks'` | `all` or a course key | `onlineRanks(...)` |
 | `'language'` | language code | save it (pass it back as `lang`) |
 | `'setting'` | name, value | `master` / `music` / `sfx` (0-100) and `quality` (0-3): apply and save. `display` (`1920x1080:0`; 0 fullscreen, 1 borderless, 2 windowed): apply, save and answer `setSettings(...)`. Only with the menu open |
 
@@ -289,7 +301,8 @@ Input: left / right / up / down, confirm, cancel, and `tab_prev` / `tab_next` on
 keyboard locally in the JS (arrows / WASD, Enter / Space, Backspace or Escape, Q / E; in the game Escape comes through
 `triggerAnimateOutAndClose`), the gamepad through `handleUIInput`. No mouse (`pointer-events: none`). Cancel goes back from
 the fighter pick to the plates (the course stays selected) and closes Rankings and Options; the hint bar shows **Back** on
-those three. The plates have no way out.
+those three. The plates have no way out. The feedback text comes from `keypress` (the finished character, with accents);
+its `keydown` must not be cancelled.
 Sounds: `Next` / `Select` / `Cancel`, plus `SFX_MD_Hit`, `SFX_MD_TallyCoin`, `SFX_MD_TallyCoinLast`, `VO_MD_Welcome`,
 `VO_MD_Round_01`..`16` (no voice past 16), `VO_MD_Fight` and `VO_MD_GameOver` in `Content/UI/SFX`. The voice lengths are
 in `VO_MS` (the JS cannot hear when a sound ends). Fonts `Anton`, `Bungee`, `Kaushan Script` (`download_fonts.py`; a

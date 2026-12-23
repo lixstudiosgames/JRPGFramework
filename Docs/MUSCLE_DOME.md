@@ -16,7 +16,7 @@ Status key: **Done** / **In progress** / **Open**.
 1. The build opens on the Muscle Dome map. **Welcome to the Muscle Dome!** slams in over black, the black fades out with
    it, and the camera is on the wall.
 2. The course plates come in (Beginner, Expert, Master, Boss, Infinity). Under them,
-   a row with **Multiplayer — Coming soon** (grey, not usable), **Rankings** and **Options** (language, graphics, resolution, display mode, volumes).
+   a row with **Multiplayer — Coming soon** (grey, not usable), **Rankings**, **Feedback / Bug** (only with a server set) and **Options** (language, graphics, resolution, display mode, volumes).
 3. After the course, the **character** is picked: Vahn, Noa or Gala. The fight is solo, like the original. The pick
    becomes the only party member, at the level set for that course.
 4. **ROUND 1 + FIGHT!** on the wall, then the cut to the Battle Arena. From round 2 on, only **ROUND X**, then the fight.
@@ -160,6 +160,11 @@ this part have not been run one by one yet.
 - **WebUI**: `EJRPGUIState::MuscleDomeOpen`, `UWebUISubsystem::CallMuscleDome` (takes the focus from `hud_only`; a screen
   that comes while the fight's UI is still closing waits and retries), and the `bridge.onmuscledome` callback
   (`OnMuscleDomeAction`).
+- **Language**: the one picked in Options, else the one of Windows, else English.
+- **Effects warm-up**: before the menu opens (about 1.3 s, even with a shorter `OpenDelay`) every VFX plays once behind the
+  wall (`UJRPGVFXSubsystem::WarmUp`), so the first one of a fight does not stutter.
+- **Fight preload**: the round card starts loading what the fight uses (`UJRPGBattleSceneSubsystem::PreloadFight`), so nothing is
+  read from disk while fighting.
 - **Its own save** (`UJRPGMuscleDomeSave`, slot `MuscleDome`, never the story's `JRPGSave_N`): the ranking and the language.
   Each ranking entry carries the points, the fights' time (`TimeMs`), the longest combo (`MaxHit`), the date, an id and
   an HMAC-SHA1 of all of them (signature `v2`; a `v1` entry no longer passes). On load an entry is dropped when its signature fails,
@@ -413,7 +418,9 @@ highlighted.
   the system clock per fight to catch it.
 - **Memory editing** (HP, damage, the total) is the real hole: anything local can be changed while the game runs, and
   the run is then signed as valid. The save signature only stops editing the file. For the online board the answer is
-  the server re-running the fights from the inputs (the battle is deterministic); see the local online plan.
+  the server: it recomputes the score from the facts of each round, refuses what the course cannot give and holds the
+  suspicious runs for a person to look at (see "Online"). Re-running the fights from the inputs (the battle is
+  deterministic) is not built.
 
 #### Infinity
 
@@ -440,6 +447,43 @@ Simulated (`--infinity --runs 400`), the round where the run ends (median, 90th 
 | Gala | 20, 25, 29 (72) | 15, 20, 25 (59) |
 
 The rules can be tuned by editing the file, with no plugin build.
+
+### Part 8 — Online: ranking, balance from the server, statistics · **In progress**
+
+The server is a separate, private project; its README holds the contract. In the plugin:
+`Private/MuscleDome/JRPGMuscleDomeOnline.{h,cpp}` (signed requests, checked answers, the pack's signature, who this PC
+is) and the "Online" block of `JRPGMuscleDome.cpp` (what is sent and when).
+
+- **Setup**, on the actor in the game's map, category *Muscle Dome | Online*: `OnlineUrl`, `OnlineVersion`, `OnlineKey`,
+  `PackPublicKey`. An empty `OnlineUrl` means no online at all: no question, no connection. The editor stays offline
+  unless `bOnlineInEditor` is on. Never put the key in the plugin.
+- **Terms**: asked once, before the first menu: a development build, some technical and usage data, **Accept** or
+  **Decline**. Declining warns (a pop-up) that the online rankings are lost; the game is then played offline. Options has
+  **Online** on / off: on shows the terms again, off shows the pop-up and stops sending; what the server already has stays. A new
+  text needs `TermsVersion` + 1 in `JRPGMuscleDome.cpp`: everybody is asked again.
+- **Feedback / Bug**: four categories and up to 500 characters (keyboard or controller), only on **Send**, also for who
+  plays offline. A bug takes the PC configuration and the diary along; the others take only the text. The server filters
+  the text again and limits how many each PC, each address and the whole day may send.
+- **Diary** (`JRPGMuscleDomeDiary.{h,cpp}`): a Shipping build has no log, so `MD_LOG` writes the mode's messages and
+  every fight's events to `Saved/MuscleDome/diary.txt` as well. The report has the end of the previous session (and says
+  if the game closed by itself) and this one, without the Windows user name. Never write keys or the player id to it.
+- **A run**: `start` opens it on the server, which gives a ticket (and draws the Infinity opponents). At the end the
+  player types a name and the game sends turns, HP, special Art, combo and time per round, never the points. With no
+  answer from the server the run is played anyway and goes only to the local ranking. A run that was opened but could
+  not be sent waits in the save and goes the next time the game opens (tickets last 7 days).
+- **Balance pack**: the waves of every course and, per fighter, the level of each round, the par and the bonus. It is
+  signed (Ed25519) by a key that is not on the server; the game checks the signature, the version and that every
+  opponent exists, and takes all of it or nothing. Order: the pack from the server, the last one downloaded, the
+  actor's `Courses`. The formula of the score and the texts still need a new build.
+- **Which PC**: an HMAC of the Windows installation id with `RankingSecret`. The Windows id itself is never sent.
+  Deleting the save keeps the same player; reinstalling Windows makes a new one; two PCs cloned from one image can be
+  the same one. Under Wine / Proton the id is a random one kept in the save instead (the prefix's id may not be unique),
+  and the statistics show the system as `Linux/Proton - Windows ...`. The game cannot stop somebody who edits it from sending another id.
+- **Testing the end of a run**: with the menu open in play, **Simular vitória** (actor's Details, *Muscle Dome | Debug*) or
+  `JRPG.MuscleDome.Win [course] [fighter]` wins the course without fighting and opens the final screen, with the real name
+  and send. Not in Shipping, not in this PC's ranking. The local test server takes it; the real one rejects it (no fight time).
+- **Names**: 3 to 12 characters, filtered in `98_md_names.js` while typing and again by the server, which decides.
+  The server's tests check that both give the same answer.
 
 ---
 
@@ -502,6 +546,9 @@ Rules the Muscle Dome CSS follows now (15–20 ms per frame on every screen):
 
 ## Decisions
 
+- 2026-12-22: the server sends the waves and the levels, so the game can be balanced without a download. Not the
+  interface nor season cards.
+- 2026-12-22: PC statistics only when the player says yes, apart from the ranking.
 - 2026-12-22: the Infinity mode takes Custom's place on the menu and works (see "Infinity" in part 7). The enemies stay the game's
   own; the fighter's level follows each enemy, with a slack that shrinks every round. A run of about 45 minutes is the target.
 - 2026-12-22: Options change the volumes and the overall graphics quality at once, and the resolution and display mode on confirm

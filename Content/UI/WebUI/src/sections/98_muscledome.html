@@ -22,6 +22,9 @@
                 <circle cx="8" cy="7" r="3.6"/><circle cx="16.5" cy="8" r="3"/>
                 <path d="M1.5 20.5c0-4.2 2.9-7 6.5-7s6.5 2.8 6.5 7z"/><path d="M15.6 20.5c0-2.4-.7-4.4-2-5.8.9-.6 1.9-.9 2.9-.9 3 0 5.5 2.4 5.5 6.7z"/>
             </symbol>
+            <symbol id="md-i-msg" viewBox="0 0 24 24">
+                <path fill-rule="evenodd" d="M2 3h20v14H11l-6 5v-5H2zM10.7 5.5v5.2h2.6V5.5zm0 6.6v2.4h2.6v-2.4z"/>
+            </symbol>
             <symbol id="md-i-cup" viewBox="0 0 24 24">
                 <path d="M6 2h12v2h3.5v2.5c0 3-2 5.2-4.8 5.6-.9 1.9-2.5 3.1-3.7 3.4V18h3.5v2.5h1v2H6.5v-2h1V18H11v-2.5c-1.2-.3-2.8-1.5-3.7-3.4C4.5 11.7 2.5 9.5 2.5 6.5V4H6zm-1.4 4v.5c0 1.6.9 2.9 2.1 3.4C6.3 8.8 6.1 7.5 6 6zm14.8 0H18c-.1 1.5-.3 2.8-.7 3.9 1.2-.5 2.1-1.8 2.1-3.4z"/>
             </symbol>
@@ -68,7 +71,7 @@
             <div id="md-course" class="md-screen">
                 <div id="md-tag" class="md-line md-slam"><span class="md-fx"></span></div>
                 <div id="md-plates"></div>
-                <!-- Linha de baixo: Multiplayer (em breve, nunca escolhível), Rankings e Options -->
+                <!-- Linha de baixo: Multiplayer (em breve, nunca escolhível), Rankings, Feedback (com servidor) e Options -->
                 <div id="md-row"></div>
                 <div id="md-version" class="md-foot"></div>
                 <div id="md-credit" class="md-foot">LixStudiosGames</div>
@@ -101,7 +104,7 @@
                 <div id="md-over-board" class="md-board"></div>
             </div>
 
-            <!-- Ranking local: uma aba geral (todos os cursos) e uma por curso -->
+            <!-- Ranking (o online ou o deste PC): uma aba geral (todos os cursos) e uma por curso -->
             <div id="md-ranks" class="md-screen">
                 <div id="md-ranks-tag" class="md-line md-slam"><span class="md-fx"></span></div>
                 <div id="md-tabs"></div>
@@ -112,6 +115,42 @@
                 <div id="md-options-tag" class="md-line md-slam"><span class="md-fx"></span></div>
                 <div id="md-options-board" class="md-board"></div>
             </div>
+
+            <!-- O ranking online: o consentimento (uma vez), o teclado do nome e a tela final com a posição -->
+            <div id="md-consent" class="md-screen">
+                <div id="md-consent-tag" class="md-line md-slam"><span class="md-fx"></span></div>
+                <div id="md-consent-board" class="md-board"></div>
+            </div>
+
+            <div id="md-name" class="md-screen">
+                <div id="md-name-tag" class="md-line md-slam"><span class="md-fx"></span></div>
+                <div id="md-name-board" class="md-board">
+                    <div id="md-name-slots"></div>
+                    <div id="md-name-msg"></div>
+                    <div id="md-name-pc" class="md-pc-hint"></div>
+                    <div id="md-keys" class="md-keys"></div>
+                </div>
+            </div>
+
+            <div id="md-result" class="md-screen">
+                <div id="md-result-tag" class="md-line md-slam"><span class="md-fx"></span></div>
+                <div id="md-result-board" class="md-board"></div>
+            </div>
+
+            <!-- O formulário de feedback / bug: a categoria, o texto e o teclado -->
+            <div id="md-feedback" class="md-screen">
+                <div id="md-feedback-tag" class="md-line md-slam"><span class="md-fx"></span></div>
+                <div id="md-feedback-board" class="md-board">
+                    <div id="md-fb-kinds"></div>
+                    <div id="md-fb-text"><span></span></div>
+                    <div id="md-fb-msg"></div>
+                    <div id="md-fb-pc" class="md-pc-hint"></div>
+                    <div id="md-fb-keys" class="md-keys"></div>
+                </div>
+            </div>
+
+            <!-- Uma pergunta por cima da tela (sim / não) -->
+            <div id="md-popup"><div id="md-popup-board" class="md-board"></div></div>
 
             <!-- Dica do rodapé, comum a todas as telas que esperam o jogador -->
             <div id="md-hint"></div>

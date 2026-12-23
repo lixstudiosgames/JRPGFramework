@@ -51,8 +51,11 @@ public class JRPGFramework : ModuleRules
 				"EngineSettings",   // a vitória em tela dividida: o split da engine em colunas (JRPGBattleSplitView.cpp)
 				"Niagara",          // as camadas de partículas dos efeitos (JRPGVFXSubsystem.cpp)
 				"D3D11RHI",    // Para OpenSharedResource1 no side Unreal (Parte 4)
+				"HTTP"              // o ranking online do Muscle Dome (JRPGMuscleDomeOnline.cpp)
 			}
 		);
+		// A assinatura dos pedidos (HMAC-SHA256) e a do balanceamento (Ed25519): JRPGMuscleDomeOnline.cpp
+		AddEngineThirdPartyPrivateStaticDependencies(Target, "OpenSSL");
 
 		// --- Libs de sistema D3D11/DXGI (usadas pelo GPUDriver customizado) ---
 		PublicSystemLibraries.AddRange(new string[]

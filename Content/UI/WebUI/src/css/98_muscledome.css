@@ -333,10 +333,10 @@
 #md-hint .md-u { transform: rotate(-90deg); }
 #md-hint .md-d { transform: rotate(90deg); }
 
-/* O rodapé do menu, na altura da dica: a versão à esquerda e o estúdio à direita */
+/* O rodapé do menu, na altura da dica: a versão à esquerda e o estúdio à direita, longe das bordas (há objetos do mapa na frente) */
 .md-foot { position: absolute; bottom: 13px; font: 11px/16px var(--md-num); letter-spacing: 1px; color: #b9b2a8; text-shadow: 1px 1px 0 #000; }
-#md-version { left: 26px; }
-#md-credit { right: 26px; }
+#md-version { left: 110px; }
+#md-credit { right: 130px; }
 
 /* ---------- ROUND n / FIGHT! ---------- */
 #md-round-word { top: 80px; font-size: 70px; line-height: 100px; letter-spacing: 4px; }
@@ -374,6 +374,7 @@
         var(--md-speck) 0 0 / 160px, var(--md-scratch) 0 0 / 200px, var(--md-rust) 60px 0 / 240px,
         linear-gradient(#a59f97, #6a655f 55%, #4e4944);
 }
+#md-row.md-four .md-bar { width: 188px; margin: 0 6px; padding: 0 10px; font-size: 14px; }
 .md-bar svg { flex: none; width: 18px; height: 18px; margin-right: 8px; fill: currentColor; }
 .md-bar.md-in { opacity: 1; animation: md-mount 0.22s cubic-bezier(.55, 0, 1, .45); }
 .md-bar.md-sel {
@@ -523,8 +524,8 @@
 #md-tally-board { top: 146px; }
 
 /* ---------- Curso completo ---------- */
-#md-score-tag { top: 60px; font-size: 100px; line-height: 140px; }
-#md-score-board { top: 250px; width: 460px; }
+#md-score-tag { top: 34px; font-size: 100px; line-height: 140px; }
+#md-score-board { top: 206px; width: 460px; }
 .md-tl.md-final { flex-direction: column; align-items: center; }
 .md-tl.md-final .md-lbl { font-size: 26px; }
 .md-tl.md-final .md-val { font-size: 52px; line-height: 70px; color: var(--md-pick); }
@@ -648,11 +649,11 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    height: 32px;
+    height: 29px;              /* 9 linhas acima da dica */
     padding: 0 18px;
     border-radius: 6px;
 }
-.md-opt .md-lbl { font-size: 18px; line-height: 32px; }
+.md-opt .md-lbl { font-size: 18px; line-height: 29px; }
 /* Contorno por dentro: o Ultralight pinta a sombra de fora por baixo de um fundo translúcido (a linha ficava toda laranja) */
 .md-opt.md-sel { background-color: rgba(0, 0, 0, 0.3); box-shadow: inset 0 0 0 3px var(--md-pick); }
 .md-opt.md-opt-back { justify-content: center; }
@@ -664,3 +665,91 @@
 .md-opt.md-fixed .md-pickv { color: #9a948c; }
 .md-opt.md-fixed .md-pickv svg { opacity: 0; }
 .md-opt .md-pickv .md-l { transform: rotate(180deg); }
+
+/* ---------- Ranking online: consentimento, nome e tela final ---------- */
+.md-board p { margin: 0 0 10px; font: 14px/20px var(--md-text); color: #ddd5ca; text-shadow: 0 2px 0 var(--md-ink); }
+#md-score-board p, #md-over-board p, #md-result-board p { margin: 8px 0 0; text-align: center; }
+#md-consent-tag { top: 14px; font-size: 72px; line-height: 100px; }
+#md-consent-board { top: 124px; width: 640px; padding: 22px 34px; }
+
+#md-name-tag { top: 8px; font-size: 60px; line-height: 84px; }
+#md-name-board { top: 98px; width: 600px; padding: 18px 30px; }
+#md-name-slots { display: flex; justify-content: center; }
+.md-slot {
+    width: 34px;
+    height: 38px;
+    margin: 0 3px;
+    text-align: center;
+    font: 24px/38px var(--md-text);
+    color: var(--md-pick);
+    text-shadow: 2px 2px 0 var(--md-ink);
+    border-radius: 4px;
+    box-shadow: inset 0 0 0 2px #0d0a08;
+    background: rgba(0, 0, 0, 0.35);
+}
+.md-slot.md-cur { box-shadow: inset 0 0 0 2px var(--md-pick); }
+#md-name-msg { height: 28px; text-align: center; font: 13px/28px var(--md-text); color: #c9c1b6; text-shadow: 0 2px 0 var(--md-ink); }
+#md-name-msg.md-warn { color: #ffb070; }
+.md-pc-hint { height: 24px; text-align: center; font: 13px/22px var(--md-text); color: var(--md-pick); text-shadow: 0 2px 0 var(--md-ink); }
+.md-keys > div { display: flex; justify-content: center; }
+.md-key {
+    width: 46px;
+    height: 34px;
+    margin: 2px 3px;
+    text-align: center;
+    font: 19px/34px var(--md-text);
+    color: #ddd5ca;
+    text-shadow: 0 2px 0 var(--md-ink);
+    border-radius: 5px;
+    box-shadow: inset 0 0 0 2px #0d0a08;
+    background: linear-gradient(#5f5a54, #2f2b28);
+}
+.md-key.md-space { width: 98px; }
+.md-key.md-space, .md-key.md-wide { font-size: 14px; text-transform: uppercase; }
+.md-key.md-wide { width: 126px; }
+.md-key.md-sel { color: #fff; box-shadow: inset 0 0 0 3px var(--md-pick); }
+
+/* ---------- Feedback / bug ---------- */
+#md-feedback-tag { top: 0; font-size: 50px; line-height: 70px; }
+#md-feedback-board { top: 74px; width: 640px; padding: 12px 26px; }
+#md-fb-kinds { display: flex; justify-content: center; }
+#md-fb-kinds span {
+    padding: 0 16px;
+    margin: 0 4px;
+    font: 15px/28px var(--md-text);
+    color: #a59d92;
+    text-shadow: 0 2px 0 var(--md-ink);
+    border-radius: 5px;
+}
+#md-fb-kinds span.md-on { color: var(--md-pick); background: rgba(0, 0, 0, 0.35); }
+#md-fb-kinds.md-sel span.md-on { box-shadow: inset 0 0 0 3px var(--md-pick); }
+/* Cheio (md-full), o texto encosta embaixo: a última linha fica sempre à vista */
+#md-fb-text {
+    display: flex;
+    align-items: flex-start;
+    height: 98px;
+    margin: 6px 0 0;
+    padding: 5px 12px;
+    overflow: hidden;
+    box-sizing: border-box;
+    border-radius: 5px;
+    box-shadow: inset 0 0 0 2px #0d0a08;
+    background: rgba(0, 0, 0, 0.45);
+}
+#md-fb-text span { width: 100%; font: 14px/18px Arial, sans-serif; color: #f3ede4; word-wrap: break-word; white-space: pre-wrap; }
+#md-fb-text.md-full { align-items: flex-end; }
+#md-fb-text.md-empty span { color: #a59d92; }
+#md-fb-msg { height: 22px; text-align: center; font: 12px/22px var(--md-text); color: #c9c1b6; text-shadow: 0 2px 0 var(--md-ink); }
+#md-fb-msg.md-warn { color: #ffb070; }
+#md-fb-keys .md-key { height: 29px; margin: 1px 3px; line-height: 29px; font-size: 17px; }
+#md-fb-keys .md-key.md-wide { width: 101px; font-size: 13px; }
+
+/* ---------- Pergunta por cima da tela ---------- */
+#md-popup { display: none; position: absolute; left: -400px; right: -400px; top: 0; bottom: 0; background: rgba(10, 7, 5, 0.72); }
+#md-popup.md-on { display: block; }
+#md-popup-board { top: 150px; width: 520px; padding: 24px 34px; }
+#md-popup-board p { text-align: center; font-size: 16px; line-height: 24px; margin-bottom: 14px; }
+
+#md-result-tag { top: 60px; font-size: 84px; line-height: 118px; }
+#md-result-board { top: 210px; width: 520px; }
+.md-who { text-align: center; font: 34px/48px var(--md-text); color: #f3ede4; text-shadow: 0 3px 0 var(--md-ink); }

@@ -148,7 +148,8 @@ JRPGFramework/
 │   │   ├── MuscleDome/ 🟡                       ← THE STANDALONE MUSCLE DOME MODE (Docs/MUSCLE_DOME.md; not built yet)
 │   │   │   ├── JRPGMuscleDome.h 🟡              ← AJRPGMuscleDome: the courses, the run (menu → fighter → round card →
 │   │   │   │                                       fight → tally), the fighter's level and bonus, the ranking
-│   │   │   └── JRPGMuscleDomeSave.h 🟡          ← UJRPGMuscleDomeSave: its own slot ("MuscleDome"), signed ranking + language
+│   │   │   └── JRPGMuscleDomeSave.h 🟡          ← UJRPGMuscleDomeSave: its own slot ("MuscleDome"), signed ranking, language,
+│   │   │                                           online choice, queue and last balance pack
 │   │   │
 │   │   ├── Arts/ ✅                             ← Phase 6; played in a fight with Phase 5
 │   │   │   ├── ArtsData.h ✅                    ← FJRPGArtData (DT_Arts row: buttons, AP gain/cost,
@@ -260,7 +261,7 @@ JRPGFramework/
 │       │                      Ultralight SDK headers never appear under Public/
 │       ├── Party/ ✅       (PartySubsystem.cpp ✅)
 │       ├── Status/ ✅      (StatusSubsystem.cpp ✅)
-│       ├── MuscleDome/ 🟡  (JRPGMuscleDome.cpp 🟡, JRPGMuscleDomeSave.cpp 🟡)
+│       ├── MuscleDome/ 🟡  (JRPGMuscleDome.cpp 🟡, JRPGMuscleDomeSave.cpp 🟡, JRPGMuscleDomeOnline.{h,cpp} 🟡 ranking server client, JRPGMuscleDomeDiary.{h,cpp} 🟡 bug report log)
 │       ├── Arts/ ✅        (ArtsSubsystem.cpp ✅, JRPGArtsRules.cpp ✅, JRPGArtsValidator.cpp ✅,
 │       │                    JRPGArtSequence.cpp ✅, JRPGArtTester.cpp ✅)
 │       ├── Tests/ ✅       (JRPGArtsTests.cpp ✅ — the JRPG.Arts.* automation tests, no map;

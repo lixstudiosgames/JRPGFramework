@@ -11,21 +11,29 @@
 //                 bonus: o reforço em %, número ou {vahn: 80, noa: 95, gala: 65} por lutador: o selo da placa do lutador
 //       fighters: [{key, name?}] (padrão Vahn, Noa, Gala; a foto é images/<key>.png)
 //       lang:     código do idioma salvo ('en', 'pt'...); intro: false = direto nas placas, sem o Welcome
-//       ranks:    [{course, fighter, points, time?, hits?, rounds?, name?, mine?}] (course e fighter são keys; time = ms das lutas
-//                 somadas, hits = a maior combo, name = o nome do jogador, até 12 caracteres, no online; mine = é do
-//                 jogador, destacada; rounds = os vencidos, só no Infinity; dos cursos, só os completos); o painel ordena (pontos, depois menos tempo) e mostra até 100
-//       me:       (online) a melhor corrida do jogador por aba, com a posição: {all: {place, ...linha}, beginner: ...};
-//                 a aba sem entrada mostra "ainda não pontuou". Sem me (o local), o quadro não tem rodapé
+//       ranks:    o ranking deste PC: [{course, fighter, points, time?, hits?, rounds?, name?}] (course e fighter são keys; time = ms das
+//                 lutas somadas, hits = a maior combo; rounds = os vencidos, só no Infinity; dos cursos, só os completos); o painel
+//                 ordena (pontos, depois menos tempo) e mostra até 100
+//       online:   {mode} o ranking online: -1 = ainda não perguntou (os termos abrem antes das placas), 0 = desligado,
+//                 2 = aceitou (1 = só o ranking, de uma versão de teste)
+//       version:  a versão no rodapé
 //       settings: {quality: 0-3 (-1 = personalizada), res: '1920x1080', resList, desktop, mode: 0 cheia / 1 janela cheia / 2 janela,
 //                 master, music, sfx: 0-100}: as opções como estão agora
 //       Nomes sem 'name' vêm do arquivo de idioma (course_<key>, fighter_<key>).
 //   JRPGMuscleDome.roundCard(n)          ROUND n (+ FIGHT! só no round 1)
 //   JRPGMuscleDome.tally({round, hp, hpMax, rows: {round, turns, outcome}, points, total})
 //       hp = HP antes da recuperação; rows = HP recuperado por linha (no Infinity só {recovery}); points = do round; total = já somado
-//   JRPGMuscleDome.courseClear({total})  ·   JRPGMuscleDome.gameOver({rounds, total}?)   (com o placar no Infinity)
+//   JRPGMuscleDome.courseClear({total, time?, hits?, register?, note?})  ·   JRPGMuscleDome.gameOver({rounds, total, register?, note?}?)
+//       (com o placar no Infinity). register = {name}: depois do placar vem o teclado do nome, já com esse; note = 'offline':
+//       a corrida começou sem o servidor e fica só no ranking deste PC
+//   JRPGMuscleDome.registered({status, place?, placeAll?, points?})  a resposta ao 'register': ok, review (espera aprovação), queued
+//       (sem conexão, vai depois), rejected, update (versão velha), ou bad_name / name_taken (volta ao teclado)
+//   JRPGMuscleDome.onlineRanks(aba, {top, me} | null)  a resposta ao 'ranks': as linhas já em ordem, com name e mine (é do jogador);
+//       me = a melhor dele nesta aba, com place. null = sem conexão
+//   JRPGMuscleDome.setCourses(courses)   chegou um balanceamento novo: os cursos de novo, no formato do open
 //   JRPGMuscleDome.setSettings(settings) as opções que ficaram valendo, depois de um 'setting' display
 //   JRPGMuscleDome.menu()                volta às placas (com a batida do título), sem o Welcome
-//   JRPGMuscleDome.setRanks(ranks, me?)  troca a lista do ranking (antes do menu(), depois de uma corrida)
+//   JRPGMuscleDome.setRanks(ranks)       troca o ranking deste PC (antes do menu(), depois de uma corrida)
 //   JRPGMuscleDome.close()   ·   JRPGMuscleDome.preview({lose}) (teste no navegador; lose = perde nesse round)
 // JS → C++   bridge.onmuscledome(action, a, b)
 //   'start', curso, lutador     os índices escolhidos: monte o grupo e chame roundCard(1)
@@ -33,11 +41,15 @@
 //   'tally_done', n             chame roundCard(n + 1) ou courseClear()
 //   'clear_done' · 'gameover_done'   chame menu()
 //   'menu_shown'                as placas entraram: a música do menu
+//   'online', modo              a resposta do consentimento, ou a troca nas opções (0, 1 ou 2)
+//   'register', nome            mande a corrida que acabou com este nome e chame registered(); '' = ele não quis
+//   'feedback', tipo, texto    ('bug', 'idea', 'balance', 'other') envie e responda com feedbackSent('ok' | 'offline' | 'wait')
+//   'ranks', aba                ('all' ou a key do curso) peça ao servidor e chame onlineRanks()
 //   'language', código          o jogador trocou o idioma nas opções: salvar
 //   'setting', nome, valor      master / music / sfx 0-100 e quality 0-3 (na hora); display 'LxA:modo' (no confirmar)
 //
-// Ranking: por enquanto só local (o jogador e seus lutadores); quando houver multiplayer, online. Aba Geral primeiro
-// (todos os cursos, mais pontos no topo), depois uma por curso; a do Infinity mostra o round.
+// Ranking: o online e o deste PC (Y / R troca). Aba Geral primeiro (todos os cursos, mais pontos no topo), depois uma por
+// curso; a do Infinity mostra o round.
 //
 // Entrada: só pelas ações semânticas do handleUIInput (o C++ traduz teclado e controle, com os remaps).
 // Textos: src/lang/muscledome.<código>.js, um arquivo por idioma. Sons: Next / Select / Cancel e os SFX/VO_MD_*.
@@ -81,10 +93,13 @@ window.JRPGMuscleDome = (function () {
     const PREVIEW_MULT = { beginner: 1, expert: 2, master: 4, boss: 8, infinity: 4 };
     const PREVIEW_SETTINGS = { quality: 3, res: '1920x1080', resList: ['1280x720', '1600x900', '1920x1080', '2560x1440'], desktop: '2560x1440',
         mode: 1, master: 100, music: 80, sfx: 100 };
-    const VERSION = '1.0.0';   // o rodapé do menu
-    const ROW_ITEMS = [{ id: 'multiplayer', off: true }, { id: 'rankings' }, { id: 'options' }];
+    let version = '1.0.0';   // o rodapé do menu
+    const ALL_ROW_ITEMS = [{ id: 'multiplayer', icon: 'md-i-duo', off: true }, { id: 'rankings', icon: 'md-i-cup' },
+        { id: 'feedback', icon: 'md-i-msg' }, { id: 'options', icon: 'md-i-gear' }];
+    let ROW_ITEMS = ALL_ROW_ITEMS;
     const RANK_ROWS = 8;     // linhas visíveis no quadro; cima / baixo rolam uma, LB / RB (Q / E) uma página
-    const OPTIONS = ['language', 'quality', 'resolution', 'display', 'master', 'music', 'sfx', 'back'];
+    let OPTIONS = [];
+    const ALL_OPTIONS = ['language', 'quality', 'resolution', 'display', 'master', 'music', 'sfx', 'online', 'back'];
     const BORDERLESS = 1;    // a janela cheia usa sempre a resolução da área de trabalho
     const RANK_LIMIT = 100;  // o quadro para aqui (o online manda o top 100; o resto vê a própria linha no rodapé)
 
@@ -93,7 +108,7 @@ window.JRPGMuscleDome = (function () {
     const shaker = document.getElementById('md-shake');
     const el = (id) => document.getElementById(id);
     const screens = {};
-    ['intro', 'course', 'fighter', 'round', 'tally', 'score', 'over', 'ranks', 'options'].forEach((k) => (screens[k] = el('md-' + k)));
+    ['intro', 'course', 'fighter', 'round', 'tally', 'score', 'over', 'ranks', 'options', 'consent', 'name', 'result', 'feedback'].forEach((k) => (screens[k] = el('md-' + k)));
 
     let courses = [];
     let fighters = [];
@@ -104,11 +119,13 @@ window.JRPGMuscleDome = (function () {
     let settings = Object.assign({}, PREVIEW_SETTINGS);
     let picked = { res: '', mode: 0 };   // a resolução e a tela escolhidas; só valem no confirmar
     let ranks = [];
-    let rankMe = null;   // {all|curso: linha com place} no online; null no local (sem rodapé)
+    let onlineMode = null;   // null = o jogo não tem servidor; -1 = não perguntou; 0 offline, 1 ranking, 2 ranking e estatísticas
+    let boards = {};         // {all|curso: {top, me}} do servidor; null = não veio; sem a chave = carregando
+    let localRanks = false;  // a tela do ranking mostra o deste PC, com o online ligado
     let rtabs = [], rtab = 0, rtop = 0;
     let sel = 0, rowSel = 1, fsel = 0, osel = 0;
     let focus = 'plates';  // na tela de cursos: 'plates' | 'row'
-    // 'closed' | 'busy' (animação, sem input) | 'pick' | 'fighter' | 'ranks' | 'options' | 'tally' (confirm acelera)
+    // 'closed' | 'busy' (animação, sem input) | 'pick' | 'fighter' | 'ranks' | 'options' | 'consent' | 'popup' | 'name' | 'feedback' | 'tally' (confirm acelera)
     let phase = 'closed';
     let run = 0;           // cada sequência nova invalida as assíncronas em andamento
     let fast = false;      // confirm durante a contagem: termina na hora
@@ -863,16 +880,16 @@ window.JRPGMuscleDome = (function () {
         });
 
         const row = el('md-row');
-        row.innerHTML =
-            `<div class="md-bar md-off">${icon('md-i-duo')}<span class="md-bar-name"></span><span class="md-soon"></span></div>` +
-            `<div class="md-bar">${icon('md-i-cup')}<span class="md-bar-name"></span></div>` +
-            `<div class="md-bar">${icon('md-i-gear')}<span class="md-bar-name"></span></div>`;
+        ROW_ITEMS = ALL_ROW_ITEMS.filter((it) => it.id !== 'feedback' || onlineMode !== null);
+        row.classList.toggle('md-four', ROW_ITEMS.length > 3);
+        row.innerHTML = ROW_ITEMS.map((it) =>
+            `<div class="md-bar${it.off ? ' md-off' : ''}">${icon(it.icon)}<span class="md-bar-name"></span>${it.off ? '<span class="md-soon"></span>' : ''}</div>`).join('');
         bars = Array.from(row.children);
-        bars[0].querySelector('.md-bar-name').textContent = T('multiplayer');
-        bars[0].querySelector('.md-soon').textContent = T('coming_soon');
-        bars[1].querySelector('.md-bar-name').textContent = T('rankings');
-        bars[2].querySelector('.md-bar-name').textContent = T('options');
-        el('md-version').textContent = T('version', { v: VERSION });
+        bars.forEach((b, i) => {
+            b.querySelector('.md-bar-name').textContent = T(ROW_ITEMS[i].id);
+            if (ROW_ITEMS[i].off) b.querySelector('.md-soon').textContent = T('coming_soon');
+        });
+        el('md-version').textContent = T('version', { v: version });
     }
 
     function renderCourseSel() {
@@ -958,6 +975,7 @@ window.JRPGMuscleDome = (function () {
             } else {
                 if (action === 'confirm' && ROW_ITEMS[rowSel].id === 'options') openOptions();
                 else if (action === 'confirm' && ROW_ITEMS[rowSel].id === 'rankings') openRanks();
+                else if (action === 'confirm' && ROW_ITEMS[rowSel].id === 'feedback') openFeedback();
                 return;
             }
         }
@@ -1074,8 +1092,12 @@ window.JRPGMuscleDome = (function () {
     }
 
     // A aba Geral junta todos os cursos
+    const onlineRanks = () => onlineMode > 0 && !localRanks;
+    const boardKey = () => rtabs[rtab].key || 'all';
+
     function rankList() {
         const key = rtabs[rtab].key;
+        if (onlineRanks()) return (boards[boardKey()] || { top: [] }).top;
         const counts = (r) => courses.some((c) => c.key === r.course);
         // Desempate: menos tempo; sem tempo vai depois; o resto fica na ordem recebida (a mais antiga primeiro)
         const t = (r) => (r.time > 0 ? r.time : Infinity);
@@ -1089,7 +1111,7 @@ window.JRPGMuscleDome = (function () {
     // As colunas de uma linha (da lista ou do rodapé)
     function rankCells(row, r, n, general, endless) {
         row.appendChild(span('md-rk-n', String(n)));
-        // O nome do jogador (o online manda; o local ainda não pede): até 12 caracteres, sem nome um traço
+        // O nome do jogador (só no online): até 12 caracteres, sem nome um traço
         const name = String(r.name || '').slice(0, 12);
         row.appendChild(span('md-rk-name' + (name ? '' : ' md-rk-none'), name || '-'));
         row.appendChild(span('md-rk-who', T('fighter_' + r.fighter)));
@@ -1146,12 +1168,13 @@ window.JRPGMuscleDome = (function () {
         const list = rankList();
         const board = el('md-ranks-board');
         board.classList.toggle('md-general', general);
-        board.classList.toggle('md-has-me', !!rankMe);
+        const online = onlineRanks(), answer = online ? boards[boardKey()] : null;
+        board.classList.toggle('md-has-me', !!answer);
         board.innerHTML = '';
         // O rodapé (online): a melhor corrida do jogador nesta aba, fixa, com a posição que o servidor calculou
         const footer = () => {
-            if (!rankMe) return;
-            const me = rankMe[rtabs[rtab].key || 'all'];
+            if (!answer) return;
+            const me = answer.me;
             const foot = document.createElement('div');
             foot.className = 'md-rk md-rk-me';
             if (me) rankCells(foot, me, me.place > 0 ? me.place : '-', general, endless);
@@ -1159,7 +1182,7 @@ window.JRPGMuscleDome = (function () {
             board.appendChild(foot);
         };
         if (!list.length) {
-            board.appendChild(span('md-rk-empty', T('ranks_empty')));
+            board.appendChild(span('md-rk-empty', T(!online ? 'ranks_empty' : answer ? 'ranks_empty_online' : answer === null ? 'ranks_offline' : 'ranks_loading')));
             footer();
             return list;
         }
@@ -1187,10 +1210,23 @@ window.JRPGMuscleDome = (function () {
 
     // Com mais de uma página: LB / RB (Q / E) pulam uma página e o canto diz quais linhas estão à vista
     function ranksHint(list) {
-        if (list.length <= RANK_ROWS) return setHint('lr', 'hint_browse', true);
+        const swap = onlineMode > 0 ? `<span class="md-page"><i>Y</i><i>R</i> ${T(localRanks ? 'hint_see_online' : 'hint_see_local')}</span>` : '';
+        if (list.length <= RANK_ROWS) return setHint('lr', 'hint_browse', true, swap);
         const last = Math.min(rtop + RANK_ROWS, list.length);
-        setHint('lrud', 'hint_browse', true,
+        setHint('lrud', 'hint_browse', true, swap +
             `<span class="md-page"><i>LB</i><i>RB</i> ${T('hint_page')} <b>${rtop + 1}–${last} / ${list.length}</b></span>`);
+    }
+
+    // Mostra a aba, pedindo ao servidor se ela ainda não veio. A que falhou é pedida de novo na próxima visita
+    function showTab() {
+        rtop = 0;
+        if (onlineRanks() && !boards[boardKey()]) {
+            delete boards[boardKey()];
+            send('ranks', boardKey());
+        }
+        const list = renderRanks();
+        if (phase === 'ranks') ranksHint(list);
+        return list;
     }
 
     async function openRanks() {
@@ -1202,8 +1238,9 @@ window.JRPGMuscleDome = (function () {
         setFx(el('md-ranks-tag'), T('rankings'));
         rtabs = rankTabs();
         rtab = 0;
-        rtop = 0;
-        const list = renderRanks();
+        boards = {};
+        localRanks = false;
+        showTab();
         el('md-tabs').classList.remove('md-in');
         el('md-ranks-board').classList.remove('md-in');
         await cut('ranks', 250);
@@ -1213,8 +1250,9 @@ window.JRPGMuscleDome = (function () {
         restart(el('md-ranks-board'), 'md-in');
         await wait(250);
         if (myRun !== run) return;
-        ranksHint(list);
         phase = 'ranks';
+        // O servidor pode ter respondido com a tela ainda abrindo: desenha o que já chegou (senão ficava no "Carregando")
+        ranksHint(renderRanks());
     }
 
     function ranksInput(action) {
@@ -1224,8 +1262,11 @@ window.JRPGMuscleDome = (function () {
         if (action === 'left' || action === 'right') {
             const dir = action === 'left' ? -1 : 1;
             rtab = (rtab + dir + rtabs.length) % rtabs.length;
-            rtop = 0;
-            ranksHint(renderRanks());
+            showTab();
+            playSound('Next');
+        } else if (action === 'list' && onlineMode > 0) {
+            localRanks = !localRanks;
+            showTab();
             playSound('Next');
         } else if (action === 'up' || action === 'down' || action === 'page_prev' || action === 'page_next') {
             const max = Math.max(0, rankList().length - RANK_ROWS);
@@ -1243,6 +1284,7 @@ window.JRPGMuscleDome = (function () {
 
     // ---------- Opções ----------
     function buildOptions() {
+        OPTIONS = ALL_OPTIONS.filter((id) => id !== 'online' || onlineMode !== null);
         el('md-options-board').innerHTML = OPTIONS.map((id) => (id === 'back'
             ? '<div class="md-opt md-opt-back"><span class="md-lbl"></span></div>'
             : `<div class="md-opt"><span class="md-lbl"></span>` +
@@ -1261,6 +1303,7 @@ window.JRPGMuscleDome = (function () {
         if (id === 'quality') return T('quality_' + (settings.quality >= 0 && settings.quality <= 4 ? settings.quality : 'custom'));
         if (id === 'resolution') return displayRes().replace('x', ' x ');
         if (id === 'display') return T('display_' + picked.mode);
+        if (id === 'online') return T(onlineMode > 0 ? 'online_on' : 'online_off');
         return settings[id] + '%';
     }
 
@@ -1312,7 +1355,7 @@ window.JRPGMuscleDome = (function () {
         return true;
     }
 
-    async function openOptions() {
+    async function openOptions(startAt) {
         const myRun = ++run;
         phase = 'busy';
         setHint('', null);
@@ -1325,7 +1368,7 @@ window.JRPGMuscleDome = (function () {
         restart(el('md-options-board'), 'md-in');
         await wait(250);
         if (myRun !== run) return;
-        osel = 0;
+        osel = Math.max(0, OPTIONS.indexOf(startAt));
         renderOptionSel();
         phase = 'options';
     }
@@ -1335,6 +1378,8 @@ window.JRPGMuscleDome = (function () {
             osel = (osel + (action === 'up' ? -1 : 1) + optRows.length) % optRows.length;
             renderOptionSel();
             playSound('Next');
+        } else if (OPTIONS[osel] === 'online' && (action === 'left' || action === 'right' || action === 'confirm')) {
+            toggleOnline();
         } else if (action === 'left' || action === 'right') {
             if (!stepOption(OPTIONS[osel], action === 'left' ? -1 : 1)) return;
             optionTexts();
@@ -1351,6 +1396,397 @@ window.JRPGMuscleDome = (function () {
             playSound('Select');
             send('setting', 'display', `${displayRes()}:${picked.mode}`);
         }
+    }
+
+    // ---------- Pergunta por cima da tela: resolve true no sim. O não já vem escolhido ----------
+    let popDone = null, popSel = 1;
+
+    function renderPopup() {
+        Array.from(el('md-popup-board').querySelectorAll('.md-opt')).forEach((r, i) => r.classList.toggle('md-sel', i === popSel));
+    }
+
+    const optionLine = '<div class="md-opt md-opt-back"><span class="md-lbl"></span></div>';
+
+    function ask(text, yes, no) {
+        const before = phase, board = el('md-popup-board');
+        board.innerHTML = '<p></p>' + optionLine + optionLine;
+        board.firstChild.textContent = T(text);
+        board.querySelectorAll('.md-lbl').forEach((n, i) => (n.textContent = T(i ? no : yes)));
+        popSel = 1;
+        renderPopup();
+        el('md-popup').classList.add('md-on');
+        restart(board, 'md-in');
+        phase = 'popup';
+        return new Promise((resolve) => (popDone = (answer) => {
+            el('md-popup').classList.remove('md-on');
+            phase = before;
+            resolve(answer);
+        }));
+    }
+
+    function popupInput(action) {
+        if (action === 'up' || action === 'down') {
+            popSel = 1 - popSel;
+            renderPopup();
+            playSound('Next');
+        } else if (action === 'confirm' || action === 'cancel') {
+            const yes = action === 'confirm' && popSel === 0;
+            playSound(yes ? 'Select' : 'Cancel');
+            popDone(yes);
+        }
+    }
+
+    // ---------- Os termos do online: antes das placas (uma vez) ou ao ligar nas opções ----------
+    let csel = 0, termsDone = null, termsFromOptions = false;
+
+    function renderTerms() {
+        Array.from(el('md-consent-board').querySelectorAll('.md-opt')).forEach((r, i) => r.classList.toggle('md-sel', i === csel));
+    }
+
+    // Resolve depois da resposta, já com o onlineMode certo e o C++ avisado
+    async function askTerms(myRun, fromOptions) {
+        clearScreen(screens.consent);
+        setFx(el('md-consent-tag'), T('terms_title'));
+        const board = el('md-consent-board');
+        board.classList.remove('md-in');
+        board.innerHTML = '<p></p><p></p>' + optionLine + optionLine;
+        ['terms_dev', 'terms_data'].forEach((k, i) => (board.children[i].textContent = T(k)));
+        board.querySelectorAll('.md-lbl').forEach((n, i) => (n.textContent = T(i ? 'terms_decline' : 'terms_accept')));
+        csel = 0;
+        termsFromOptions = !!fromOptions;
+        renderTerms();
+        await cut('consent', 300);
+        if (myRun !== run) return;
+        await slam(el('md-consent-tag'), 6);
+        restart(board, 'md-in');
+        await wait(250);
+        if (myRun !== run) return;
+        setHint('ud', 'hint_choose', termsFromOptions);
+        phase = 'consent';
+        await new Promise((resolve) => (termsDone = resolve));
+    }
+
+    async function termsInput(action) {
+        if (action === 'up' || action === 'down') {
+            csel = 1 - csel;
+            renderTerms();
+            playSound('Next');
+            return;
+        }
+        const accept = action === 'confirm' && csel === 0;
+        if (!accept && action !== 'confirm' && !(action === 'cancel' && termsFromOptions)) return;
+        playSound(accept ? 'Select' : 'Cancel');
+        // Nas opções o online já está desligado: recusar só volta
+        if (!accept && !termsFromOptions && !(await ask('decline_text', 'decline_yes', 'decline_no'))) return;
+        if (accept || !termsFromOptions) {
+            onlineMode = accept ? 2 : 0;
+            send('online', onlineMode);
+        }
+        phase = 'busy';
+        termsDone();
+    }
+
+    async function toggleOnline() {
+        if (onlineMode > 0) {
+            playSound('Next');
+            if (!(await ask('turn_off_text', 'turn_off_yes', 'decline_no'))) return;
+            onlineMode = 0;
+            send('online', 0);
+            optionTexts();
+            return;
+        }
+        const myRun = ++run;
+        phase = 'busy';
+        setHint('', null);
+        playSound('Select');
+        await askTerms(myRun, true);
+        if (myRun === run) openOptions('online');
+    }
+
+    // ---------- Teclado da tela (o do nome e o do feedback) ----------
+    function buildKeys(box, rows) {
+        box.innerHTML = rows.map((r) => '<div>' + r.map((k) => `<span class="md-key${k.length > 1 ? ' md-wide' : ''}"></span>`).join('') + '</div>').join('');
+        rows.forEach((r, y) => r.forEach((k, x) => {
+            if (k.length > 1 || k === ' ') box.children[y].children[x].textContent = T('key_' + (k === ' ' ? 'space' : k));
+        }));
+    }
+
+    function paintKeys(box, rows, row, col, caps) {
+        rows.forEach((r, y) => r.forEach((k, x) => {
+            const node = box.children[y].children[x];
+            node.classList.toggle('md-sel', y === row && x === col);
+            if (k.length === 1 && k !== ' ') node.textContent = caps ? k : k.toLowerCase();
+        }));
+    }
+
+    // Entre a linha de letras e a de botões, a coluna mais perto na tela
+    const nearCol = (col, from, to) => Math.min(to - 1, Math.floor((col + 0.5) * to / from));
+
+    // ---------- Feedback / bug ----------
+    const FB_KINDS = ['bug', 'idea', 'balance', 'other'];
+    const FB_ROWS = ['ABCDEFGHIJ', 'KLMNOPQRST', 'UVWXYZ.,?!', '0123456789'].map((r) => r.split(''));
+    FB_ROWS.push(['case', 'space', 'erase', 'back', 'send']);
+    const FB_MAX = 500, FB_MIN = 5;
+    // frow -1 = a linha das categorias. O texto fica se ele sair e voltar
+    let fbKind = 0, fbText = '', frow = -1, fcol = 0, fbCaps = true, fbTyping = false, fbCharSeen = false, fbCharTimer = 0;
+
+    function fbMessage(key) {
+        const m = el('md-fb-msg');
+        m.textContent = key ? T(key) : T(FB_KINDS[fbKind] === 'bug' ? 'fb_log' : 'fb_nolog') + (fbText ? `   ${fbText.length}/${FB_MAX}` : '');
+        m.classList.toggle('md-warn', !!key && key !== 'fb_sending' && key !== 'fb_ok');
+    }
+
+    function renderFeedback() {
+        const kinds = el('md-fb-kinds');
+        kinds.classList.toggle('md-sel', frow < 0);
+        Array.from(kinds.children).forEach((n, i) => n.classList.toggle('md-on', i === fbKind));
+        el('md-fb-text').classList.toggle('md-empty', !fbText);
+        el('md-fb-text').firstElementChild.textContent = fbText ? fbText + '_' : T(FB_KINDS[fbKind] === 'bug' ? 'fb_ask_bug' : 'fb_ask');
+        el('md-fb-text').classList.toggle('md-full', el('md-fb-text').firstElementChild.offsetHeight > 88);
+        paintKeys(el('md-fb-keys'), FB_ROWS, frow, fcol, fbCaps);
+        fbMessage('');
+    }
+
+    async function openFeedback() {
+        const myRun = ++run;
+        phase = 'busy';
+        setHint('', null);
+        playSound('Select');
+        clearScreen(screens.feedback);
+        setFx(el('md-feedback-tag'), T('fb_title'));
+        const kinds = el('md-fb-kinds');
+        kinds.innerHTML = '';
+        FB_KINDS.forEach((k) => kinds.appendChild(span('', T('fb_' + k))));
+        el('md-fb-pc').textContent = T('pc_keyboard');
+        buildKeys(el('md-fb-keys'), FB_ROWS);
+        frow = -1;
+        fbTyping = false;
+        renderFeedback();
+        el('md-feedback-board').classList.remove('md-in');
+        await cut('feedback', 250);
+        if (myRun !== run) return;
+        await slam(el('md-feedback-tag'), 5);
+        restart(el('md-feedback-board'), 'md-in');
+        await wait(250);
+        if (myRun !== run) return;
+        feedbackReady();
+    }
+
+    function feedbackReady() {
+        phase = 'feedback';
+        setHint('lrud', 'hint_choose', false, `<span class="md-page">${icon('md-i-back', '')} ${T(fbText ? 'hint_erase' : 'hint_back')}</span>`);
+    }
+
+    function fbType(c) {
+        if (fbText.length >= FB_MAX || (c === ' ' && (!fbText || fbText.slice(-1) === ' '))) return playSound('Cancel');
+        const first = !fbText;
+        fbText += c;
+        if (fbCaps && c.toLowerCase() !== c.toUpperCase()) fbCaps = false;
+        renderFeedback();
+        if (first) feedbackReady();
+        playSound('Next');
+    }
+
+    function fbErase() {
+        fbText = fbText.slice(0, -1);
+        if (!fbText) { fbCaps = true; feedbackReady(); }
+        renderFeedback();
+        playSound('Cancel');
+    }
+
+    function fbSend() {
+        if (fbText.trim().length < FB_MIN) {
+            fbMessage('fb_short');
+            return playSound('Cancel');
+        }
+        phase = 'busy';
+        setHint('', null);
+        fbMessage('fb_sending');
+        playSound('Select');
+        send('feedback', FB_KINDS[fbKind], fbText.trim());
+    }
+
+    function feedbackInput(action) {
+        if (action === 'up' || action === 'down') {
+            // As categorias são mais uma linha, em cima do teclado
+            const from = frow < 0 ? FB_KINDS.length : FB_ROWS[frow].length;
+            fcol = frow < 0 ? fbKind : fcol;
+            frow = (frow + 1 + (action === 'up' ? -1 : 1) + FB_ROWS.length + 1) % (FB_ROWS.length + 1) - 1;
+            if (frow >= 0) fcol = nearCol(fcol, from, FB_ROWS[frow].length);
+        } else if (action === 'left' || action === 'right') {
+            const dir = action === 'left' ? -1 : 1;
+            if (frow < 0) fbKind = (fbKind + dir + FB_KINDS.length) % FB_KINDS.length;
+            else fcol = (fcol + dir + FB_ROWS[frow].length) % FB_ROWS[frow].length;
+        } else if (action === 'tab_prev' || action === 'tab_next') {
+            fbKind = (fbKind + (action === 'tab_prev' ? -1 : 1) + FB_KINDS.length) % FB_KINDS.length;
+        } else if (action === 'cancel') {
+            if (fbText) return fbErase();
+            playSound('Cancel');
+            return backToCourse();
+        } else if (action === 'confirm') {
+            const last = FB_ROWS.length - 1, k = frow < 0 ? '' : FB_ROWS[frow][fcol];
+            if (fbTyping || frow < 0) {
+                // Quem digitou: o primeiro Enter leva ao Enviar, o segundo envia
+                if (fbTyping) { frow = last; fcol = FB_ROWS[last].indexOf('send'); } else { frow = 0; fcol = 0; }
+            } else if (k === 'send') return fbSend();
+            else if (k === 'back') { playSound('Cancel'); return backToCourse(); }
+            else if (k === 'erase') return fbText ? fbErase() : playSound('Cancel');
+            else if (k === 'space') return fbType(' ');
+            else if (k === 'case') fbCaps = !fbCaps;
+            else return fbType(fbCaps ? k : k.toLowerCase());
+        } else return;
+        fbTyping = false;
+        renderFeedback();
+        playSound('Next');
+    }
+
+    // O texto do teclado do PC vem do keypress (o caractere pronto, com acento). true = o keydown acabou aqui
+    function feedbackKey(key) {
+        if (key === 'Backspace') {
+            if (fbText) fbErase();
+            return true;
+        }
+        if (key.length !== 1) return false;
+        // Reserva: se o keypress nunca chegar, a letra do keydown serve
+        if (!fbCharSeen) fbCharTimer = setTimeout(() => phase === 'feedback' && feedbackChar(key), 80);
+        return true;
+    }
+
+    function feedbackChar(c) {
+        fbTyping = true;
+        fbType(c);
+    }
+
+    // ---------- O nome no ranking: o teclado da tela, ou o do PC (digitar e Enter) ----------
+    const KEY_ROWS = ['ABCDEFGHIJ', 'KLMNOPQRST', 'UVWXYZ0123', '456789-_'].map((r) => r.split(''));
+    KEY_ROWS[3].push(' ');
+    KEY_ROWS.push(['case', 'erase', 'skip', 'ok']);
+    const NAME_MAX = JRPGMuscleDomeNames.MAX;
+    let nick = '', krow = 0, kcol = 0, upper = true, typing = false, doneAction = '';
+
+    function renderName() {
+        const slots = el('md-name-slots');
+        slots.innerHTML = '';
+        for (let i = 0; i < NAME_MAX; i++) slots.appendChild(span('md-slot' + (i === nick.length ? ' md-cur' : ''), nick[i] || ''));
+        paintKeys(el('md-keys'), KEY_ROWS, krow, kcol, upper);
+    }
+
+    function nameMessage(key) {
+        const m = el('md-name-msg');
+        m.textContent = T(key || 'name_rule');
+        m.classList.toggle('md-warn', !!key);
+    }
+
+    async function enterName(name, action) {
+        const myRun = ++run;
+        phase = 'busy';
+        doneAction = action;
+        nick = JRPGMuscleDomeNames.check(name || '') === '' ? name : '';
+        upper = !nick;
+        typing = false;
+        // Com um nome de antes, é só confirmar
+        krow = nick ? KEY_ROWS.length - 1 : 0;
+        kcol = nick ? KEY_ROWS[krow].indexOf('ok') : 0;
+        clearScreen(screens.name);
+        setFx(el('md-name-tag'), T('name_title'));
+        el('md-name-pc').textContent = T('pc_keyboard');
+        buildKeys(el('md-keys'), KEY_ROWS);
+        el('md-keys').children[3].lastChild.classList.add('md-space');
+        nameMessage('');
+        renderName();
+        el('md-name-board').classList.remove('md-in');
+        await cut('name', 250);
+        if (myRun !== run) return;
+        await slam(el('md-name-tag'), 6);
+        restart(el('md-name-board'), 'md-in');
+        await wait(250);
+        if (myRun !== run) return;
+        nameReady();
+    }
+
+    function nameReady() {
+        phase = 'name';
+        setHint('lrud', 'hint_type', false, `<span class="md-page">${icon('md-i-back', '')} ${T('hint_erase')}</span>`);
+    }
+
+    function typeChar(c) {
+        if (nick.length >= NAME_MAX || (c === ' ' && (!nick || nick.slice(-1) === ' '))) return playSound('Cancel');
+        nick += c;
+        if (upper && c.toLowerCase() !== c.toUpperCase()) upper = false;
+        nameMessage('');
+        renderName();
+        playSound('Next');
+    }
+
+    function eraseChar() {
+        if (!nick) return false;
+        nick = nick.slice(0, -1);
+        if (!nick) upper = true;
+        nameMessage('');
+        renderName();
+        playSound('Cancel');
+        return true;
+    }
+
+    async function leaveName() {
+        const myRun = ++run;
+        phase = 'busy';
+        setHint('', null);
+        playSound('Cancel');
+        send('register', '');
+        await fadeOut(300);
+        if (myRun === run) send(doneAction);
+    }
+
+    function submitName() {
+        const name = nick.replace(/ +$/, ''), problem = JRPGMuscleDomeNames.check(name);
+        if (problem) {
+            nameMessage('name_' + problem);
+            return playSound('Cancel');
+        }
+        phase = 'busy';
+        setHint('', null);
+        playSound('Select');
+        nick = name;
+        renderName();
+        el('md-name-msg').textContent = T('name_sending');
+        el('md-name-msg').classList.remove('md-warn');
+        send('register', name);
+    }
+
+    function nameInput(action) {
+        const move = { up: [-1, 0], down: [1, 0], left: [0, -1], right: [0, 1] }[action];
+        if (move) {
+            typing = false;
+            const from = KEY_ROWS[krow].length;
+            krow = (krow + move[0] + KEY_ROWS.length) % KEY_ROWS.length;
+            const n = KEY_ROWS[krow].length;
+            kcol = move[0] ? nearCol(kcol, from, n) : (kcol + move[1] + n) % n;
+            renderName();
+            playSound('Next');
+        } else if (action === 'tab_prev' || action === 'tab_next') {
+            upper = !upper;
+            renderName();
+        } else if (action === 'cancel') {
+            if (!eraseChar()) leaveName();
+        } else if (action === 'confirm') {
+            const k = KEY_ROWS[krow][kcol];
+            if (typing || k === 'ok') submitName();
+            else if (k === 'skip') leaveName();
+            else if (k === 'erase') eraseChar();
+            else if (k === 'case') { upper = !upper; renderName(); playSound('Next'); }
+            else typeChar(upper ? k : k.toLowerCase());
+        }
+    }
+
+    // As teclas do PC na tela do nome: letras digitam (o WASD também), Enter confirma. true = usou a tecla
+    function nameKey(key) {
+        if (key === 'Backspace') eraseChar();
+        else if (key.length === 1 && JRPGMuscleDomeNames.allowed(key)) {
+            typing = true;
+            typeChar(upper ? key.toUpperCase() : key);
+        } else return false;
+        return true;
     }
 
     // ---------- Contagens (tally, placar final) ----------
@@ -1370,6 +1806,13 @@ window.JRPGMuscleDome = (function () {
             };
             tick();
         });
+    }
+
+    // O fim do placar: o teclado do nome se a corrida vai para o online, senão volta ao menu
+    async function leaveScore(d, action, myRun) {
+        if (d && d.register) return enterName(d.register.name, action);
+        await fadeOut(300);
+        if (myRun === run) send(action);
     }
 
     const line = (cls) => `<div class="md-tl${cls ? ' ' + cls : ''}"><span class="md-lbl"></span><span class="md-val"></span></div>`;
@@ -1417,7 +1860,7 @@ window.JRPGMuscleDome = (function () {
             // "luta" de mentira: perde HP e volta com a fórmula do original (RE: FUN_801D1184)
             setTimeout(() => {
                 const endless = isEndless(courses[P.course]);
-                if (a >= (P.lose || (endless ? 4 : Infinity))) return api.gameOver(endless ? { rounds: a - 1, total: P.total } : undefined);
+                if (a >= (P.lose || (endless ? 4 : Infinity))) return api.gameOver(endless ? Object.assign({ rounds: a - 1, total: P.total }, previewEnd()) : undefined);
                 P.hp = Math.max(1, P.hp - Math.round(rand(0.3, 0.7) * P.hpMax));
                 const turns = 2 + Math.floor(rand(0, 6));
                 const rows = endless ? { recovery: Math.floor(P.hpMax / 5) } : {
@@ -1433,7 +1876,7 @@ window.JRPGMuscleDome = (function () {
             }, 1200);
         } else if (action === 'tally_done') {
             if (a < P.rounds) api.roundCard(a + 1);
-            else api.courseClear({ total: P.total });
+            else api.courseClear(Object.assign({ total: P.total, time: 402310, hits: 11 }, previewEnd()));
         } else if (action === 'clear_done' || action === 'gameover_done') {
             // Só curso completo entra no ranking; game over não registra nada
             if (action === 'clear_done') {
@@ -1441,10 +1884,36 @@ window.JRPGMuscleDome = (function () {
                     time: Math.floor(rand(300, 900) * 1000), hits: 6 + Math.floor(rand(0, 12)) });
             }
             api.menu();
+        } else if (action === 'ranks') {
+            setTimeout(() => api.onlineRanks(a, P.offline ? null : previewBoard(a)), 600);
+        } else if (action === 'register' && a) {
+            const status = P.offline ? 'queued' : a === 'Caruban' ? 'name_taken' : 'ok';
+            setTimeout(() => api.registered({ status, place: 26, placeAll: 214, points: P.total }), 900);
+        } else if (action === 'feedback') {
+            setTimeout(() => api.feedbackSent(P.offline ? 'offline' : 'ok'), 700);
         } else if (action === 'setting' && a === 'display') {
             const [res, mode] = b.split(':');
             api.setSettings(Object.assign({}, settings, { res, mode: Number(mode) }));
         }
+    }
+
+    const previewEnd = () => (onlineMode > 0 ? { register: { name: previewMode.name || '' } } : {});
+
+    // 130 corridas por curso com nomes; a do jogador no top 100 do Iniciante e fora no resto
+    function previewBoard(key) {
+        const names = ['Caruban', 'Tetsu', 'Songi', 'Meta', 'Zeto', 'Muscle_Dome1', 'WWWWWWWWWWWW', 'Mei', 'Kazan', 'Rapp'];
+        const fk = ['vahn', 'noa', 'gala'];
+        const best = { beginner: 22000, expert: 44000, master: 218000, boss: 574000, infinity: 538000 };
+        const top = [];
+        for (let i = 0; i < RANK_LIMIT; i++) {
+            const c = key === 'all' ? (i < 60 ? 'boss' : 'infinity') : key;
+            top.push({ course: c, fighter: fk[i % 3], name: names[i % names.length].slice(0, i >= names.length ? 9 : 12) + (i >= names.length ? i : ''),
+                points: Math.floor(best[c] * (0.7 - i * 0.004)), time: 300000 + i * 4000, hits: 6 + (i * 7) % 13, rounds: c === 'infinity' ? 29 - Math.floor(i / 6) : 0 });
+        }
+        if (key === 'expert') return { top: top.slice(0, 5), me: null };
+        const me = { course: key === 'all' ? 'boss' : key, fighter: 'noa', name: 'Thiago', points: 13300, time: 377800, hits: 17, rounds: 4, mine: true, place: 214 };
+        if (key === 'beginner') { me.place = 26; top[25] = me; }
+        return { top, me };
     }
 
     const api = {
@@ -1453,7 +1922,9 @@ window.JRPGMuscleDome = (function () {
             courses = (payload.courses || PREVIEW_COURSES).map((c) => Object.assign({}, c));
             fighters = (payload.fighters || DEFAULT_FIGHTERS).map((f) => Object.assign({}, f));
             useLang(payload.lang || storedLang() || lang);
-            if (payload.ranks) api.setRanks(payload.ranks, payload.me);
+            if (payload.ranks) api.setRanks(payload.ranks);
+            onlineMode = payload.online ? payload.online.mode : null;
+            if (payload.version) version = payload.version;
             if (payload.settings) settings = Object.assign({}, payload.settings);
             if (!ensureOpen()) return;
             const myRun = ++run;
@@ -1474,6 +1945,8 @@ window.JRPGMuscleDome = (function () {
                     await wait(VO_MS.welcome - 190 + 300);
                     if (myRun !== run) return;
                 }
+                if (onlineMode === -1) await askTerms(myRun);
+                if (myRun !== run) return;
                 await chooseCourse(myRun);
             })();
         },
@@ -1486,9 +1959,73 @@ window.JRPGMuscleDome = (function () {
             if (phase !== 'closed') fitStage();
         },
 
-        setRanks(list, me) {
+        setRanks(list) {
             ranks = (list || []).map((r) => Object.assign({}, r));
-            rankMe = me && typeof me === 'object' ? me : null;
+        },
+
+        setCourses(list) {
+            courses = list.map((c) => Object.assign({}, c));
+            if (phase !== 'pick') return;   // as placas são refeitas a cada volta ao menu
+            plates.forEach((p, i) => courses[i] && !isEndless(courses[i]) && withNumber(p.querySelector('.md-count'), 'rounds', courses[i].rounds));
+        },
+
+        onlineRanks(key, answer) {
+            boards[key] = answer && Array.isArray(answer.top) ? answer : null;
+            if (phase !== 'ranks' && phase !== 'busy') return;
+            if (!rtabs.length || !screens.ranks.classList.contains('md-on') || !onlineRanks() || boardKey() !== key) return;
+            const list = renderRanks();
+            if (phase === 'ranks') ranksHint(list);
+        },
+
+        // A resposta ao formulário: 'ok', 'offline' ou 'wait' (mensagens demais). Só o ok apaga o texto e volta ao menu
+        async feedbackSent(status) {
+            if (phase !== 'busy' || !screens.feedback.classList.contains('md-on')) return;
+            if (status !== 'ok') {
+                fbMessage(status === 'wait' ? 'fb_wait' : 'fb_offline');
+                playSound('Cancel');
+                return feedbackReady();
+            }
+            const myRun = run;
+            fbText = '';
+            fbCaps = true;
+            fbMessage('fb_ok');
+            playSound('Select');
+            await wait(1500);
+            if (myRun === run) backToCourse();
+        },
+
+        // A resposta do servidor ao nome: de volta ao teclado, ou a tela final com a posição
+        async registered(d) {
+            if (phase !== 'busy' || !screens.name.classList.contains('md-on')) return;
+            if (d.status === 'bad_name' || d.status === 'name_taken') {
+                nameMessage(d.status === 'bad_name' ? 'name_bad' : 'name_taken');
+                playSound('Cancel');
+                return nameReady();
+            }
+            const myRun = ++run;
+            phase = 'tally';
+            fast = false;
+            clearScreen(screens.result);
+            setFx(el('md-result-tag'), T('result_' + d.status));
+            const board = el('md-result-board');
+            board.classList.remove('md-in');
+            const rows = d.status === 'ok' && d.place > 0 ? [['result_place', '#' + d.place], ['result_place_all', d.placeAll > 0 ? '#' + d.placeAll : '-']] : [];
+            board.innerHTML = '<div class="md-who"></div>' + rows.map(() => line('md-tot')).join('') + '<p></p>';
+            board.querySelector('.md-who').textContent = nick;
+            board.querySelectorAll('.md-tl').forEach((n, i) => {
+                n.querySelector('.md-lbl').textContent = T(rows[i][0]);
+                n.querySelector('.md-val').textContent = rows[i][1];
+            });
+            board.querySelector('p').textContent = rows.length ? '' : T('result_text_' + d.status);
+            await cut('result', 250);
+            if (myRun !== run) return;
+            await slam(el('md-result-tag'), 8);
+            restart(board, 'md-in');
+            playSound('SFX_MD_TallyCoinLast');
+            await hold(rows.length ? 3500 : 5000);
+            if (myRun !== run) return;
+            await fadeOut(300);
+            if (myRun === run) send(doneAction);
         },
 
         setSettings(s) {
@@ -1619,8 +2156,15 @@ window.JRPGMuscleDome = (function () {
             setFx(el('md-score-tag'), T('course_clear'));
             const board = el('md-score-board');
             board.classList.remove('md-in');
-            board.innerHTML = line('md-final');
+            const facts = [[d && d.time > 0, 'ranks_time', () => clock(d.time)], [d && d.hits > 0, 'ranks_hits', () => String(d.hits)]].filter((f) => f[0]);
+            board.innerHTML = line('md-final') + facts.map(() => line('')).join('') + (d && d.note ? '<p></p>' : '');
             board.querySelector('.md-lbl').textContent = T('final_score');
+            facts.forEach((f, i) => {
+                const row = board.children[i + 1];
+                row.querySelector('.md-lbl').textContent = T(f[1]);
+                row.querySelector('.md-val').textContent = f[2]();
+            });
+            if (d && d.note) board.querySelector('p').textContent = T('note_' + d.note);
             const val = board.querySelector('.md-val');
             val.textContent = '0';
             await cut('score', 300);
@@ -1633,9 +2177,7 @@ window.JRPGMuscleDome = (function () {
             if (!await count(val, 0, (d && d.total) || 0, 1200, String, null, myRun)) return;
             await hold(2600);
             if (myRun !== run) return;
-            await fadeOut(300);
-            if (myRun !== run) return;
-            send('clear_done');
+            await leaveScore(d, 'clear_done', myRun);
         },
 
         // Derrota: GAME OVER na parede (no Infinity, com os rounds vencidos e os pontos), depois o C++ chama menu()
@@ -1651,7 +2193,8 @@ window.JRPGMuscleDome = (function () {
             screens.over.classList.toggle('md-scored', !!d);
             board.classList.remove('md-in');
             if (d) {
-                board.innerHTML = line('') + line('md-tot');
+                board.innerHTML = line('') + line('md-tot') + (d.note ? '<p></p>' : '');
+                if (d.note) board.querySelector('p').textContent = T('note_' + d.note);
                 const labels = board.querySelectorAll('.md-lbl'), values = board.querySelectorAll('.md-val');
                 labels[0].textContent = T('rounds_cleared');
                 labels[1].textContent = T('final_score');
@@ -1673,9 +2216,7 @@ window.JRPGMuscleDome = (function () {
             }
             await hold(VO_MS.gameover + 900);
             if (myRun !== run) return;
-            await fadeOut(300);
-            if (myRun !== run) return;
-            send('gameover_done');
+            await leaveScore(d, 'gameover_done', myRun);
         },
 
         // Fecha devolvendo o input ao jogo (padrão timed-close do shell)
@@ -1697,33 +2238,19 @@ window.JRPGMuscleDome = (function () {
             else if (phase === 'fighter') fighterInput(action);
             else if (phase === 'ranks') ranksInput(action);
             else if (phase === 'options') optionsInput(action);
+            else if (phase === 'consent') termsInput(action);
+            else if (phase === 'popup') popupInput(action);
+            else if (phase === 'feedback') feedbackInput(action);
+            else if (phase === 'name') nameInput(action);
             else if (phase === 'tally' && action === 'confirm') fast = true;
         },
 
         // Teste no navegador (ponte offline): abre com os cursos de exemplo e faz o papel do C++
-        // preview({online: true}): 130 corridas por curso com nomes, a do jogador no top 100 do Iniciante e fora no resto
+        // preview({online: true}): com o servidor de mentira (consent: abre perguntando; name: o nome salvo; offline: ele não responde)
         preview(opts) {
             previewMode = Object.assign({ lose: 0 }, opts);
-            if (!previewMode.online) return api.open({ ranks: PREVIEW_RANKS });
-            const names = ['Caruban', 'Tetsu', 'Songi', 'Meta', 'Zeto', 'Muscle_Dome1', 'WWWWWWWWWWWW', 'Mei', 'Kazan', 'Rapp'];
-            const fk = ['vahn', 'noa', 'gala'];
-            const list = [];
-            const top = { beginner: 22000, expert: 44000, master: 218000, boss: 574000, infinity: 538000 };
-            Object.keys(top).forEach((c) => {
-                for (let i = 0; i < 130; i++) {
-                    list.push({ course: c, fighter: fk[i % 3], name: names[i % names.length] + (i >= names.length ? i : ''),
-                        points: Math.floor(top[c] * (0.7 - i * 0.004)), time: 300000 + i * 4000, hits: 6 + (i * 7) % 13,
-                        rounds: c === 'infinity' ? 29 - Math.floor(i / 6) : 0 });
-                }
-            });
-            const mine = { course: 'beginner', fighter: 'noa', name: 'Thiago', points: Math.floor(22000 * 0.6), time: 377800, hits: 17, mine: true };
-            list.push(mine);
-            const me = {
-                all: { course: 'boss', fighter: 'gala', name: 'Thiago', points: 201234, time: 1502330, hits: 13, place: 214 },
-                beginner: Object.assign({ place: 26 }, mine),
-                boss: { course: 'boss', fighter: 'gala', name: 'Thiago', points: 201234, time: 1502330, hits: 13, place: 214 },
-            };
-            api.open({ ranks: list, me });
+            const online = previewMode.online ? { online: { mode: previewMode.consent ? -1 : 1 } } : {};
+            api.open(Object.assign({ ranks: PREVIEW_RANKS, intro: previewMode.intro !== false }, online));
         },
 
         // Quanto custou o último quadro da aura (ms), para conferir no Ultralight
@@ -1741,6 +2268,7 @@ window.JRPGMuscleDome = (function () {
             previewMode = false;
             section.classList.remove('active');
             show(null);
+            el('md-popup').classList.remove('md-on');
             setHint('', null);
             Object.keys(screens).forEach((k) => clearScreen(screens[k]));
             stage.style.opacity = '0';
@@ -1753,12 +2281,23 @@ window.JRPGMuscleDome = (function () {
         ArrowUp: 'up', w: 'up', W: 'up', ArrowDown: 'down', s: 'down', S: 'down',
         ArrowLeft: 'left', a: 'left', A: 'left', ArrowRight: 'right', d: 'right', D: 'right',
         Enter: 'confirm', ' ': 'confirm', Backspace: 'cancel', Escape: 'cancel',
-        q: 'tab_prev', Q: 'tab_prev', e: 'tab_next', E: 'tab_next',
+        q: 'tab_prev', Q: 'tab_prev', e: 'tab_next', E: 'tab_next', r: 'list', R: 'list',
     };
     window.addEventListener('keydown', (event) => {
-        if (UIState.get() !== 'muscledome_open' || !KEYS[event.key]) return;
+        if (UIState.get() !== 'muscledome_open') return;
+        if (phase === 'name' && !event.ctrlKey && !event.altKey && nameKey(event.key)) return event.preventDefault();
+        // Sem preventDefault: ele cancelaria o keypress, que traz o caractere
+        if (phase === 'feedback' && !event.ctrlKey && !event.altKey && feedbackKey(event.key)) return;
+        if (!KEYS[event.key]) return;
         handleUIInput(KEYS[event.key]);
         event.preventDefault();
+    });
+    window.addEventListener('keypress', (event) => {
+        const code = event.charCode || event.which || 0;
+        if (UIState.get() !== 'muscledome_open' || phase !== 'feedback' || code < 32 || (code >= 127 && code < 160) || (code >= 0xD800 && code < 0xE000)) return;
+        clearTimeout(fbCharTimer);
+        fbCharSeen = true;
+        feedbackChar(String.fromCharCode(code));
     });
 
     return api;

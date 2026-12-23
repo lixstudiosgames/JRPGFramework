@@ -10,6 +10,8 @@
 
 class AJRPGBattleArena;
 class AJRPGBattleWaves;
+class FJRPGMuscleDomeOnline;
+class FJsonObject;
 class UBillboardComponent;
 class UMaterialInterface;
 class UMaterialInstanceDynamic;
@@ -192,6 +194,30 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Muscle Dome|Ranking", meta = (PasswordField = true))
 	FString RankingSecret;
 
+	/**
+	 * O servidor do ranking online ("https://muscledome.exemplo.com"). Vazio = sem online: nada é perguntado ao jogador e
+	 * nenhuma conexão é feita. Dele vem também o balanceamento (as ondas e os levels) publicado depois do lançamento; sem conexão vale
+	 * o último baixado, senão os Courses daqui.
+	 */
+	UPROPERTY(EditAnywhere, Category = "Muscle Dome|Online")
+	FString OnlineUrl;
+
+	/** A versão do jogo para o servidor (GAME_VERSIONS de lá) e no rodapé do menu. */
+	UPROPERTY(EditAnywhere, Category = "Muscle Dome|Online")
+	FString OnlineVersion = TEXT("1.0.0");
+
+	/** A chave desta versão no servidor (64 dígitos hex). Defina no mapa do jogo, nunca no plugin. */
+	UPROPERTY(EditAnywhere, Category = "Muscle Dome|Online", meta = (PasswordField = true))
+	FString OnlineKey;
+
+	/** A chave pública de quem publica o balanceamento (64 dígitos hex; a privada fica só no PC de quem publica). */
+	UPROPERTY(EditAnywhere, Category = "Muscle Dome|Online")
+	FString PackPublicKey;
+
+	/** Liga o online também no editor (desligado: o play usa os Courses e as ondas daqui, e não suja o ranking). */
+	UPROPERTY(EditAnywhere, Category = "Muscle Dome|Online")
+	bool bOnlineInEditor = false;
+
 	// A pontuação de cada round vencido (o espelho de Extras/muscle_dome_sim.py: score_round; mudou lá, muda aqui):
 	// base = RoundBase * round * ScoreMultiplier do curso; pontos = base * (100 + velocidade + vida + sem dano + estilo + hits) / 100.
 	// No fim do curso, + ClearBonus * ScoreMultiplier * % do HP que sobrou / 100.
@@ -243,23 +269,34 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "JRPG|Muscle Dome")
 	bool IsRunActive() const { return bRunActive; }
 
+	/**
+	 * Teste, só fora do Shipping: com o menu aberto no play, vence o curso inteiro sem lutar (turnos e HP sorteados) e abre a tela final
+	 * com o nome e o envio de verdade. Não entra no ranking deste PC. O servidor de testes (tests/local.py) aceita; o de verdade recusa,
+	 * porque as lutas não têm tempo. No console: JRPG.MuscleDome.Win [curso] [lutador].
+	 */
+	void SimulateWin(FName CourseKey, FName FighterKey);
+
+	/** O SimulateWin do Beginner com o primeiro lutador, no play que estiver rodando. */
+	UFUNCTION(CallInEditor, Category = "Muscle Dome|Debug", meta = (DisplayName = "Simular vitória"))
+	void SimulateWinInPlay();
+
 	/** O ranking válido (o que o save tinha, sem as entradas adulteradas, mais as corridas desta sessão). */
 	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "JRPG|Muscle Dome")
 	TArray<FJRPGMuscleDomeRank> GetRanks() const;
 
 	/**
 	 * O teto teórico de pontos de um curso (cada round com todos os bônus): pontuação acima disso no save é descartada.
-	 * InfinityRounds: os rounds vencidos, só no Infinity (que não tem um número fixo).
+	 * AtLeastRounds: os rounds vencidos no Infinity (que não tem um número fixo); num curso, conta pelo menos este tanto.
 	 */
 	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "JRPG|Muscle Dome")
-	int32 GetCourseMaxPoints(FName CourseKey, int32 InfinityRounds = 0) const;
+	int32 GetCourseMaxPoints(FName CourseKey, int32 AtLeastRounds = 0) const;
 
 protected:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 private:
-	enum class EPhase : uint8 { Closed, Menu, RoundCard, Fighting, Tally, Result };
+	enum class EPhase : uint8 { Closed, Menu, Starting, RoundCard, Fighting, Tally, Result };
 
 	void HandleUIAction(const FString& Action, const FString& A, const FString& B);
 	UFUNCTION()
@@ -267,6 +304,11 @@ private:
 	/** A cena da luta saiu (tela preta): a vista volta para a câmera do menu. */
 	UFUNCTION()
 	void HandleFieldShown();
+	/** Um round vencido: os pontos, o que vai para o servidor, o level do próximo e a recuperação. Deixa a contagem pronta (PendingTallyJS). */
+	void WinRound(int32 Turns, double FightSeconds);
+	/** Começa a carregar a luta deste round, com o cartão ainda na tela. */
+	void PreloadRound() const;
+	void FinishSimulatedRun();
 	void ReturnToMenuCamera();
 	/** Põe o shell na parede (true) ou de volta na tela. */
 	void SetUIOnWall(bool bOnWall);
@@ -298,13 +340,54 @@ private:
 		int32 Window = 4;
 		int32 NoRepeat = 8;
 	};
-	/** Lê o arquivo do Infinity para este lutador. */
-	bool LoadInfinity(const FString& File, FName Key, FString& OutError);
+	/** Lê o JSON do Infinity para este lutador. */
+	bool LoadInfinity(const FString& Json, FName Key, FString& OutError);
 	/** Sorteia o próximo round do Infinity: mais uma onda, e o level e o par dele na RunCourse. */
 	void AddInfinityRound();
 	bool IsInfinityRun() const { return bRunActive && RunCourse.Kind == EJRPGMuscleDomeCourseKind::Infinity; }
 	/** O fim por derrota: a chamada do game over. No Infinity a corrida vai para o ranking e a tela mostra até onde ela foi. */
 	FString EndInDefeatJS();
+
+	/** O que o servidor precisa saber de um round vencido para refazer os pontos. */
+	struct FRoundFact
+	{
+		int32 Turns = 1;
+		int32 HP = 0;
+		int32 MaxHP = 0;
+		int32 Combo = 0;
+		int32 TimeMs = 0;
+		const TCHAR* Style = TEXT("none");
+	};
+
+	// O online (JRPGMuscleDomeOnline.h). Tudo volta na hora sem servidor ou sem o consentimento
+	void StartOnline();
+	bool IsOnline() const { return Online.IsValid() && Save && Save->OnlineMode > 0; }
+	/** Avisa que o jogo abriu (com a estatística, se ele aceitou), pega o balanceamento novo e manda a fila. Then roda no fim, com ou sem resposta. */
+	void SayHello(TFunction<void()> Then = nullptr);
+	/** Troca as ondas e os levels pelos do pacote. False (e nada muda) se a assinatura ou qualquer curso dele não serve. */
+	bool ApplyPack(const FString& Data, const FString& Sign);
+	/** O JSON das ondas de um curso: o do pacote, senão o arquivo. */
+	bool LoadCourseJson(const FJRPGMuscleDomeCourse& Course, FString& OutJson) const;
+	/** Abre a corrida no servidor antes da primeira luta e a começa; sem resposta, ela começa do mesmo jeito e fica só no ranking local. */
+	void OpenRun(int32 InCourseIndex, int32 FighterIndex, bool bMayUpdate);
+	void BeginRun(int32 InCourseIndex, int32 FighterIndex);
+	/** O fim do JSON do placar: o teclado do nome, ou por que a corrida não vai para o online. */
+	FString OnlineEndJS() const;
+	void RegisterRun(const FString& Name);
+	/** Manda uma corrida da fila. bShow = o jogador está na tela do nome, esperando. */
+	void SendPending(const FString& Ticket, bool bShow);
+	/** Manda as corridas da fila, uma de cada vez. */
+	void SendNextPending();
+	void SetOnlineMode(int32 Mode);
+	void FetchRanks(const FString& Board);
+	/** O formulário de feedback; no bug vai junto o diário (JRPGMuscleDomeDiary.h). Vale mesmo com o online recusado: foi ele quem pediu para enviar. */
+	void SendFeedback(const FString& Kind, const FString& Text);
+	/** O idioma escolhido, senão o do Windows ("pt", "en"...). A UI cai no inglês se não tem esse. */
+	FString GetLanguage() const;
+	/** A configuração do PC em JSON (FJRPGMuscleDomeOnline::DescribePC). */
+	FString DescribePC() const;
+	/** Chama o JS só com a seção já aberta (uma resposta que chega no meio da luta não pode abrir o menu). */
+	void CallOpenMenu(const FString& JSCall);
 
 	/** Uma opção que o jogador mudou: 'master' / 'music' / 'sfx' (0 a 100), 'quality' (0 a 3), 'display' ("1920x1080:modo"). */
 	void ApplySetting(const FString& Name, const FString& Value);
@@ -317,8 +400,8 @@ private:
 	void StartFight();
 	/** Os pontos do round que acabou de ser vencido (Turns da luta, HP depois dela, o dano levado, a maior especial). */
 	int32 ScoreRound(int32 Turns, int32 HP, int32 MaxHP, int32 Taken) const;
-	/** O bônus % da maior Art especial que o lutador fez nesta luta (o log de eventos da luta). */
-	int32 StyleBonusThisFight() const;
+	/** O bônus % da maior Art especial que o lutador fez nesta luta (o log de eventos da luta) e o nome dela para o servidor. */
+	int32 StyleBonusThisFight(const TCHAR** OutStyle = nullptr) const;
 	/** A maior combo (golpes que acertaram numa ação) do lutador nesta luta. */
 	int32 BestComboThisFight() const;
 	void ShowTally();
@@ -335,6 +418,7 @@ private:
 	AJRPGBattleWaves* GetWaves() const;
 	int32 CountRounds(const FJRPGMuscleDomeCourse& Course) const;
 	FString BuildOpenPayloadJS(bool bWithIntro) const;
+	FString BuildCoursesJS() const;
 	FString BuildRanksJS() const;
 	const FJRPGMuscleDomeCourse* FindCourse(FName Key) const;
 	bool IsKnownFighter(FName Key) const;
@@ -345,6 +429,23 @@ private:
 	/** O Waves criado aqui (com Waves vazio). */
 	UPROPERTY(Transient)
 	TObjectPtr<AJRPGBattleWaves> OwnWaves;
+
+	/** Nulo sem OnlineUrl (ou no editor, sem bOnlineInEditor). */
+	TSharedPtr<FJRPGMuscleDomeOnline> Online;
+	/** O balanceamento em uso (0 = os Courses do ator) e as ondas dele, por curso. */
+	int32 PackNumber = 0;
+	TMap<FName, FString> PackWaves;
+	/** O ticket da corrida em andamento, se o servidor a abriu; RunNote = por que não ('offline', 'update'). */
+	FString RunTicket;
+	FString RunNote;
+	/** Os inimigos do Infinity que o servidor sorteou, um por round. */
+	TArray<FName> RunEnemies;
+	TArray<FRoundFact> RunFacts;
+	bool bSendingPending = false;
+	bool bSendingFeedback = false;
+	/** A corrida é do SimulateWin. */
+	bool bSimulating = false;
+	FTimerHandle HelloTimer;
 
 	EPhase Phase = EPhase::Closed;
 	bool bRunActive = false;
