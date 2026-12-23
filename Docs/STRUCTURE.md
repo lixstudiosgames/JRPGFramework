@@ -145,10 +145,10 @@ JRPGFramework/
 │   │   │                                           Owns the RULES: writes into the Party record,
 │   │   │                                           holds no state of its own
 │   │   │
-│   │   ├── MuscleDome/ 🟡                       ← THE STANDALONE MUSCLE DOME MODE (Docs/MUSCLE_DOME.md; not built yet)
-│   │   │   ├── JRPGMuscleDome.h 🟡              ← AJRPGMuscleDome: the courses, the run (menu → fighter → round card →
+│   │   ├── MuscleDome/ ✅                       ← THE STANDALONE MUSCLE DOME MODE (Docs/MUSCLE_DOME.md)
+│   │   │   ├── JRPGMuscleDome.h ✅              ← AJRPGMuscleDome: the courses, the run (menu → fighter → round card →
 │   │   │   │                                       fight → tally), the fighter's level and bonus, the ranking
-│   │   │   └── JRPGMuscleDomeSave.h 🟡          ← UJRPGMuscleDomeSave: its own slot ("MuscleDome"), signed ranking, language,
+│   │   │   └── JRPGMuscleDomeSave.h ✅          ← UJRPGMuscleDomeSave: its own slot ("MuscleDome"), signed ranking, language,
 │   │   │                                           online choice, queue and last balance pack
 │   │   │
 │   │   ├── Arts/ ✅                             ← Phase 6; played in a fight with Phase 5
@@ -250,7 +250,7 @@ JRPGFramework/
 │       │                    JRPGInteractionComponent.cpp ✅, JRPGFieldEnemy.cpp ✅,
 │       │                    JRPGFieldEnemyController.cpp ✅, JRPGFieldEnemyAnimInstance.cpp ✅,
 │       │                    JRPGEncounterZone.cpp ✅, JRPGRandomEncounterSubsystem.cpp ✅)
-│       ├── Input/ 🟡       (JRPGGamepadSDL.{h,cpp} 🟡 — DualShock, DualSense, Switch Pro through SDL3)
+│       ├── Input/ ✅       (JRPGGamepadSDL.{h,cpp} ✅ — DualShock, DualSense, Switch Pro through SDL3)
 │       ├── Shop/ ✅        (ShopSubsystem.cpp ✅)
 │       ├── Audio/ ✅       (AudioSubsystem.cpp ✅, JRPGSettingsSave.cpp ✅)
 │       ├── Camera/ ✅      (CameraSubsystem.cpp ✅, CameraData.cpp ✅, JRPGCameraActor.cpp ✅,
@@ -262,7 +262,7 @@ JRPGFramework/
 │       │                      Ultralight SDK headers never appear under Public/
 │       ├── Party/ ✅       (PartySubsystem.cpp ✅)
 │       ├── Status/ ✅      (StatusSubsystem.cpp ✅)
-│       ├── MuscleDome/ 🟡  (JRPGMuscleDome.cpp 🟡, JRPGMuscleDomeSave.cpp 🟡, JRPGMuscleDomeOnline.{h,cpp} 🟡 ranking server client, JRPGMuscleDomeDiary.{h,cpp} 🟡 bug report log)
+│       ├── MuscleDome/ ✅  (JRPGMuscleDome.cpp ✅, JRPGMuscleDomeSave.cpp ✅, JRPGMuscleDomeOnline.{h,cpp} ✅ ranking server client, JRPGMuscleDomeDiary.{h,cpp} ✅ bug report log)
 │       ├── Arts/ ✅        (ArtsSubsystem.cpp ✅, JRPGArtsRules.cpp ✅, JRPGArtsValidator.cpp ✅,
 │       │                    JRPGArtSequence.cpp ✅, JRPGArtTester.cpp ✅)
 │       ├── Tests/ ✅       (JRPGArtsTests.cpp ✅ — the JRPG.Arts.* automation tests, no map;

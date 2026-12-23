@@ -2,7 +2,8 @@
 
 The Muscle Dome as a standalone mode: its own map and its own build. A wall with a camera, the course menu drawn by the
 WebUI over it, and the fights in the Battle Arena that is already in the same map. Done in parts; each part gets its
-status and a short note of what was done. Add decisions at the end of [Decisions](#decisions).
+status and a short note of what was done. Every part is done and the mode runs in a packaged Shipping build
+(2026-12-23, see [Tested](#tested)). Add decisions at the end of [Decisions](#decisions).
 
 RE = the `legend-of-legaia-re` clone (`docs/subsystems/minigame-muscle-dome.md`, `data/gamedata/casino.toml`). Disc
 numbers below were read from the user's own extraction; only what the code needs goes into the repository.
@@ -80,7 +81,8 @@ implemented in the fight yet; equipment is, but there is no menu to equip it, so
 - Infinity has no last round: it ends in a defeat, whose GAME OVER shows the rounds cleared and the score. FIGHT! only on round 1.
 - The sounds are in `Content/UI/SFX`: `SFX_MD_Hit`, `VO_MD_Welcome`, `VO_MD_Round_01..16`, `VO_MD_Fight`.
 - Fonts Anton, Bungee and Kaushan Script; textures in `WebUI/images/muscledome/`.
-- Tested in Chrome only. Ultralight still has to show the text fills and the stacked shadows (part 3).
+- Ultralight paints neither the text fills nor the stacked shadows, so the titles are images (see
+  [Ultralight performance](#ultralight-performance)).
 
 ### Part 1 — Course data from the RE · **Done**
 
@@ -94,8 +96,8 @@ Done:
 - **Waves files**, one fixed enemy per wave (`alwaysJoins`, `countMin = countMax = 1`, level 1: an enemy's level is
   only a label, its stats are the fixed record), **in the repository**, `Content/Data/Waves/` of the plugin:
   `md_beginner.json` (8), `md_expert.json` (8), `md_master.json` (13), `md_boss.json` (15). `party` is empty: the
-  fighter comes from the pick (part 3). The plugin build copies them with the rest of `Content`. Today
-  `AJRPGBattleWaves` only looks in the project's `Content` (part 3 adds the plugin as a fallback), and LegaiaStudio ›
+  fighter comes from the pick (part 3). The plugin build copies them with the rest of `Content`.
+  `AJRPGBattleWaves` looks in the project's `Content` and then in the plugin's, and LegaiaStudio ›
   Ondas edits the project's folder (`waves_dir` in `studio.config.json` can point it at the repository's).
 - All 21 enemies have a model and actions in the game.
 
@@ -134,8 +136,7 @@ fights can be played without them.
 
 ### Part 3 — C++: the Muscle Dome on the WebUI and in the map · **Done**
 
-Built and played in PIE and in a packaged build (the first real runs are in part 7). The save checks at the end of
-this part have not been run one by one yet.
+Built and played in PIE and in the packaged build (the first real runs are in part 7).
 
 - **`AJRPGMuscleDome`** (`Source/.../MuscleDome/`), placed in the mode's map. Opens the menu on play (`bOpenOnBeginPlay`,
   `OpenMenu`) and drives each run: `'start'` → round card → fight → tally → next round → course clear or game over →
@@ -174,14 +175,6 @@ this part have not been run one by one yet.
   someone who takes the executable apart. Up to `MaxRanksPerCourse` (50) per course, highest first.
 - The battle HUD shows five-digit HP and three-digit levels (checked in the browser).
 
-Still to check:
-
-- Play the map: Welcome, plates, a Beginner run won and one lost; the tally numbers; the ranking after the clear and
-  after a restart of the game; the language kept.
-- The battle starts and ends from the dome; the input comes back to the UI after each fight.
-- Edit `Saved/SaveGames/MuscleDome.sav` (change a byte): the entry is dropped and the log says so.
-- A run stopped mid-way (Stop in PIE) leaves the story party and the caps as they were.
-
 ### Part 4 — WebUI: character pick, tally, final score, game over · **Done**
 
 - **Character pick** after the course: three plates with the portrait (grey until picked), the name, the course's
@@ -194,17 +187,17 @@ Still to check:
 - Each screen ends by telling the C++ (`'tally_done'`, `'clear_done'`, `'gameover_done'`); the C++ answers with the
   next card or `menu()`. The round card closes the section itself before the fight (state `hud_only`), and the later
   screens reopen it. Contract: [WEBUI_API.md](Guides/WEBUI_API.md#muscle-dome).
-- Tested in Chrome with `JRPGMuscleDome.preview()` (fake fights using the original's HP formula and made-up points),
-  16:9 and 21:9.
+- `JRPGMuscleDome.preview()` runs the screens in Chrome without the game (fake fights using the original's HP formula and
+  made-up points), 16:9 and 21:9.
 
 ### Part 5 — WebUI: the bottom row, options and languages · **Done**
 
 - Under the plates: **Multiplayer** with a "Coming soon" tag (grey, skipped by the cursor), **Rankings** and
   **Options**. Down / up moves between the plates and the row.
 - **Rankings**: a scrap board with tabs, **All** first (every course, most points on top, with the course name) and then
-  one per course (the Infinity tab adds the rounds cleared). Each row is the place, the fighter's name and the points; six rows show, up / down
-  scroll the rest, left / right or Q / E (LB / RB) change tab. Local only for now (this player's runs); online comes with
-  multiplayer. The scores come from the C++ (`open({ranks})`, `setRanks()`), which keeps them in the save (part 3).
+  one per course (the Infinity tab adds the rounds cleared). The columns are in
+  part 7. Up / down scroll and left / right change tab. With online on, the board is the server's
+  and Y / R switches to this PC's. The local scores come from the C++ (`open({ranks})`, `setRanks()`), which keeps them in the save (part 3).
 - **Options**: a scrap board with **Language** (left / right cycles through the language files, applied at once), graphics,
   resolution, display mode, the three volumes and **Back**. The choice goes to the C++ as `'language'` to be saved and comes back in `open({lang})`; in the browser it is
   also kept in `localStorage`.
@@ -216,16 +209,13 @@ Still to check:
 - The fonts are now loaded from the opening (`#md-fontload`): before that, the first title was measured with the
   fallback font and shrank to 100px instead of 112px.
 
-### Part 6 — The map and the build · **In progress**
+### Part 6 — The map and the build · **Done**
 
-The map plays in PIE and the first packaged Development build runs (2026-12-22). Left: retest the fixes below in the
-package, then a Shipping build (no console) before publishing.
+The map plays in PIE and in the packaged Development (2026-12-22) and Shipping (2026-12-23) builds.
 
 - A GameMode with no default pawn (a child of the field GameMode, as the map's World Settings override). The
   PlayerController stays: it carries the UI input.
 - The map BeginPlay: Set View Target with Blend to the wall camera, `InitializeUIShell`, `OpenMuscleDome`.
-- Check that the Battle Arena works with no field character (the arena hides and freezes the field party; untested with
-  none).
 - The camera back to the wall after each fight: the arena's teardown puts the view on the field pawn (in the dojo).
   `AJRPGMuscleDome` listens to `UJRPGBattleSceneSubsystem::OnFieldShown` and, while a run is on, sets the view to
   **`MenuCamera`** (the map's wall CineCamera) or, when it is empty, to the view it had before the first fight.
@@ -253,7 +243,10 @@ package, then a Shipping build (no console) before publishing.
   - `M_UIWall` needs *Used with Static Lighting* (the wall is static-lit; without it the packaged wall is grey).
   - Windows: `bGenerateNaniteFallbackMeshes=True`.
 
-### Part 7 — Balance: levels, HP recovery and our own score · **In progress**
+### Part 7 — Balance: levels, HP recovery and our own score · **Done**
+
+The levels come mostly from the simulator below. They can still be tuned with the players' runs, through the balance pack
+(part 8), without a new build.
 
 **Simulator**: `Extras/muscle_dome_sim.py` runs each course many times per fighter and level and prints the chance to clear
 it (and the average rounds won). It ports `BattleFormulas.cpp` (the hit, block, initiative and the enemy's swing queue)
@@ -312,7 +305,7 @@ at 280). Past 99 the growth keeps its late-game rate. The simulator clamps to th
 | Boss (25%), lv 200 + bonus | +150% | +175% | +135% | 28–50% |
 | Boss (25%), lv 300 + bonus | +80% | +100% | +70% | 31–58% |
 
-Open: the battle HUD and status screens must show HP past 9999 (five digits) before this lands.
+The battle HUD shows HP past 9999 (five digits).
 
 **First choice (2026-12-21), one level for the whole course; replaced by the round levels below:**
 
@@ -354,13 +347,6 @@ Master and Boss raise the level cap and the stat caps for the run (HP 99999, the
 loss is to the course's last boss (Xain, Jette, Lapis): the rounds before are safe at these levels. The fighter pick shows
 the bonus seal and each fighter's strong and weak points ([WEBUI_API.md](Guides/WEBUI_API.md#muscle-dome)).
 
-- With the waves in place, pick a starting level per course (per character if needed) and simulate fights to see the
-  difficulty.
-- The HP recovery between rounds starts from the original's formula and is tuned per course, **after** the simulations.
-- How to simulate is open: PIE with `JRPG.Battle.Auto` through the MCP, or a C++ automation test that runs the battle
-  resolver headless over many seeds.
-- Record the chosen levels, recovery values and the win rates found here.
-
 #### Our own score (2026-12-21)
 
 The original's points table is gone: each won round scores on how it was won. `AJRPGMuscleDome::ScoreRound` and
@@ -401,7 +387,7 @@ random, never saves AP for a Miracle and never uses Spirit), median points:
 Each course's range sits above the one before, so the **All** ranking orders by course first, then by how it was played.
 
 The Rankings board shows, per run: place, player name (12 characters wide; the online board sends it, local runs show a
-dash for now), fighter, course (on All), time, max hit and points; eight rows per page, up to 100 per tab. Ties go to
+dash), fighter, course (on All), time, max hit and points; eight rows per page, up to 100 per tab. Ties go to
 the faster run, then the older one (the board and the save's trim per course). LB / RB jump a page. Online, the
 player's best run per tab sits in a fixed footer row with its place (`#214`), and their own rows in the list are
 highlighted.
@@ -448,7 +434,7 @@ Simulated (`--infinity --runs 400`), the round where the run ends (median, 90th 
 
 The rules can be tuned by editing the file, with no plugin build.
 
-### Part 8 — Online: ranking, balance from the server, statistics · **In progress**
+### Part 8 — Online: ranking, balance from the server, statistics · **Done**
 
 The server is a separate, private project; its README holds the contract. In the plugin:
 `Private/MuscleDome/JRPGMuscleDomeOnline.{h,cpp}` (signed requests, checked answers, the pack's signature, who this PC
@@ -484,6 +470,21 @@ is) and the "Online" block of `JRPGMuscleDome.cpp` (what is sent and when).
   and send. Not in Shipping, not in this PC's ranking. The local test server takes it; the real one rejects it (no fight time).
 - **Names**: 3 to 12 characters, filtered in `98_md_names.js` while typing and again by the server, which decides.
   The server's tests check that both give the same answer.
+
+### Tested
+
+2026-12-22 and 2026-12-23, in the packaged builds unless noted:
+
+- Beginner cleared with Noa and with Gala, and an Infinity run with Noa (12 rounds, ended in a defeat): the points saved by
+  the game and the ones worked out by the server are the same.
+- The ranking is kept after the game is closed and opened again. The balance pack comes from the server.
+- The input goes back to the menu after each fight. A DualShock 4 over Bluetooth works (SDL3, see
+  [PLAYER.md](Guides/PLAYER.md)).
+- A bug report arrives with its diary.
+- Server: a changed run, an unsigned request and a false signature are refused; backup and restore work.
+
+Not tried by hand: a changed byte in `MuscleDome.sav` (the entry must be dropped, with a line in the log), and stopping PIE in the
+middle of a run (the story party and the caps must come back).
 
 ---
 
