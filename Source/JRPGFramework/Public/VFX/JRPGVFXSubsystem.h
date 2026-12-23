@@ -164,6 +164,14 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "JRPG|VFX")
 	float GetEffectFloat(FJRPGVFXHandle Handle, FName Name, float Fallback = 0.0f) const;
 
+	/**
+	 * Toca uma vez, escondido atrás do que a câmera vê, cada sistema, malha e pós-processo de todas as receitas do projeto. O
+	 * primeiro uso de um efeito carrega o asset e compila o shader no driver, e isso trava um quadro: melhor aqui, com a tela
+	 * parada, do que no meio da luta. As receitas ficam na memória enquanto o mundo existir. Chame uma vez, depois de a câmera assentar.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "JRPG|VFX")
+	void WarmUp(float Seconds = 1.2f);
+
 	/** Quantos efeitos estão tocando (testes e debug). */
 	int32 GetNumActiveEffects() const { return Instances.Num(); }
 
@@ -261,4 +269,23 @@ private:
 	FRandomStream CosmeticRng;
 
 	int32 NextId = 1;
+
+	void EndWarmUp();
+
+	/** O preaquecimento (WarmUp): as receitas ficam; os componentes saem no EndWarmUp. */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<const UJRPGVFXRecipe>> WarmRecipes;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UNiagaraComponent>> WarmNiagara;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UStaticMeshComponent>> WarmMeshes;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UPostProcessComponent> WarmPost;
+
+	/** O r.AllowOcclusionQueries de antes (-1 = não mexemos). */
+	int32 OcclusionBefore = -1;
+	FTimerHandle WarmTimer;
 };

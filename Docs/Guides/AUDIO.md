@@ -68,6 +68,7 @@ and fading a persistent component is precisely the case that needs the
   `GetEffectiveAmbientVolume` for ambience).
 - **UI sounds** (menu, shop, popups — played from C++) already respect Master × SFX
   automatically; nothing to wire.
+- **Clip sounds** (the notifies of the battle pawns and the Field enemies) respect Master × SFX too, read when each sound starts.
 - **While BGM plays:** changing Master or Music adjusts the volume LIVE.
 - **Persistence:** every change writes itself to
   `<Project>/Saved/SaveGames/JRPGSettings.sav` and reloads on startup. Options sliders only
@@ -130,7 +131,7 @@ sound). Every place that picks music names a **row**:
 |---|---|---|
 | `FJRPGBattleSetup` | `BattleMusic` | this fight's row, over everything else |
 | `FJRPGBattleSetup` | `bKeepCurrentMusic` | the fight leaves the music alone |
-| `DT_Bosses` (`FJRPGBossData`) | `Music`, `bKeepCurrentMusic` | the boss fight's row, or keep what plays (found by the fight's enemies, `UJRPGEncounterLibrary::FindBossFight`) |
+| `DT_Bosses` (`FJRPGBossData`) | `Music`, `bKeepCurrentMusic` | the boss fight's row, or keep what plays (found by the fight's enemies, `UJRPGEncounterLibrary::FindBossFight`); with nothing playing (a standalone fight, as in the Muscle Dome) a keep row uses its `Music` |
 | `AJRPGBattleArena` | `BattleMusic` (default `Battle1`), `bKeepFieldMusic` | ordinary fights here; `bKeepFieldMusic` keeps the field track (a boss with its own music still swaps) |
 | `AJRPGFieldEnemy`, `AJRPGBattleWaves` | `BattleMusic`, `bKeepCurrentMusic` | copied into the setup they build |
 
@@ -158,7 +159,7 @@ music) and the battle intro loads battle bundle `0x36F + N`, a copy of one `musi
 
 Set 9 (the Wild Arms battle theme, 2073) is on the disc but no fight uses it. Viguro and the Tetsu
 rematch use `Battle1` (their records select no set); Lu Delilas keeps the music (`-1` after the
-previous duel). The boss column comes from a disc census of every `3E FF <row>` scripted battle
+previous duel, Che's `Boss1`, which is her `Music` when she is fought on her own). The boss column comes from a disc census of every `3E FF <row>` scripted battle
 (`Extras/generate_bosses_csv.py`, `MUSIC`). In the original some scenes store `-1` on entry
 (chitei2, deroa, dohaty, garmel on one branch, jouina..jouine, retock, retockin, taiku): their
 ordinary fights keep the field music, which is `bKeepFieldMusic` on the arena.

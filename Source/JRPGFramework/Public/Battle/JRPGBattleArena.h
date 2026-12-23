@@ -173,6 +173,15 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Battle Arena|Formation", meta = (ClampMin = "0", EditCondition = "bRecentreFormation"))
 	int32 RecentreFrames = 0;
 
+	/**
+	 * No recentrar sem alvo (o começo da rodada, o Spirit), até quanto o centro da formação pode estar fora do centro da arena, em cm,
+	 * sem ninguém sair do lugar. O original recentra sempre (0): a câmera anda junto, mas numa arena com paredes perto (o Muscle Dome),
+	 * com a câmera parada no fim da rodada, o cenário inteiro salta. O golpe seguinte põe o alvo no centro de qualquer jeito, já com a
+	 * câmera em movimento, então a luta não foge do meio.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Battle Arena|Formation", meta = (ClampMin = "0.0", EditCondition = "bRecentreFormation"))
+	float RecentreToleranceCm = 350.0f;
+
 	/** A maior largura da formação num eixo, em unidades do PS1 (0x800 no original); mais que isso é comprimido. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Battle Arena|Formation", meta = (ClampMin = "0.0", EditCondition = "bRecentreFormation"))
 	float FormationSpanLimitUnits = 2048.0f;
@@ -311,6 +320,13 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Battle Arena|Transition", meta = (ClampMin = "0.0"))
 	float TransitionRevealSeconds = 0.5f;
+
+	/**
+	 * Os estilos que no original terminam num fade branco (Spin Up e Swirl, os das lutas de chefe, e o Scatter sub 2) terminam em
+	 * branco. Desligado, toda transição termina em preto.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Battle Arena|Transition")
+	bool bWhiteTransitionFade = false;
 
 	/**
 	 * A música da luta entra tantos segundos ANTES de a tela terminar de abrir (o fim do fade da transição ou da câmera). 0 = só com a

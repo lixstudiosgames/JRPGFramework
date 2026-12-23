@@ -164,6 +164,7 @@ VFX->PlayEffectById(TEXT("TornadoFlame"), Context);   // by DT_VFX row
 | `StopEffect(Handle, bImmediate)` | Soft (fades over `FadeOutTime`) or at once |
 | `StopAllEffects(bImmediate)` | End of a fight, a scene change |
 | `IsEffectPlaying(Handle)` | |
+| `WarmUp(Seconds)` | Once, with the screen still: plays every recipe's systems, meshes and post-processes behind what the camera sees, and keeps the recipes loaded. The first use of an effect loads it and compiles its shaders, which costs a visible hitch. Every fight also loads all the `DT_VFX` recipes ahead (`UJRPGBattleSceneSubsystem::PreloadFight`). Set `r.CreateShadersOnLoad=1` in the game's `[SystemSettings]`: DX11 has no PSO precaching |
 
 `DT_VFX` follows the other tables: `/Game/Data/DT_VFX`, falling back to the plugin's `Data/` folder.
 

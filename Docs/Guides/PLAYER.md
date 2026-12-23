@@ -108,6 +108,11 @@ controller creates them at runtime:
 | Menu (press) | Tab, gamepad top face button (Y on Xbox, Triangle on PlayStation) |
 | Switch character (press) | R, right stick click (R3) |
 
+On Windows the engine alone reads only XInput (Xbox) gamepads. `Private/Input/JRPGGamepadSDL.cpp` reads the
+others (DualShock 4, DualSense, Switch Pro and the generic ones SDL3 knows) and sends the same `Gamepad_*`
+keys, for the field, the menus and the fight. While an XInput gamepad is connected, real or the virtual one
+from Steam or DS4Windows, it stays silent so the same press does not arrive twice. No rumble yet.
+
 On the gamepad, sprint shares the bottom face button with interacting, as in the original: holding it
 runs, and only a new press interacts. Running into an NPC with the button held does nothing until it is
 released and pressed again. The input assets set `bConsumeInput` off on both actions so the shared

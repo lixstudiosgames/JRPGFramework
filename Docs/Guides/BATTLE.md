@@ -41,7 +41,7 @@ are in [BATTLE_STAGE.md](BATTLE_STAGE.md)):
 | `JRPG.Battle.Arts <buttons> [enemy]` | The Art chain: `JRPG.Battle.Arts High Low High 0`, `JRPG.Battle.Arts "A R A"` (letters), or arrows. The hero's handedness applies (Noa's Arms is the right arrow). The gauge limits how many buttons fit |
 | `JRPG.Battle.Auto` | Everyone who has not commanded attacks the lowest living enemy: walks the round without typing one by one |
 | `JRPG.Battle.End [victory\|defeat\|escape\|abort]` | Ends the fight from outside. `abort` leaves the party exactly as it was. `victory` is a test shortcut: it pays the EXP and Gold of **every** enemy of the fight, living ones too (a real victory only counts the defeated) |
-| `JRPG.Battle.PrintEvents 0\|1` | Each event on screen as it happens (1, the default) or only in the log |
+| `JRPG.Battle.PrintEvents 0\|1` | Each event on screen as it happens (1) or only in the log (0, the default) |
 
 Every event is also in the log (`LogTemp`, "Battle: …"), readable:
 
@@ -195,10 +195,14 @@ special starter) advances *S·R/32* clip frames per logic frame.
   combo up and writes `max(HP − total, 0)` once, on the last hit that connects, and only tests the wipe at the end of the
   action. So every hit resolves on the same target, HP stops at 0, the excess is lost (never sent to another enemy), the
   target falls (Death, knockdown) on the last connecting hit and, if it was the last enemy, victory comes when the action
-  ends. The scene shows the original's combo cluster on screen (fixed keys, so each line replaces the last): there is no counter
-  during the combo (each hit only shows its damage over the target); at the end of the action the `ComboTotal` event gives "Hit N" over "Damage X", X being the
-  damage of all the hits, the discarded excess included; a one-hit action shows only "Damage X". The next action clears it.
-  The per-hit numbers over the target stay.
+  ends. The battle HUD (placeholder, `UJRPGBattleUISubsystem::HandleBattleEvent` → `JRPGBattleHUD`) follows the
+  original: each hit throws its number out of the target's body (`UpdateHitNumbers`, a port of `FUN_801DF6B8`: a square in the world that
+  rises 24 units and widens 16 camera units a frame, projected through the camera every frame, capped at 24 of 240 rows, resting on
+  row 32, gone after 37 frames, 8 at most); at the end of every combatant's action `HIT n` / `TOTAL n` slides in at the
+  bottom right (a one-hit action: `DAMAGE n`), the discarded excess included like the `ComboTotal` event, and slides out when the next
+  action starts. Ours: the HP of the hero under attack drains at the bottom centre.
+  `UpdateArtCaption` follows the clip the actor is playing: an Art shows its name at the bottom, a Special starter slides in
+  `NEW` / `HYPER` / `SUPER` / `MIRACLE ARTS!!`, any other clip shows nothing (section 8.4 of the RE sweep).
 - **After an action** (the original's pacing, `Reference/BATTLE_TIMING.md`): the attacker's last clip plays to its natural end
   (`TailFrames` is 0), then the fight waits for the **target's reaction** (state `0x20`) - every hit records when its target is back
   on Idle (`FJRPGCombatant::ReactionHoldUntilFrame`: flinch, block, knockdown + get-up, a dying hero's Knockdown + Dying, a monster's
@@ -328,8 +332,8 @@ purpose (the original's screens were the reference for the *flow*, not for the v
 build and test.
 
 Every screen is a four-way d-pad (left / up / right / down around a centre icon), driven by the
-keyboard (arrows / WASD, Enter, Esc or Backspace), the gamepad (d-pad / stick, A, B) and the mouse (a
-click is the same press as the key). A breadcrumb at the top-left says where you are
+keyboard (arrows / WASD, Enter, Esc or Backspace), the gamepad (d-pad / stick, A, B). There is no mouse: the cursor stays hidden in the fight's screens
+(`UWebUISubsystem::SetStateInternal`; `InputMode` locks it on the JS side). A breadcrumb at the top-left says where you are
 (`Begin › Vahn › Attack`).
 
 ### 13.1 When it shows
@@ -420,7 +424,7 @@ still missing).
 ### 13.7 What to check in PIE
 
 1. `JRPG.Battle.Start gimard 2` (or a field enemy): after the fade-in the Start screen appears with the
-   three heroes at the bottom. The mouse cursor is visible; arrows / the pad take over and hide it.
+   three heroes at the bottom (a lone hero's card is narrow and centred). The mouse cursor stays hidden.
 2. Begin → Vahn's menu: Item and Ra-Seru (Meta) have an X and do nothing; Spirit commits at once (Final shows
    `Vahn | Spirit`). Attack → the four
    buttons; check the **left-handed Noa** has Arms on the right. Enter more buttons than the gauge pays:

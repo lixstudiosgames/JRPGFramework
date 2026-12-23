@@ -991,6 +991,10 @@ bool AJRPGBattleCamera::BuildTwoShotPose(FJRPGBattleCameraPose& OutPose) const
 		OutPose.Offset.Y += CameraUnitsToCm(64.0f);
 		OutPose.Offset.Z *= 0.6;
 	}
+	else
+	{
+		OutPose.Offset.Z *= StrikeDistanceScale;
+	}
 	return true;
 }
 
@@ -1025,6 +1029,10 @@ bool AJRPGBattleCamera::BuildOnTargetPose(float DeltaSeconds, FJRPGBattleCameraP
 		LadderUnits = 0.0f;
 	}
 	ApplyActionBase(OutPose);
+	if (!bClose)
+	{
+		OutPose.Offset.Z *= StrikeDistanceScale;   // a mesma dos golpes: a câmera não recua no knockdown
+	}
 	if (CameraOption == EJRPGBattleCameraOption::Far)
 	{
 		OutPose.Yaw = Live.Yaw;   // a opção Far não monta o giro do 8: fica onde está

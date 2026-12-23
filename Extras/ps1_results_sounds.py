@@ -86,8 +86,12 @@ def extract_samples(vab_exe, path):
         body = None
         for delta in (0, 4, -4):
             start = offset + delta
-            last = start + size - 16
-            if start >= 0 and last + 1 < len(data) and data[last + 1] & 1:
+            if start < 0 or start + size > len(data):
+                continue
+            # A primeira flag de fim tem que estar no fim (o último bloco, ou o penúltimo numa amostra em loop):
+            # num alinhamento errado o último bloco às vezes também tem o bit, mas outro bloco o tem antes
+            ends = [b for b in range(0, size, 16) if data[start + b + 1] & 1]
+            if ends and ends[0] >= size - 32:
                 body = data[start:start + size]
                 break
         if body is None:

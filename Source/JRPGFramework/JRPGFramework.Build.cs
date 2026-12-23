@@ -44,14 +44,20 @@ public class JRPGFramework : ModuleRules
 		PrivateDependencyModuleNames.AddRange(
 			new string[]
 			{
+				"AssetRegistry",    // achar as receitas de VFX para o preaquecimento (JRPGVFXSubsystem.cpp)
 				"Slate",
 				"SlateCore",
 				"NavigationSystem", // a party no Field: lugares ao lado do líder no navmesh
 				"EngineSettings",   // a vitória em tela dividida: o split da engine em colunas (JRPGBattleSplitView.cpp)
 				"Niagara",          // as camadas de partículas dos efeitos (JRPGVFXSubsystem.cpp)
-				"D3D11RHI"     // Para OpenSharedResource1 no side Unreal (Parte 4)
+				"D3D11RHI",    // Para OpenSharedResource1 no side Unreal (Parte 4)
+				"ApplicationCore",  // teclas e usuário dos controles (JRPGGamepadSDL.cpp)
+				"InputDevice",      // registrar os controles do SDL3 na engine (JRPGGamepadSDL.cpp)
+				"HTTP"              // o ranking online do Muscle Dome (JRPGMuscleDomeOnline.cpp)
 			}
 		);
+		// A assinatura dos pedidos (HMAC-SHA256) e a do balanceamento (Ed25519): JRPGMuscleDomeOnline.cpp
+		AddEngineThirdPartyPrivateStaticDependencies(Target, "OpenSSL");
 
 		// --- Libs de sistema D3D11/DXGI (usadas pelo GPUDriver customizado) ---
 		PublicSystemLibraries.AddRange(new string[]
@@ -94,6 +100,10 @@ public class JRPGFramework : ModuleRules
 			RuntimeDependencies.Add(Path.Combine(ResourcesPath, Res));
 		}
 
+		// --- SDL3 (controles que não são XInput) ---
+		// Solta ao lado do jogo: o Windows não carrega DLL de dentro do pak. Sem .lib: JRPGGamepadSDL.cpp busca as funções.
+		RuntimeDependencies.Add(Path.Combine(ModuleDirectory, "..", "..", "Content", "ThirdParty", "SDL3", "SDL3.dll"));
+
 		// --- Assets de runtime da WebUI (shell.html + fontes + imagens) ---
 		// OBRIGATÓRIO. O staging do UE copia das pastas Content de plugin apenas
 		// .uasset/.umap COZIDOS; arquivos crus (html/ttf/png) ficam de fora do
@@ -105,9 +115,16 @@ public class JRPGFramework : ModuleRules
 		// retrato novo entra no pacote sem precisar recompilar o módulo.
 		// A pasta src/ NÃO entra — é fonte do Extras/build_webui.py, não runtime.
 		string WebUIPath = Path.Combine(ModuleDirectory, "..", "..", "Content", "UI", "WebUI");
-		RuntimeDependencies.Add(Path.Combine(WebUIPath, "shell.html"));
-		RuntimeDependencies.Add(Path.Combine(WebUIPath, "fonts", "*.ttf"));
-		RuntimeDependencies.Add(Path.Combine(WebUIPath, "images", "*.png"));
+		//
+		// UFS = dentro do .pak (e criptografado com ele), nao solto ao lado do exe: o Ultralight le pelo
+		// FUltralightUEFileSystem (UltralightRenderThread.cpp), que passa pelo pak antes do disco.
+		RuntimeDependencies.Add(Path.Combine(WebUIPath, "shell.html"), StagedFileType.UFS);
+		// "..." = a pasta inteira, com subpastas e qualquer extensao (images/battle, images/muscledome, os .webp)
+		RuntimeDependencies.Add(Path.Combine(WebUIPath, "fonts", "..."), StagedFileType.UFS);
+		RuntimeDependencies.Add(Path.Combine(WebUIPath, "images", "..."), StagedFileType.UFS);
+		// As ondas do Muscle Dome: lidas como arquivo cru (AJRPGBattleWaves::ResolveWavesFilePath), pelo mesmo motivo.
+		// No pak para ninguem editar o JSON e melhorar o ranking.
+		RuntimeDependencies.Add(Path.Combine(ModuleDirectory, "..", "..", "Content", "Data", "Waves", "*.json"), StagedFileType.UFS);
 
 		// --- CÓPIA AUTOMÁTICA DE DLLS PARA EVITAR ERRO DE CARREGAMENTO DO MÓDULO ---
 		// O Windows precisa achar as DLLs quando carrega a DLL do plugin. Copiar para as pastas de Binários garante isso.

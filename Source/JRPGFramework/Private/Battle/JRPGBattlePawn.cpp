@@ -1,6 +1,7 @@
 #include "Battle/JRPGBattlePawn.h"
 #include "Components/AudioComponent.h"
 #include "Arts/JRPGArtSequence.h"
+#include "Audio/AudioSubsystem.h"
 #include "Battle/BattleFormulas.h"
 #include "Battle/JRPGAnimNotify_AuraFlash.h"
 #include "Battle/JRPGAnimNotify_LoopWindow.h"
@@ -360,6 +361,14 @@ void AJRPGBattlePawn::PlayClipBlended(UAnimSequence* Clip, bool bLoop, float Pla
 	if (Anim)
 	{
 		Anim->PlayClip(Clip, PlayRate, BlendTime, bLoop);
+		if (BlendTime <= 0.0f)
+		{
+			// Corte seco: a pose troca AGORA. O relógio da luta anda depois de a malha calcular a pose do quadro (TickObjects vem depois do
+			// PrePhysics), e quem chama já andou o passo do fim do clip anterior (SlideBy): sem isto um quadro desenha a pose velha, já
+			// deslocada, na posição nova, e o corpo aparece o passo à frente (dentro do inimigo). Delta 0: nenhum notify de som dispara
+			Mesh->TickAnimation(0.0f, false);
+			Mesh->RefreshBoneTransforms();
+		}
 		return;
 	}
 	// Sem instância (a malha ainda sem asset): o último recurso é o single node
@@ -2199,7 +2208,8 @@ void AJRPGBattlePawn::ShowEvent(const FJRPGBattleEvent& Event, const FString& Te
 		}
 	}
 
-	if (bShowEventText && !Text.IsEmpty() && GetWorld())
+	// O número do dano é do HUD (UJRPGBattleUISubsystem::UpdateHitNumbers)
+	if (bShowEventText && Event.Type != EJRPGBattleEventType::Damage && !Text.IsEmpty() && GetWorld())
 	{
 		// O resumo da combo fica acima do número do último golpe
 		const float Height = (Capsule ? Capsule->GetScaledCapsuleHalfHeight() + 40.0f : 140.0f) + (Event.Type == EJRPGBattleEventType::ComboTotal ? 45.0f : 0.0f);
@@ -2230,6 +2240,7 @@ UAudioComponent* AJRPGBattlePawn::SpawnNotifySound(USkeletalMeshComponent* MeshC
 		UE_LOG(LogTemp, Warning, TEXT("BattlePawn: o som %s de um clip não é um one-shot — não toca (vazaria uma instância por notify)"), *GetNameSafe(Sound));
 		return nullptr;
 	}
+	VolumeMultiplier *= UAudioSubsystem::SFXVolumeIn(MeshComp->GetWorld());   // as opções (Master x SFX); o notify da engine não as conhece
 	// Como no UE 5.8: só prende ao bone / à malha com bFollow ligado; sem ele o AttachName é ignorado e o som toca solto no ponto
 	if (bFollow)
 	{

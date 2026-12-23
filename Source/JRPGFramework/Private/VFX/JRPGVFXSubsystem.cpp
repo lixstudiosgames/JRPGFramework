@@ -1,5 +1,6 @@
 #include "VFX/JRPGVFXSubsystem.h"
 #include "VFX/JRPGVFXRecipe.h"
+#include "AssetRegistry/AssetRegistryModule.h"
 #include "Camera/CameraSubsystem.h"
 #include "Core/CoreSubsystem.h"
 #include "Components/MeshComponent.h"
@@ -11,6 +12,7 @@
 #include "Engine/DataTable.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "GameFramework/Pawn.h"
@@ -21,6 +23,7 @@
 #include "NiagaraComponent.h"
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
+#include "TimerManager.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogJRPGVFX, Log, All);
 
@@ -117,6 +120,8 @@ bool UJRPGVFXSubsystem::DoesSupportWorldType(const EWorldType::Type WorldType) c
 void UJRPGVFXSubsystem::Deinitialize()
 {
 	// O mundo está saindo e os componentes vão com ele: nada a devolver (o pool do Niagara pode nem existir mais)
+	EndWarmUp();
+	WarmRecipes.Reset();
 	Instances.Reset();
 	FreeMeshes.Reset();
 	FreeLights.Reset();
@@ -322,6 +327,124 @@ float UJRPGVFXSubsystem::GetEffectFloat(FJRPGVFXHandle Handle, FName Name, float
 		: nullptr;
 	const FJRPGVFXFloatParam* Param = Instance ? Instance->FloatParams.Find(Name) : nullptr;
 	return Param ? Param->Evaluate() : Fallback;
+}
+
+// --- Preaquecimento ---
+
+void UJRPGVFXSubsystem::WarmUp(float Seconds)
+{
+	UWorld* World = GetWorld();
+	const APlayerController* Controller = World ? World->GetFirstPlayerController() : nullptr;
+	if (!Controller || WarmRecipes.Num() > 0)
+	{
+		return;
+	}
+	const double Began = FPlatformTime::Seconds();
+
+	// Atrás da parede que a câmera vê: a placa de vídeo desenha (e compila), mas nada aparece
+	FVector Eye;
+	FRotator Look;
+	Controller->GetPlayerViewPoint(Eye, Look);
+	const FVector Forward = Look.Vector();
+	FHitResult Hit;
+	const bool bWall = World->LineTraceSingleByChannel(Hit, Eye, Eye + Forward * 10000.0, ECC_Visibility);
+	const FVector Where = Eye + Forward * ((bWall ? Hit.Distance : 3000.0) + 600.0);
+
+	// Escondido, o que a oclusão descarta nem chega a ser desenhado
+	if (IConsoleVariable* Occlusion = IConsoleManager::Get().FindConsoleVariable(TEXT("r.AllowOcclusionQueries")))
+	{
+		OcclusionBefore = Occlusion->GetInt();
+		Occlusion->SetWithCurrentPriority(0);
+	}
+
+	TArray<FAssetData> Assets;
+	FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get().GetAssetsByClass(UJRPGVFXRecipe::StaticClass()->GetClassPathName(), Assets);
+	TSet<const UObject*> SeenSystems, SeenMaterials;
+	TSet<TPair<const UObject*, const UObject*>> SeenMeshes;
+	for (const FAssetData& Asset : Assets)
+	{
+		const UJRPGVFXRecipe* Recipe = Cast<UJRPGVFXRecipe>(Asset.GetAsset());
+		if (!Recipe)
+		{
+			continue;
+		}
+		WarmRecipes.Add(Recipe);
+		// Luz, corpo e shake não têm shader próprio
+		for (const FJRPGVFXLayer& Layer : Recipe->Layers)
+		{
+			const TPair<const UObject*, const UObject*> MeshKey(Layer.Mesh.Get(), Layer.Material.Get());
+			if (Layer.Type == EJRPGVFXLayerType::Niagara && Layer.System && !SeenSystems.Contains(Layer.System))
+			{
+				SeenSystems.Add(Layer.System);
+				if (UNiagaraComponent* Niagara = UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, Layer.System, Where, FRotator::ZeroRotator,
+					FVector::OneVector, false, false, ENCPoolMethod::None, false))
+				{
+					// Acelerado: os emissores que entram depois também precisam aparecer
+					Niagara->SetCustomTimeDilation(4.0f);
+					Niagara->Activate(true);
+					WarmNiagara.Add(Niagara);
+				}
+			}
+			else if (Layer.Type == EJRPGVFXLayerType::Mesh && Layer.Mesh && !SeenMeshes.Contains(MeshKey))
+			{
+				SeenMeshes.Add(MeshKey);
+				if (UStaticMeshComponent* Mesh = AcquireMesh())
+				{
+					Mesh->EmptyOverrideMaterials();
+					Mesh->SetStaticMesh(Layer.Mesh);
+					for (int32 Slot = 0; Layer.Material && Slot < Mesh->GetNumMaterials(); ++Slot)
+					{
+						Mesh->SetMaterial(Slot, Layer.Material);
+					}
+					Mesh->SetWorldTransform(FTransform(Where));
+					Mesh->SetVisibility(true);
+					WarmMeshes.Add(Mesh);
+				}
+			}
+			else if (Layer.Type == EJRPGVFXLayerType::PostProcess && Layer.Material && !SeenMaterials.Contains(Layer.Material))
+			{
+				SeenMaterials.Add(Layer.Material);
+				WarmPost = WarmPost ? WarmPost.Get() : AcquirePostProcess();
+				if (UMaterialInstanceDynamic* Material = WarmPost ? UMaterialInstanceDynamic::Create(Layer.Material, WarmPost) : nullptr)
+				{
+					Material->SetScalarParameterValue(Recipe->FadeParameter, 0.0f);
+					WarmPost->Settings.WeightedBlendables.Array.Add(FWeightedBlendable(1.0f, Material));
+					WarmPost->bEnabled = true;
+				}
+			}
+		}
+	}
+	UE_LOG(LogJRPGVFX, Log, TEXT("WarmUp: %d receitas (%d sistemas, %d malhas, %d pós-processos), %.0f ms para carregar, %.0f uu à frente da câmera%s."),
+		WarmRecipes.Num(), WarmNiagara.Num(), WarmMeshes.Num(), SeenMaterials.Num(), (FPlatformTime::Seconds() - Began) * 1000.0,
+		FVector::Dist(Eye, Where), bWall ? TEXT("") : TEXT(" (sem parede na frente)"));
+	World->GetTimerManager().SetTimer(WarmTimer, this, &UJRPGVFXSubsystem::EndWarmUp, FMath::Max(Seconds, 0.1f), false);
+}
+
+void UJRPGVFXSubsystem::EndWarmUp()
+{
+	for (UNiagaraComponent* Niagara : WarmNiagara)
+	{
+		if (IsValid(Niagara))
+		{
+			Niagara->DestroyComponent();
+		}
+	}
+	WarmNiagara.Reset();
+	for (UStaticMeshComponent* Mesh : WarmMeshes)
+	{
+		ReleaseMesh(Mesh);
+	}
+	WarmMeshes.Reset();
+	ReleasePostProcess(WarmPost);
+	WarmPost = nullptr;
+	if (OcclusionBefore >= 0)
+	{
+		if (IConsoleVariable* Occlusion = IConsoleManager::Get().FindConsoleVariable(TEXT("r.AllowOcclusionQueries")))
+		{
+			Occlusion->SetWithCurrentPriority(OcclusionBefore);
+		}
+		OcclusionBefore = -1;
+	}
 }
 
 // --- Linha de tempo ---

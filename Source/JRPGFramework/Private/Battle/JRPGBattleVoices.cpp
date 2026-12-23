@@ -180,7 +180,7 @@ float FJRPGBattleVoices::Shout(UWorld* World, const FJRPGBattleVoiceBankData& Ba
 		{
 			if (USoundBase* Cue = Bank.FinisherCue.LoadSynchronous())
 			{
-				UGameplayStatics::PlaySound2D(World, Cue, SFXVolume(World));
+				UGameplayStatics::PlaySound2D(World, Cue, UAudioSubsystem::SFXVolumeIn(World));
 			}
 			return 0.0f;
 		}
@@ -312,7 +312,7 @@ void FJRPGBattleVoices::Tick(UWorld* World)
 
 void FJRPGBattleVoices::StartVoice(UWorld* World, USoundBase* Sound, bool bFanfare)
 {
-	UAudioComponent* Component = Sound ? UGameplayStatics::CreateSound2D(World, Sound, SFXVolume(World)) : nullptr;
+	UAudioComponent* Component = Sound ? UGameplayStatics::CreateSound2D(World, Sound, UAudioSubsystem::SFXVolumeIn(World)) : nullptr;
 	if (!Component)
 	{
 		return;
@@ -362,11 +362,4 @@ void FJRPGBattleVoices::StopAll()
 		}
 	}
 	OtherVoices.Reset();
-}
-
-float FJRPGBattleVoices::SFXVolume(const UWorld* World)
-{
-	const UGameInstance* GameInstance = World ? World->GetGameInstance() : nullptr;
-	const UAudioSubsystem* Audio = GameInstance ? GameInstance->GetSubsystem<UAudioSubsystem>() : nullptr;
-	return Audio ? Audio->GetEffectiveSFXVolume() : 1.0f;
 }

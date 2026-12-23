@@ -187,6 +187,7 @@ bool UJRPGBattleTransition::TickTransition(float DeltaSeconds)
 		AfterSeconds = 0.0f;
 		int32 Level = 0;
 		FJRPGBattleIntroEffect::FadeAt(Effect.GetStyle(), Effect.GetSub(), TotalFrames, Level, bEndWhite);
+		bEndWhite = bEndWhite && Timing.bWhiteFade;
 		TFunction<void(bool)> Callback = MoveTemp(FinishedCallback);
 		FinishedCallback = nullptr;
 		if (Callback)
@@ -250,7 +251,27 @@ bool UJRPGBattleTransition::CaptureViewport(UGameViewportClient* Client, int32 C
 	FViewport* Viewport = Client->Viewport;
 	TArray<FColor> Pixels;
 	const FIntPoint Size = Viewport->GetSizeXY();
-	if (Size.X <= 0 || Size.Y <= 0 || !Viewport->ReadPixels(Pixels) || Pixels.Num() != Size.X * Size.Y)
+	bool bRead = false;
+	if (Viewport->GetRenderTargetTexture().IsValid())
+	{
+		bRead = Viewport->ReadPixels(Pixels);   // editor (PIE): o viewport tem render target próprio
+	}
+	else if (Size.X > 0 && Size.Y > 0)
+	{
+		// Jogo empacotado: o viewport desenha direto no backbuffer da janela, que só está ligado durante o Draw (fora dele o
+		// ReadPixels lê uma textura nula e devolve cinza). Desenha um quadro sem Present e lê de dentro dele, como o
+		// screenshot da engine (FViewport::Draw -> ProcessScreenShots).
+		const FDelegateHandle Handle = UGameViewportClient::OnViewportRendered().AddLambda([&bRead, &Pixels, Viewport](FViewport* Rendered)
+		{
+			if (Rendered == Viewport)
+			{
+				bRead = Viewport->ReadPixels(Pixels);
+			}
+		});
+		Viewport->Draw(/*bShouldPresent=*/false);
+		UGameViewportClient::OnViewportRendered().Remove(Handle);
+	}
+	if (Size.X <= 0 || Size.Y <= 0 || !bRead || Pixels.Num() != Size.X * Size.Y)
 	{
 		UE_LOG(LogTemp, Warning, TEXT("BattleTransition: a captura do viewport falhou — a luta entra pelo fade"));
 		return false;
@@ -468,6 +489,7 @@ int32 UJRPGBattleTransition::Paint(const FGeometry& Geometry, FSlateWindowElemen
 	bool bWhite = false;
 	if (FJRPGBattleIntroEffect::FadeAt(Effect.GetStyle(), Effect.GetSub(), Effect.GetFrame(), Level, bWhite))
 	{
+		bWhite = bWhite && Timing.bWhiteFade;
 		const uint8 L = static_cast<uint8>(Level);
 		AddScreenQuad(WhiteUV, bWhite ? FColor(L, L, L, 0) : FColor(0, 0, 0, L));
 	}

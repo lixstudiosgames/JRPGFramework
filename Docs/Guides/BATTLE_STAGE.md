@@ -121,6 +121,7 @@ A combatant without a model appears as its capsule only, and the arena says why 
 | `TransitionColor` | black | The colour of the `Fade` style and of the way out. |
 | `TransitionStyle` / `TransitionSubStyle` | Auto / -1 | The field-to-battle transition for fights here when the fight does not pick one (below). |
 | `TransitionHoldSeconds` / `TransitionRevealSeconds` | 0.6 / 0.5 | After the effect, the end colour stays full this long with the fight already assembled underneath (the original's CD load), then fades into the fight; the intro's sweep starts with that fade. |
+| `bWhiteTransitionFade` | false | The styles that whiten out in the original (spin-up, the scripted fights' one; swirl; scatter sub 2) end in white; off, every transition ends in black. |
 | `TransitionPlaybackRate` | 1 | The effect's speed (1 = the port's 60 frames a second; less = slower). |
 | `TransitionSoundFadeSeconds` | 1.5 | The battle-start sound fades out over this once the fight shows (0 = cut). |
 | `TransitionCurtainScale` | 3 | The curtain style's working image: 320 x 240 times this (two CPU passes a frame). |
@@ -141,8 +142,8 @@ intro presentation" and `cutscene.md` "Field-to-battle transition"). When a figh
    arena) before the screen has finished opening (the end of the reveal fade), not with the start sound that would cover its
    first bars;
 2. captures the last frame of the viewport and draws one of five styles over it, on a black base, at 60 frames a second, for
-   **132 frames** (2.2 s; the swirl 252, 4.2 s), each with its fade ramp at the end (white for spin-up, swirl and scatter sub 2,
-   black for the rest);
+   **132 frames** (2.2 s; the swirl 252, 4.2 s), each with its fade ramp at the end (white for spin-up, swirl and scatter sub 2 with
+   `bWhiteTransitionFade`, black otherwise and for the rest);
 3. with the screen fully on that colour, assembles the fight underneath, holds the colour (`TransitionHoldSeconds`) and fades it
    into the fight (`TransitionRevealSeconds`); the intro's sweep and the start sound's fade-out (`TransitionSoundFadeSeconds`)
    begin with that fade. With the `Fade` style the camera fade opens the fight (`TransitionTime`) and the sound fades then.
@@ -202,7 +203,8 @@ The original's battle camera, from the RE (`Docs/Reference/BATTLE_RE_SWEEP.md` s
 - **Lens** (`bOriginalLens`): 64° horizontal at 4:3 with the vertical held (about 50°); a wider screen shows more at the
   sides.
 - **Formation recentre**: the camera moves its focus with `OnFormationShifted` in the same frame, as the original does, so
-  `bRecentreFormation` no longer shows a jump.
+  `bRecentreFormation` no longer shows a jump. At the start of a round the camera is at rest and near walls would jump, so nobody
+  moves while the formation is within `RecentreToleranceCm` (350) of the arena's centre.
 
 | Shot | When | Pose |
 |---|---|---|
@@ -211,8 +213,8 @@ The original's battle camera, from the RE (`Docs/Reference/BATTLE_RE_SWEEP.md` s
 | **Member** (case 0) | Menu Command and Attack (arts entry) screens | Close-up of the hero being commanded: focus on his feet, looking at him from the front 21° to one side (`0x8F0 - facing`), shifted so he sits left of centre (`TR.x -0x200`), ~266 cm away, eye at his row of the original's height table (Vahn 1152 ≈ 125 cm, Noa 960, Gala 1408; `MemberLiftUnits`), tilt 2.8°. |
 | **TargetEnemy** (case 1) | Menu Target screen | Behind and above the hero, looking from the camera's focus to the enemy under the cursor (`0x800 - bearing`): focus on the hero, ~355 cm away, eye ~166 cm up, tilt 22.5°. Moving the cursor swings the camera to the next enemy. |
 | **Action** (case 6) | The actor's wind-up and walk (`Windup` / `Advance`), a Spirit turn; the end hold of an action without a hit | The actor's live position on the floor (the camera walks with him), the action yaw, level, eye ~139 cm up; distance from the monster's size class `clamp(class << 7, 0xC00, 0x1400)` (~532..887 cm; the target's class when a hero attacks, the monster's own when it attacks), Spirit `0x800` (~355 cm). |
-| **TwoShot** (case 7) | The strikes (`Strike` / `Chain`, and anything after the first strike); `Recovery` with the target standing | Midpoint of the two bodies on the floor; the action yaw minus `0x700`, reached **one way only** when the strikes begin (from case 6): if the short arc goes back it takes the long arc (the camera swings around to the other side); back from an Art's camera, or between 7 and 8, it takes the short arc. Close option: level, eye `+0x40`, 3/5 of the distance. |
-| **OnTarget** (case 8) | `Recovery` with the target on its knockdown / get-up or dead; the end hold (`DoneHoldSeconds`, 1 s) of a hit action | The target's body on the floor (the actor if the target is gone); yaw as case 7 (Far option: the yaw it has). **Close option only:** a dead target is framed falling (eye drops, levels and pushes in over ~0.4 s, then a flat pose once it lands), a standing one is re-aimed by its height (party: eye at its full height while animating, the close-up height minus `0x140` idle; monster: 7/8 of its height while animating, held while idle), with eye floors `0x280` / `0x300` turning the rest into tilt. |
+| **TwoShot** (case 7) | The strikes (`Strike` / `Chain`, and anything after the first strike); `Recovery` with the target standing | Midpoint of the two bodies on the floor; the action yaw minus `0x700`, reached **one way only** when the strikes begin (from case 6): if the short arc goes back it takes the long arc (the camera swings around to the other side); back from an Art's camera, or between 7 and 8, it takes the short arc. Close option: level, eye `+0x40`, 3/5 of the distance. Ours, in the other options: the distance times `StrikeDistanceScale` (0.8). |
+| **OnTarget** (case 8) | `Recovery` with the target on its knockdown / get-up or dead; the end hold (`DoneHoldSeconds`, 1 s) of a hit action | The target's body on the floor (the actor if the target is gone); yaw as case 7 (Far option: the yaw it has); distance times `StrikeDistanceScale` too, except in the Close option. **Close option only:** a dead target is framed falling (eye drops, levels and pushes in over ~0.4 s, then a flat pose once it lands), a standing one is re-aimed by its height (party: eye at its full height while animating, the close-up height minus `0x140` idle; monster: 7/8 of its height while animating, held while idle), with eye floors `0x280` / `0x300` turning the rest into tilt. |
 | **Art** (the per-Art camera) | Over 6 / 7 / 8 while a hero plays an Art (or the Super / Miracle dash) that has an "arm" in the original, the target alive, option not Far | The original's 13 arms (`FUN_801D71B8`): seeded on the hero (TR `(0, 0x400, 0x400)`, `0x600` high for Gala), each arm cuts between framings by the clip's cursor and adds rows of **`DT_ArtCamera`** plus two ramps; much quicker eases (1, 3 or 6 display frames: 1 is a cut). |
 | **Victory** (the results sequencer `FUN_8004E568`) | From the fight being won until the screen is black (`bVictoryShots`; the arena's `bVictorySequence`) | On the hero who poses (the leader; the first hero standing if he is down), focus on his body on the floor. First the wait (`UBattleSubsystem::VictoryLoadFrames`, 80): case 8's stand-off, level, `TR (0, 0x400, prescale(0x280 * 5/2))`, the yaw from the last action's ladder. Then, with the pose playing: case 6's battle-over arm, from the front (`0x800 - facing`), raw distance `0x500`, eye at 5x the height of his body centre with the `0x280` floor, moved by the **win-pose camera script** of that hero and pose (an accumulator running 8 a display frame from the pose's start), so the shot keeps moving through the hold. |
 
@@ -244,7 +246,8 @@ the rows at 0 (a warning in the log).
 character's front turned by `-angle` (0 = from behind, `0x800` = at his face). The original's world is Y-down, so the side
 could come out mirrored: `bMirrorYaw` swaps it.
 
-Tuning on the class: `DistanceScale` (every eye distance; 1 = the original's), `ChaseSteps` / `FarChaseSteps` (0 = hard
+Tuning on the class: `DistanceScale` (every eye distance; 1 = the original's), `StrikeDistanceScale` (only the strikes and the
+target; 1 = the original's, 0.8 by default), `ChaseSteps` / `FarChaseSteps` (0 = hard
 cut), `StartYaw` (relative to the arena; the original opens at 0, both rows in line; 20° by default), `OrbitDegreesPerSecond`,
 `bMirrorYaw`, `bMenuShots` (off = the menu stays on the far shot), the `Member*` / `Target*` numbers, `bActionShots`,
 `CameraOption`, `bFollowGameOption`, `bRandomStyle`, the `Action*` / `Style*` / `*YawUnits` numbers, `DoneHoldSeconds`,
@@ -275,11 +278,16 @@ in Phase 3.
 `AJRPGBattleWaves` runs fights in a row. Drag one into the map:
 
 - `WavesFile`: the JSON with the waves, relative to the project's `Content` folder —
-  `Data/Waves/muscle_dome.json`. It is read **on every play**: edit in the Studio, save, play.
-  Empty, the actor uses the `Waves` / `Party` properties in the Details panel. "Import Waves
-  File" copies the file into those properties (saved with the map).
+  `Data/Waves/muscle_dome.json`. Not there, the plugin's `Content` folder is tried (the Muscle Dome
+  courses ship there: `Data/Waves/md_*.json`). It is read **on every play**: edit in the Studio,
+  save, play. Empty, the actor uses the `Waves` / `Party` properties in the Details panel. "Import
+  Waves File" copies the file into those properties (saved with the map).
 - `Arena`: where. Empty = the arena picked from the actor's position.
 - `bAutoStart`.
+- `bNoRewards`: the fights pay nothing (no EXP, no Gold, no results screen).
+
+The real Muscle Dome mode is `AJRPGMuscleDome` ([MUSCLE_DOME.md](../MUSCLE_DOME.md)): it drives one of
+these (its own, or the one in its `Waves` field, with `bAutoStart` off) wave by wave.
 
 Winning a wave calls the next one; losing, escaping or aborting stops them. It runs on the
 field GameMode: the party stands in the ring between waves.

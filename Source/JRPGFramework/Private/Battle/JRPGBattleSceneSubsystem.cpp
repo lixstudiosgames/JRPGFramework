@@ -1,11 +1,19 @@
 #include "Battle/JRPGBattleSceneSubsystem.h"
+#include "Animation/AnimSequence.h"
+#include "Arts/ArtsData.h"
 #include "Arts/ArtsSubsystem.h"
 #include "Arts/JRPGArtsRules.h"
 #include "Audio/AudioSubsystem.h"
 #include "Audio/BattleMusicData.h"
+#include "AssetRegistry/AssetData.h"
+#include "AssetRegistry/AssetRegistryModule.h"
+#include "Battle/EnemyActionData.h"
+#include "Battle/HeroBattleData.h"
 #include "Battle/JRPGEncounterTypes.h"
 #include "Core/CoreSubsystem.h"
+#include "Engine/AssetManager.h"
 #include "Engine/DataTable.h"
+#include "Engine/StreamableManager.h"
 #include "Materials/MaterialInterface.h"
 #include "Sound/SoundWave.h"
 #include "Battle/BattleFormulas.h"
@@ -29,8 +37,11 @@
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "Kismet/GameplayStatics.h"
+#include "Misc/PackageName.h"
 #include "Components/AudioComponent.h"
 #include "TimerManager.h"
+#include "UObject/UnrealType.h"
+#include "VFX/JRPGVFXTypes.h"
 
 namespace
 {
@@ -38,6 +49,37 @@ namespace
 	{
 		const UGameInstance* GI = World ? World->GetGameInstance() : nullptr;
 		return GI ? GI->GetSubsystem<UBattleSubsystem>() : nullptr;
+	}
+
+	/** Toda referência soft dentro de uma struct ou de um objeto (também nas listas e structs de dentro). */
+	void AddSoftPaths(const UStruct* Type, const void* Data, TSet<FSoftObjectPath>& Out)
+	{
+		for (TPropertyValueIterator<FSoftObjectProperty> It(Type, Data); It; ++It)
+		{
+			const FSoftObjectPath Path = static_cast<const FSoftObjectPtr*>(It.Value())->ToSoftObjectPath();
+			if (Path.IsValid())
+			{
+				Out.Add(Path);
+			}
+		}
+	}
+
+	/** As referências das linhas de uma tabela que passam no filtro. */
+	template <typename RowType>
+	void AddRowPaths(const TCHAR* TableName, TSet<FSoftObjectPath>& Out, TFunctionRef<bool(const FName&, const RowType&)> Wanted)
+	{
+		const UDataTable* Table = UCoreSubsystem::ResolveDataTable(TableName);
+		if (!Table || Table->GetRowStruct() != RowType::StaticStruct())
+		{
+			return;
+		}
+		Table->ForeachRow<RowType>(TEXT("PreloadFight"), [&](const FName& Key, const RowType& Row)
+		{
+			if (Wanted(Key, Row))
+			{
+				AddSoftPaths(RowType::StaticStruct(), &Row, Out);
+			}
+		});
 	}
 
 	/** JRPG.Battle.Start <EnemyKey> [Quantos] [Level] [roll|none|back|first] [estilo]: uma luta onde o jogador está. */
@@ -99,8 +141,8 @@ namespace
 	}
 
 	TAutoConsoleVariable<int32> CVarPrintBattleEvents(
-		TEXT("JRPG.Battle.PrintEvents"), 1,
-		TEXT("1 (padrão) escreve na tela cada evento da luta (dano, miss, bloqueio, queda, Art...); 0 só no log."),
+		TEXT("JRPG.Battle.PrintEvents"), 0,
+		TEXT("1 escreve na tela cada evento da luta (dano, miss, bloqueio, queda, Art...); 0 (padrão) só no log."),
 		ECVF_Default);
 
 	/** O alvo de um comando de debug: o N-ésimo inimigo (0 = o primeiro) se o argumento é um número; senão o vivo de menor slot. */
@@ -131,11 +173,6 @@ namespace
 	/** A chave da linha de recusa na tela, ao lado do prompt (7421): a linha nova substitui a velha. */
 	constexpr uint64 RefusalMessageKey = 7422;
 	constexpr uint64 PromptMessageKey = 7421;
-
-	/** O resumo da combo no fim da ação: "Hit N" na linha de cima, "Damage X" na de baixo (a linha nova substitui a velha). */
-	constexpr uint64 ComboHitMessageKey = 7430;
-	constexpr uint64 ComboDamageMessageKey = 7431;
-	constexpr float ComboMessageSeconds = 10.0f;
 
 	/** Um aviso de comando que não valeu: no log E na tela (senão a luta parece travada esperando o comando). */
 	void ShowCommandNotice(const FString& Text)
@@ -350,6 +387,7 @@ void UJRPGBattleSceneSubsystem::Deinitialize()
 	}
 	SetShoutDilation(1.0f);
 	Voices.End();
+	FightAssets.Reset();
 	// A tela dividida fecha (os jogadores temporários saem e o split do projeto volta: o CDO dos settings vive a sessão do editor). Sem
 	// mexer no WebUI com o mundo saindo: o reset do shell na troca de mapa limpa os cards
 	bVictoryResultsUp = false;
@@ -385,6 +423,14 @@ void UJRPGBattleSceneSubsystem::HandleBattleStarted(const FJRPGBattleSetup& Setu
 	PendingCombatants = Combatants;
 	ChooseArena(Setup);
 	Phase = EPhase::Entering;
+
+	// A transição já dá mais de um segundo para o disco; o que faltar o EnterBattleScene espera
+	TArray<FName> Heroes, Enemies;
+	for (const FJRPGCombatant& C : Combatants)
+	{
+		(C.Type == EJRPGCombatantType::Enemy ? Enemies : Heroes).AddUnique(C.Key);
+	}
+	PreloadFight(Heroes, Enemies);
 
 	// A luta só anda com a cena montada e a tela aberta: a resolução espera (os comandos entram, nada toca) para
 	// que nenhum golpe aconteça com a tela preta e sem pawn para mostrá-lo
@@ -431,6 +477,60 @@ void UJRPGBattleSceneSubsystem::HandleBattleStarted(const FJRPGBattleSetup& Setu
 		ScheduleBattleMusic(0.0f);
 		EnterBattleScene();
 	}
+}
+
+void UJRPGBattleSceneSubsystem::PreloadFight(const TArray<FName>& Heroes, const TArray<FName>& Enemies)
+{
+	TSet<FSoftObjectPath> Paths;
+	AddRowPaths<FCharacterData>(TEXT("DT_Characters"), Paths, [&](const FName& Key, const FCharacterData&) { return Heroes.Contains(Key); });
+	AddRowPaths<FJRPGArtData>(TEXT("DT_Arts"), Paths, [&](const FName&, const FJRPGArtData& Row) { return Heroes.Contains(Row.Character); });
+	AddRowPaths<FJRPGBattleVoiceBankData>(TEXT("DT_BattleVoices"), Paths, [&](const FName& Key, const FJRPGBattleVoiceBankData&) { return Heroes.Contains(Key); });
+	AddRowPaths<FJRPGEnemyData>(TEXT("DT_Enemies"), Paths, [&](const FName& Key, const FJRPGEnemyData&) { return Enemies.Contains(Key); });
+	AddRowPaths<FJRPGEnemyActionData>(TEXT("DT_EnemyActions"), Paths, [&](const FName&, const FJRPGEnemyActionData& Row) { return Enemies.Contains(Row.Enemy); });
+	AddRowPaths<FJRPGVFXRow>(TEXT("DT_VFX"), Paths, [](const FName&, const FJRPGVFXRow&) { return true; });
+
+	// Os clips do herói que são achados pelo nome (UJRPGArtSequenceLibrary::LoadHeroClip): AS_Vahn_Battle_* na pasta da malha
+	const UDataTable* Characters = UCoreSubsystem::ResolveDataTable(TEXT("DT_Characters"));
+	const IAssetRegistry& Registry = FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get();
+	for (const FName& Hero : Heroes)
+	{
+		const FCharacterData* Row = Characters ? Characters->FindRow<FCharacterData>(Hero, TEXT("PreloadFight"), false) : nullptr;
+		if (!Row || Row->BattleMesh.IsNull())
+		{
+			continue;
+		}
+		const FString MeshPackage = Row->BattleMesh.ToSoftObjectPath().GetLongPackageName();
+		FString Prefix = FPackageName::GetShortName(MeshPackage);
+		Prefix.RemoveFromStart(TEXT("SK_"));
+		Prefix = TEXT("AS_") + Prefix + TEXT("_");
+		TArray<FAssetData> Assets;
+		Registry.GetAssetsByPath(FName(*FPackageName::GetLongPackagePath(MeshPackage)), Assets);
+		for (const FAssetData& Asset : Assets)
+		{
+			if (Asset.AssetName.ToString().StartsWith(Prefix) && Asset.AssetClassPath == UAnimSequence::StaticClass()->GetClassPathName())
+			{
+				Paths.Add(Asset.GetSoftObjectPath());
+			}
+		}
+	}
+
+	// Os sons e materiais escolhidos na arena e no pawn dela
+	const AJRPGBattleArena* Current = Arena.Get();
+	if (Current)
+	{
+		AddSoftPaths(Current->GetClass(), Current, Paths);
+	}
+	const UClass* PawnClass = Current && Current->PawnClass ? Current->PawnClass.Get() : AJRPGBattlePawn::StaticClass();
+	AddSoftPaths(PawnClass, PawnClass->GetDefaultObject(), Paths);
+
+	// O pedido novo entra antes de o velho sair: o que as duas lutas usam não sai da memória
+	TSharedPtr<FStreamableHandle> Old = MoveTemp(FightAssets);
+	if (Paths.Num() > 0)
+	{
+		FightAssets = UAssetManager::GetStreamableManager().RequestAsyncLoad(Paths.Array(), FStreamableDelegate(), FStreamableManager::AsyncLoadHighPriority,
+			false, false, TEXT("JRPGFight"));
+	}
+	UE_LOG(LogTemp, Log, TEXT("BattleScene: carregando %d assets da luta (%d herói(s), %d inimigo(s))"), Paths.Num(), Heroes.Num(), Enemies.Num());
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -502,6 +602,7 @@ bool UJRPGBattleSceneSubsystem::StartFieldTransition(const FJRPGBattleSetup& Set
 		Timing.PlaybackRate = Current->TransitionPlaybackRate;
 		Timing.HoldSeconds = Current->TransitionHoldSeconds;
 		Timing.RevealSeconds = Current->TransitionRevealSeconds;
+		Timing.bWhiteFade = Current->bWhiteTransitionFade;
 	}
 	TWeakObjectPtr<UJRPGBattleSceneSubsystem> WeakThis(this);
 	return Transition->Start(GetWorld(), Style, Sub, CurtainScale, Timing,
@@ -684,12 +785,6 @@ void UJRPGBattleSceneSubsystem::HandleBattleEvent(const FJRPGBattleEvent& Event)
 				Pawn->EndPostActionSpacing();
 			}
 		}
-		// A ação nova apaga o resumo da combo da anterior
-		if (GEngine)
-		{
-			GEngine->RemoveOnScreenDebugMessage(ComboHitMessageKey);
-			GEngine->RemoveOnScreenDebugMessage(ComboDamageMessageKey);
-		}
 		if (AJRPGBattlePawn* Actor = PawnOf(Event.SlotIndex))
 		{
 			if (const FJRPGActionTimeline* Timeline = Battle->FindTimeline(Event.ActionIndex))
@@ -740,22 +835,6 @@ void UJRPGBattleSceneSubsystem::HandleBattleEvent(const FJRPGBattleEvent& Event)
 			Target->ShowEvent(Event, (Event.Flags & FJRPGBattleEventFlag::ArtHit) ? FString::Printf(TEXT("%d!"), Event.Value) : FString::FromInt(Event.Value), true);
 			// O defensor vira para quem bateu e recua um pouco (a reação do golpe: o knockback, limitado pela arena)
 			Target->ReactToHit(PawnOf(Event.SlotIndex), Event.Frame, (Event.Flags & FJRPGBattleEventFlag::Knockdown) != 0, false);
-		}
-		break;
-	case EJRPGBattleEventType::ComboTotal:
-		// O fim da ação, como o cluster do original: "Hit N" em cima e "Damage X" embaixo, X = o dano de todos os golpes, o
-		// que passou do HP também. Um golpe só mostra apenas o Damage (o DAMAGE do original). O número em cima de cada alvo fica
-		if (GEngine)
-		{
-			if (Event.Count >= 2)
-			{
-				GEngine->AddOnScreenDebugMessage(ComboHitMessageKey, ComboMessageSeconds, FColor::Yellow, FString::Printf(TEXT("Hit %d"), Event.Count));
-			}
-			else
-			{
-				GEngine->RemoveOnScreenDebugMessage(ComboHitMessageKey);
-			}
-			GEngine->AddOnScreenDebugMessage(ComboDamageMessageKey, ComboMessageSeconds, FColor::Orange, FString::Printf(TEXT("Damage %d"), Event.Value));
 		}
 		break;
 	case EJRPGBattleEventType::Miss:
@@ -1568,7 +1647,8 @@ void UJRPGBattleSceneSubsystem::StartBattleMusic(const FJRPGBattleSetup& Setup)
 		FJRPGBossData Boss;
 		if (UJRPGEncounterLibrary::FindBossFight(Setup.Enemies, Boss))
 		{
-			if (Boss.bKeepCurrentMusic)
+			// Mantém o tema do duelo anterior só se houver um tocando: avulsa (a Muscle Dome), vale o Music da linha
+			if (Boss.bKeepCurrentMusic && Audio->IsBGMPlaying())
 			{
 				return;
 			}
@@ -1683,6 +1763,12 @@ void UJRPGBattleSceneSubsystem::EnterBattleScene()
 	bFieldHidden = true;
 	OnFieldHidden.Broadcast();
 
+	if (FightAssets.IsValid() && !FightAssets->HasLoadCompleted())
+	{
+		const double Began = FPlatformTime::Seconds();
+		FightAssets->WaitUntilComplete();
+		UE_LOG(LogTemp, Log, TEXT("BattleScene: esperei %.0f ms pelo resto do carregamento, com a tela coberta"), (FPlatformTime::Seconds() - Began) * 1000.0);
+	}
 	if (AJRPGBattleArena* Current = Arena.Get())
 	{
 		Current->AssembleBattle(PendingSetup, PendingCombatants);
@@ -2056,6 +2142,10 @@ void UJRPGBattleSceneSubsystem::PlanFormationShift(const AJRPGBattlePawn* Focus,
 				Max = FMath::Max(Max, P[Axis]);
 			}
 			Center[Axis] = (Min + Max) * 0.5;
+		}
+		if (Center.Size2D() < static_cast<double>(Current->RecentreToleranceCm))
+		{
+			return;   // perto do meio: o salto do cenário apareceria mais do que o desvio (RecentreToleranceCm)
 		}
 	}
 	Center.Z = 0.0;

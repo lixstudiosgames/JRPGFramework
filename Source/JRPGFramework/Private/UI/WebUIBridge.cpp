@@ -209,6 +209,22 @@ static JSValueRef JSC_OnBattleInput(JSContextRef ctx, JSObjectRef, JSObjectRef, 
 	return JSValueMakeUndefined(ctx);
 }
 
+static JSValueRef JSC_OnMuscleDome(JSContextRef ctx, JSObjectRef, JSObjectRef, size_t argc, const JSValueRef argv[], JSValueRef*)
+{
+	if (argc > 0)
+	{
+		// Tudo como texto: 'start' manda índices, 'language' manda o código do idioma
+		FString Action = JSValToFString(ctx, argv[0]);
+		FString A = argc > 1 ? JSValToFString(ctx, argv[1]) : FString();
+		FString B = argc > 2 ? JSValToFString(ctx, argv[2]) : FString();
+		ExecuteOnGameThread([Action, A, B](UWebUIBridge* Bridge)
+		{
+			Bridge->OnMuscleDome(Action, A, B);
+		});
+	}
+	return JSValueMakeUndefined(ctx);
+}
+
 static JSValueRef JSC_OnDevCommand(JSContextRef ctx, JSObjectRef, JSObjectRef, size_t argc, const JSValueRef argv[], JSValueRef*)
 {
 	if (argc > 0)
@@ -383,6 +399,7 @@ void UWebUIBridge::BindNativeFunctions(void* RawView)
 	AttachFn("onpartytoggle",        JSC_OnPartyToggle);
 	AttachFn("onitemdiscard",        JSC_OnItemDiscard);
 	AttachFn("onbattleinput",        JSC_OnBattleInput);
+	AttachFn("onmuscledome",         JSC_OnMuscleDome);
 
 	// 1. Cria o objeto "ue" (window.ue) para compatibilidade nativa com scripts CEF antigos
 	JSObjectRef UeObj = JSObjectMake(Ctx, nullptr, nullptr);
@@ -491,6 +508,14 @@ void UWebUIBridge::OnBattleInput(const FString& Action, int32 A, int32 B)
 	if (WebUISubsystem)
 	{
 		WebUISubsystem->HandleBattleInputFromJS(Action, A, B);
+	}
+}
+
+void UWebUIBridge::OnMuscleDome(const FString& Action, const FString& A, const FString& B)
+{
+	if (WebUISubsystem)
+	{
+		WebUISubsystem->HandleMuscleDomeFromJS(Action, A, B);
 	}
 }
 

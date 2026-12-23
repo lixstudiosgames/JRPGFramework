@@ -130,6 +130,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "JRPG|WebUI")
 	void OnBattleInput(const FString& Action, int32 A, int32 B);
 
+	/** O Muscle Dome (bridge.onmuscledome): a ação e dois argumentos como texto. Quem confere é o AJRPGMuscleDome. */
+	UFUNCTION(BlueprintCallable, Category = "JRPG|WebUI")
+	void OnMuscleDome(const FString& Action, const FString& A, const FString& B);
+
 private:
 	UPROPERTY()
 	UWebUISubsystem* WebUISubsystem;

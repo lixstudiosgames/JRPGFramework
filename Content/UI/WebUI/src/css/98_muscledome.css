@@ -1,0 +1,755 @@
+/* 98_muscledome.css - Muscle Dome (ver 98_muscledome.js)
+   Visual da arte conceito: letras de aço gasto que vira ferrugem, placas de sucata parafusadas.
+   Para o Ultralight: transform em vez de rotate:/scale:/translate: soltos, texturas em PNG (nada de filtro SVG),
+   radial-gradient só em círculo (os parafusos). O corner-shape (canto chanfrado) não existe no Ultralight:
+   lá a placa fica com canto arredondado. */
+
+@font-face { font-family: 'Anton'; src: url('fonts/Anton-Regular.ttf') format('truetype'); }
+@font-face { font-family: 'Bungee'; src: url('fonts/Bungee-Regular.ttf') format('truetype'); }
+@font-face { font-family: 'Kaushan Script'; src: url('fonts/KaushanScript-Regular.ttf') format('truetype'); }
+/* O Cinzel em negrito como família própria: o font: das regras volta o peso ao normal, e assim o normal já é o negrito */
+@font-face { font-family: 'MD Cinzel'; src: url('fonts/Cinzel-Bold.ttf') format('truetype'); }
+/* Os números: o Cinzel Black, o do número do LV no menu do shell (.party-lv b) */
+@font-face { font-family: 'MD Cinzel Black'; src: url('fonts/Cinzel-Black.ttf') format('truetype'); }
+
+#screen-muscledome {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;      /* só teclado e controle (a tela fica numa parede, longe do mouse) */
+    --md-speck: url('images/muscledome/md_speck.png');
+    --md-rust: url('images/muscledome/md_rustmap.png');
+    --md-scratch: url('images/muscledome/md_scratch.png');
+    --md-ink: #110b07;
+    --md-pick: #ff8c1e;
+}
+
+#md-stage {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 853px;              /* o JS troca pela proporção do widget */
+    height: 480px;
+    transform-origin: center;
+    color: #ddd5ca;
+    /* O texto usa a fonte do resto do shell (Cinzel, em negrito); ficam na Anton os títulos (.md-fx) e os nomes nas
+       placas (curso e lutador). --md-text nas palavras, --md-num nos números e etiquetas */
+    --md-text: 'MD Cinzel', serif;
+    --md-num: 'MD Cinzel', serif;
+    --md-digits: 'MD Cinzel Black', serif;
+    font-family: var(--md-num);
+    user-select: none;
+    transition: opacity 0.3s linear;
+}
+
+#md-shake { position: absolute; inset: 0; }
+#md-fontload { position: absolute; left: 0; top: 0; opacity: 0; pointer-events: none; }
+#md-shake.md-shaking { animation: md-shake 320ms linear; }
+@keyframes md-shake {
+    0%, 100% { transform: translate(0, 0); }
+    20% { transform: translate(-9px, 5px); }
+    40% { transform: translate(8px, -6px); }
+    60% { transform: translate(-6px, -3px); }
+    80% { transform: translate(4px, 4px); }
+}
+
+.md-screen { position: absolute; inset: 0; display: none; }
+.md-screen.md-on { display: block; }
+.md-line { position: absolute; left: 0; right: 0; text-align: center; white-space: nowrap; }
+
+/* ---------- Letras: aço gasto que vira ferrugem para a direita, condensado e inclinado ---------- */
+.md-fx {
+    display: inline-block;
+    padding: 0 0.14em;
+    font-family: 'Anton', sans-serif;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    position: relative;
+    transform: skewX(-9deg);
+    /* O metal (degradê, ferrugem, sombras) é desenhado num canvas pelo JS (paintArt); esta cor chapada só aparece se
+       o canvas não pintar. Ver "Ultralight performance" no Docs/MUSCLE_DOME.md */
+    color: #ece6dd;
+    text-shadow: 2px 2px 0 var(--md-ink), -2px 2px 0 var(--md-ink), 2px -2px 0 var(--md-ink), -2px -2px 0 var(--md-ink),
+        0 4px 0 #24180f, 6px 9px 0 rgba(0, 0, 0, 0.45);
+}
+/* Letras pintadas: o texto fica no layout, invisível, e o canvas por cima */
+.md-painted > .md-tx { visibility: hidden; }
+.md-bl { display: inline-block; width: 0; height: 0; }
+.md-art { position: absolute; max-width: none; pointer-events: none; }
+/* O Welcome é cursivo (como no jogo) */
+.md-script .md-fx { font-family: 'Kaushan Script', cursive; text-transform: none; padding: 0 12px; }
+
+/* ---------- Batida na parede: vem de perto da câmera e crava ---------- */
+.md-slam { opacity: 0; }
+.md-slam.md-hit { animation: md-slam-in 0.2s cubic-bezier(.55, 0, 1, .45) forwards; }
+@keyframes md-slam-in { from { opacity: 0; transform: scale(3.4); } 70% { opacity: 1; } to { opacity: 1; transform: scale(1); } }
+/* Já cravado: a tela voltou (display) sem nova batida, então a animação de entrada não pode recomeçar */
+.md-slam.md-still { animation: none; opacity: 1; }
+.md-slam.md-gone { animation: md-slam-out 0.35s ease-in forwards; }
+@keyframes md-slam-out { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(1.5); } }
+
+.md-crack { position: absolute; left: 0; top: 0; pointer-events: none; opacity: 0.6; transition: opacity 0.3s; }
+.md-dust {
+    position: absolute;
+    width: 26px; height: 26px; margin: -13px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(200, 190, 175, 0.8), rgba(200, 190, 175, 0) 70%);
+    animation: md-dust 1s cubic-bezier(.2, .8, .4, 1) forwards;
+}
+@keyframes md-dust {
+    from { transform: translate(0, 0) scale(0.4); opacity: 0.9; }
+    to { transform: translate(var(--dx), var(--dy)) scale(var(--ds)); opacity: 0; }
+}
+
+/* ---------- Welcome ---------- */
+#md-welcome { top: 185px; font-size: 54px; line-height: 90px; }
+
+/* ---------- Escolha de curso ---------- */
+#md-tag { top: 26px; font-size: 112px; line-height: 150px; }
+#md-tag .md-fx { transform: rotate(-3deg) skewX(-9deg); }
+/* Barra de metal parafusada sob o título */
+#md-tag::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    left: 50%;
+    top: 121px;
+    width: 760px;
+    height: 20px;
+    transform: translateX(-50%) rotate(-3deg);
+    border-radius: 3px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 0 0 1px #0d0a08, 0 4px 0 rgba(0, 0, 0, 0.5);
+    background:
+        radial-gradient(circle at 12px 50%, #d6cec2 0 2px, #4a3f36 3px, #0d0a08 4px, transparent 5px),
+        radial-gradient(circle at calc(100% - 12px) 50%, #d6cec2 0 2px, #4a3f36 3px, #0d0a08 4px, transparent 5px),
+        radial-gradient(circle at 50% 50%, #d6cec2 0 2px, #4a3f36 3px, #0d0a08 4px, transparent 5px),
+        var(--md-speck) 0 0 / 160px, var(--md-rust) 0 0 / 240px, linear-gradient(#a19a91, #57504a 50%, #2e2925);
+}
+
+#md-plates { position: absolute; left: 0; right: 0; top: 200px; height: 230px; display: flex; justify-content: center; }
+
+/* Placa de sucata: aço riscado e enferrujado, cantos chanfrados, parafusos; a escolhida ganha só o contorno laranja */
+.md-plate {
+    --tilt: 0deg;
+    position: relative;
+    flex: none;
+    width: 146px;
+    height: 182px;
+    margin: 0 8px;
+    text-align: center;
+    opacity: 0;
+    overflow: hidden;
+    border-radius: 14px;
+    corner-shape: bevel;
+    --inset: inset 0 0 0 2px #0d0a08, inset 0 0 0 4px #6d655c, inset 0 0 0 6px #1b1511;
+    /* Sem desfoque: sombra borrada custa caro no Ultralight; a vinheta de dentro são os dois primeiros gradientes do fundo.
+       A seleção troca na hora, sem transição: cada quadro de transição é a tela inteira repintada, e a troca parecia atrasada */
+    box-shadow: var(--inset), 0 0 0 0 transparent, 3px 5px 0 rgba(0, 0, 0, 0.45);
+    background:
+        linear-gradient(90deg, rgba(0, 0, 0, 0.5), transparent 16%, transparent 84%, rgba(0, 0, 0, 0.5)),
+        linear-gradient(rgba(0, 0, 0, 0.5), transparent 14%, transparent 86%, rgba(0, 0, 0, 0.55)),
+                radial-gradient(circle at 14px 14px, #d6cec2 0 2px, #4a3f36 3px, #0d0a08 4px, transparent 5px),
+        radial-gradient(circle at calc(100% - 14px) 14px, #d6cec2 0 2px, #4a3f36 3px, #0d0a08 4px, transparent 5px),
+        radial-gradient(circle at 14px calc(100% - 14px), #d6cec2 0 2px, #4a3f36 3px, #0d0a08 4px, transparent 5px),
+        radial-gradient(circle at calc(100% - 14px) calc(100% - 14px), #d6cec2 0 2px, #4a3f36 3px, #0d0a08 4px, transparent 5px),
+        var(--md-speck) 0 0 / 160px, var(--md-scratch) 0 0 / 200px, var(--md-rust) 30px 10px / 240px,
+        linear-gradient(165deg, #b3aea7, #746f69 45%, #928c84 70%, #5a5650);
+    transform: rotate(var(--tilt));
+}
+/* A não escolhida fica apagada por uma película por cima (era filter: brightness, caro demais no Ultralight) */
+.md-plate::after, .md-bar::after, .md-tab::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    pointer-events: none;
+    border-radius: inherit;
+    background-color: rgba(14, 10, 8, 0.14);
+}
+/* A escolhida clareia um pouco por cima (na parede, com a luz da cena, o metal escuro some) */
+.md-plate.md-sel::after, .md-bar.md-sel::after, .md-tab.md-sel::after { background-color: rgba(255, 244, 228, 0.2); }
+.md-bar.md-off::after { background-color: rgba(24, 22, 20, 0.6); }
+.md-plate:nth-child(odd) { --tilt: -2deg; }
+.md-plate:nth-child(4n+3) { --tilt: 1.5deg; }
+.md-plate:nth-child(4) { --tilt: 1deg; }
+/* Sem forwards: o transform segurado pela animação apagaria o da seleção */
+.md-plate.md-in { opacity: 1; animation: md-mount 0.22s cubic-bezier(.55, 0, 1, .45); }
+@keyframes md-mount { from { opacity: 0; transform: rotate(var(--tilt)) scale(1.6); } to { opacity: 1; transform: rotate(var(--tilt)) scale(1); } }
+.md-plate.md-sel {
+    z-index: 2;
+    transform: rotate(var(--tilt)) translateY(-8px) scale(1.08);
+    box-shadow: var(--inset), 0 0 0 3px var(--md-pick), 6px 12px 0 rgba(0, 0, 0, 0.4);
+}
+.md-plate.md-fall { animation: md-fall 0.7s cubic-bezier(.5, 0, 1, .6) forwards; }
+@keyframes md-fall { from { opacity: 1; } to { opacity: 1; transform: translateY(560px) rotate(35deg); } }
+.md-plate.md-chosen::after { animation: md-flash 0.5s; }
+@keyframes md-flash { 30% { background-color: rgba(255, 236, 210, 0.55); } }
+
+/* Pincelada escura atrás do nome, com um traço embaixo */
+.md-plate .md-brush {
+    position: absolute;
+    left: 8px; right: 8px; top: 34px;
+    height: 48px;
+    background: url('images/muscledome/md_brush.png') center / 100% 100%;
+}
+.md-plate .md-brush::after {
+    content: '';
+    position: absolute;
+    left: 14%; right: 8%; bottom: 0;
+    height: 3px;
+    transform: rotate(-2deg);
+    /* o traço claro e a sombra de 1 px embaixo, os dois em gradiente: o Ultralight pinta um box-shadow de fora por baixo
+       do elemento inteiro, e as pontas transparentes ficavam pretas */
+    background:
+        linear-gradient(90deg, transparent, #cfc6ba 20%, #cfc6ba 80%, transparent) 0 0 / 100% 2px no-repeat,
+        linear-gradient(90deg, transparent, #000 20%, #000 80%, transparent) 0 2px / 100% 1px no-repeat;
+}
+.md-plate .md-name {
+    position: relative;
+    margin-top: 36px;
+    padding: 0 8px;
+    font: 30px/42px 'Anton', sans-serif;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    white-space: nowrap;
+    transform: skewX(-9deg);
+    color: #ece6dd;
+    text-shadow: 1px 1px 0 var(--md-ink), -1px 1px 0 var(--md-ink), 1px -1px 0 var(--md-ink), -1px -1px 0 var(--md-ink),
+        2px 3px 0 rgba(0, 0, 0, 0.7);
+}
+/* Selo de bronze: estrelas, caveira (Chefes) ou o infinito */
+.md-plate .md-mark { height: 26px; margin-top: 14px; color: #cf8f42; }
+.md-plate .md-mark svg {
+    width: 26px; height: 26px; margin: 0 2px;
+    overflow: visible;
+    fill: currentColor;
+}
+/* Relevo do selo: cópias do ícone por trás (brilho em cima, borda escura embaixo, sombra) no lugar do drop-shadow */
+.md-plate .md-mark .md-mk-sh { fill: rgba(0, 0, 0, 0.45); color: rgba(0, 0, 0, 0.45); }
+.md-plate .md-mark .md-mk-dk { fill: #3a2410; color: #3a2410; }
+.md-plate .md-mark .md-mk-hi { fill: #ffe2ae; color: #ffe2ae; }
+.md-plate .md-mark.md-big { height: 38px; margin-top: 8px; }
+.md-plate .md-mark.md-big svg { width: 38px; height: 38px; }
+.md-plate .md-count {
+    margin-top: 8px;
+    font: 17px var(--md-text);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    text-shadow: 0 2px 0 var(--md-ink);
+}
+/* ---------- Curso Boss (difícil): aço em brasa; selecionado, queima como a aura dos VFX ---------- */
+/* A placa com aura não pinta fundo: ele está na .md-face (z -1) e a aura fica atrás dela (z -2), vazando pelas bordas */
+.md-plate.md-boss, .md-plate.md-infinity {
+    overflow: visible;
+    background: none;
+    box-shadow: 0 0 0 0 transparent, 0 0 0 0 transparent, 3px 5px 0 rgba(0, 0, 0, 0.45);
+}
+.md-plate.md-boss.md-sel, .md-plate.md-infinity.md-sel { box-shadow: none; }
+.md-plate .md-face {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: 14px;
+    corner-shape: bevel;
+    box-shadow: var(--inset);
+}
+.md-plate.md-boss .md-face {
+    background:
+        radial-gradient(circle at 14px 14px, #f0d2b8 0 2px, #6a2a18 3px, #0d0a08 4px, transparent 5px),
+        radial-gradient(circle at calc(100% - 14px) 14px, #f0d2b8 0 2px, #6a2a18 3px, #0d0a08 4px, transparent 5px),
+        radial-gradient(circle at 14px calc(100% - 14px), #f0d2b8 0 2px, #6a2a18 3px, #0d0a08 4px, transparent 5px),
+        radial-gradient(circle at calc(100% - 14px) calc(100% - 14px), #f0d2b8 0 2px, #6a2a18 3px, #0d0a08 4px, transparent 5px),
+        var(--md-speck) 0 0 / 160px, var(--md-scratch) 0 0 / 200px, var(--md-rust) 30px 10px / 240px,
+        linear-gradient(165deg, #7a2416, #3a0d08 45%, #5a160c 70%, #200604);
+}
+/* Selecionado: a borda vira metal incandescente e a brasa entra pelas beiradas */
+.md-plate.md-boss.md-sel .md-face {
+    box-shadow: inset 0 0 0 2px #ffd870, inset 0 0 0 5px rgba(255, 154, 32, 0.8), inset 0 0 0 9px rgba(255, 70, 0, 0.4), inset 0 0 0 14px rgba(160, 20, 0, 0.25);
+}
+.md-plate.md-boss .md-mark { color: #ff8a3c; }
+
+/* ---------- Infinity: placa de diamante (facetas em gradientes de corte seco); selecionada, fios de luz sobem em volta (a aura do JS) ---------- */
+.md-plate.md-infinity { --inset: inset 0 0 0 2px #0a0b20, inset 0 0 0 4px #8fb4e8, inset 0 0 0 6px #17164a; }
+.md-plate.md-infinity .md-face {
+    background:
+        radial-gradient(circle at 14px 14px, #f2fbff 0 2px, #5a6fc0 3px, #0a0b20 4px, transparent 5px),
+        radial-gradient(circle at calc(100% - 14px) 14px, #f2fbff 0 2px, #5a6fc0 3px, #0a0b20 4px, transparent 5px),
+        radial-gradient(circle at 14px calc(100% - 14px), #f2fbff 0 2px, #5a6fc0 3px, #0a0b20 4px, transparent 5px),
+        radial-gradient(circle at calc(100% - 14px) calc(100% - 14px), #f2fbff 0 2px, #5a6fc0 3px, #0a0b20 4px, transparent 5px),
+        linear-gradient(118deg, rgba(255, 255, 255, 0.26) 0 17%, transparent 17% 44%, rgba(255, 255, 255, 0.13) 44% 53%, transparent 53% 82%, rgba(255, 255, 255, 0.16) 82%),
+        linear-gradient(57deg, rgba(255, 150, 230, 0.3) 0 20%, transparent 20% 60%, rgba(120, 235, 255, 0.24) 60% 74%, transparent 74%),
+        var(--md-scratch) 0 0 / 200px,
+        linear-gradient(155deg, #2aa6cf, #2f55c8 34%, #6a35bd 66%, #c04a9f);
+}
+.md-plate.md-infinity.md-sel .md-face {
+    box-shadow: inset 0 0 0 2px #f4fdff, inset 0 0 0 5px rgba(120, 225, 255, 0.8), inset 0 0 0 9px rgba(150, 90, 255, 0.45), inset 0 0 0 14px rgba(255, 110, 215, 0.25);
+}
+.md-plate.md-infinity .md-mark img { width: 92px; height: 46px; margin-top: -4px; }
+.md-plate.md-infinity .md-count { font-size: 12px; line-height: 20px; margin-top: 6px; }
+
+/* O fogo (desenhado pelo JS num canvas) fica por cima do card, só nas bordas, e sobra para fora:
+   24 px dos lados, 46 em cima (as chamas sobem), 20 embaixo — igual ao AURA_BOX do JS */
+.md-plate .md-aura { position: absolute; left: -24px; right: -24px; top: -46px; bottom: -20px; z-index: 1; pointer-events: none; opacity: 0; }
+.md-plate.md-sel .md-aura { opacity: 1; }
+/* O glow faz o papel do bloom do jogo (lá a aura é aditiva com bloom) */
+.md-plate .md-aura canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+/* Dica do rodapé numa plaquinha parafusada (comum às telas que esperam o jogador) */
+#md-hint {
+    display: none;
+    position: absolute;
+    z-index: 5;
+    left: 50%;
+    bottom: 8px;
+    transform: translateX(-50%);
+    padding: 7px 30px 6px;
+    white-space: nowrap;
+    font: 12px var(--md-num);
+    color: #c9ccd0;
+    text-shadow: 2px 2px 0 #000;
+    border-radius: 8px;
+    corner-shape: bevel;
+    box-shadow: inset 0 0 0 2px #0d0a08, inset 0 0 0 3px #6d655c, 0 4px 0 rgba(0, 0, 0, 0.45);
+    background:
+        radial-gradient(circle at 12px 50%, #d6cec2 0 2px, #4a3f36 3px, #0d0a08 4px, transparent 5px),
+        radial-gradient(circle at calc(100% - 12px) 50%, #d6cec2 0 2px, #4a3f36 3px, #0d0a08 4px, transparent 5px),
+        var(--md-speck) 0 0 / 160px, linear-gradient(#5f5a54, #2f2b28);
+}
+#md-hint svg { width: 9px; height: 9px; fill: currentColor; vertical-align: 1px; }
+/* O "Voltar": separado por um traço */
+#md-hint .md-page { margin-left: 22px; padding-left: 22px; background: linear-gradient(#0d0a08, #0d0a08) 0 50% / 2px 14px no-repeat; }
+#md-hint .md-page i { display: inline-block; margin-right: 3px; padding: 0 4px; font: 9px/13px var(--md-num); font-style: normal; border-radius: 3px; background: #0d0a08; color: #ddd5ca; }
+#md-hint .md-page b { font-family: var(--md-digits); font-weight: normal; color: var(--md-pick); }
+/* O número dentro de "8 Rounds" nas placas */
+.md-count .md-n { font-family: var(--md-digits); font-weight: normal; }
+#md-hint .md-back { margin-left: 22px; padding-left: 22px; background: linear-gradient(#0d0a08, #0d0a08) 0 50% / 2px 14px no-repeat; }
+#md-hint .md-back svg { width: 12px; height: 12px; vertical-align: -1px; }
+#md-hint.md-on { display: block; }
+#md-hint .md-l { transform: rotate(180deg); }
+#md-hint .md-u { transform: rotate(-90deg); }
+#md-hint .md-d { transform: rotate(90deg); }
+
+/* O rodapé do menu, na altura da dica: a versão à esquerda e o estúdio à direita, longe das bordas (há objetos do mapa na frente) */
+.md-foot { position: absolute; bottom: 13px; font: 11px/16px var(--md-num); letter-spacing: 1px; color: #b9b2a8; text-shadow: 1px 1px 0 #000; }
+#md-version { left: 110px; }
+#md-credit { right: 130px; }
+
+/* ---------- ROUND n / FIGHT! ---------- */
+#md-round-word { top: 80px; font-size: 70px; line-height: 100px; letter-spacing: 4px; }
+#md-round-num { top: 170px; font-size: 170px; line-height: 200px; }
+#md-fight { top: 160px; font-size: 120px; line-height: 170px; }
+
+/* ---------- Linha de baixo da escolha de curso: Multiplayer (em breve), Rankings e Options ---------- */
+#md-row { position: absolute; left: 0; right: 0; top: 398px; display: flex; justify-content: center; }
+.md-bar {
+    --tilt: 0deg;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 246px;
+    height: 34px;
+    padding: 0 22px;
+    white-space: nowrap;
+    box-sizing: border-box;
+    margin: 0 8px;
+    opacity: 0;
+    font: 20px var(--md-text);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: #ddd5ca;
+    text-shadow: 0 2px 0 var(--md-ink);
+    border-radius: 8px;
+    corner-shape: bevel;
+    --inset: inset 0 0 0 2px #0d0a08, inset 0 0 0 3px #6d655c;
+    box-shadow: var(--inset), 0 0 0 0 transparent, 2px 4px 0 rgba(0, 0, 0, 0.45);
+    background:
+        linear-gradient(90deg, rgba(0, 0, 0, 0.45), transparent 10%, transparent 90%, rgba(0, 0, 0, 0.45)),
+        radial-gradient(circle at 12px 50%, #d6cec2 0 2px, #4a3f36 3px, #0d0a08 4px, transparent 5px),
+        radial-gradient(circle at calc(100% - 12px) 50%, #d6cec2 0 2px, #4a3f36 3px, #0d0a08 4px, transparent 5px),
+        var(--md-speck) 0 0 / 160px, var(--md-scratch) 0 0 / 200px, var(--md-rust) 60px 0 / 240px,
+        linear-gradient(#a59f97, #6a655f 55%, #4e4944);
+}
+#md-row.md-four .md-bar { width: 188px; margin: 0 6px; padding: 0 10px; font-size: 14px; }
+.md-bar svg { flex: none; width: 18px; height: 18px; margin-right: 8px; fill: currentColor; }
+.md-bar.md-in { opacity: 1; animation: md-mount 0.22s cubic-bezier(.55, 0, 1, .45); }
+.md-bar.md-sel {
+    z-index: 2;
+    transform: translateY(-3px);
+    box-shadow: var(--inset), 0 0 0 3px var(--md-pick), 4px 8px 0 rgba(0, 0, 0, 0.4);
+}
+/* Etiqueta "em breve" pregada no canto da placa, fora do fluxo (não come a largura do nome) */
+.md-bar .md-soon {
+    position: absolute;
+    right: 14px;
+    top: -9px;
+    transform: rotate(4deg);
+    padding: 1px 6px 0;
+    font: 9px/14px var(--md-num);
+    color: #b9b2a8;
+    text-shadow: none;
+    border-radius: 3px;
+    box-shadow: inset 0 0 0 1px #8a8279;
+    background: #2b2724;
+}
+.md-bar.md-fall { animation: md-fall 0.7s cubic-bezier(.5, 0, 1, .6) forwards; }
+
+/* ---------- Escolha do lutador ---------- */
+#md-fighter-tag { top: 34px; font-size: 76px; line-height: 110px; }
+#md-fighter-tag .md-fx { transform: rotate(-2deg) skewX(-9deg); }
+#md-fighters { position: absolute; left: 0; right: 0; top: 152px; height: 290px; display: flex; justify-content: center; }
+.md-plate.md-fplate { width: 196px; height: 280px; margin: 0 14px; }
+.md-fplate .md-portrait {
+    width: 126px;
+    height: 126px;
+    margin: 18px auto 0;
+    overflow: hidden;
+    border-radius: 4px;
+    box-shadow: 0 0 0 2px #0d0a08, 0 0 0 4px #6d655c, 0 0 0 6px #1b1511;
+    background: #1b1511;
+}
+.md-fplate .md-portrait img { display: block; width: 100%; height: 100%; }
+/* O não escolhido: mais escuro que a película da placa (era grayscale + brightness, caro no Ultralight) */
+.md-fplate .md-portrait { position: relative; }
+.md-fplate .md-portrait::after { content: ''; position: absolute; inset: 0; background: rgba(20, 22, 26, 0.45); }
+.md-fplate.md-sel .md-portrait::after { opacity: 0; }
+.md-fplate .md-name { margin-top: 8px; }
+
+/* O selo do bônus do curso: uma etiqueta de brasa colada no canto do retrato, torta como o "Coming soon" */
+.md-fplate .md-bonus {
+    position: absolute;
+    right: 12px;
+    top: 12px;
+    transform: rotate(7deg);
+    padding: 3px 7px 2px;
+    text-align: center;
+    border-radius: 3px;
+    background: linear-gradient(170deg, #c7441d, #7e1d0c);
+    box-shadow: inset 0 0 0 1px #ffb070, 0 0 0 2px #1b0b06, 2px 3px 0 rgba(0, 0, 0, 0.6);
+}
+.md-fplate .md-bonus i { display: block; font: normal 8px/10px var(--md-num); color: #ffd9b0; letter-spacing: 1px; text-transform: uppercase; }
+.md-fplate .md-bonus b { display: block; font: 20px/22px var(--md-digits); color: #fff4dc; text-shadow: 0 2px 0 #3a0c04; }
+
+/* O forte e o fraco: plaquinhas parafusadas com ícone e texto; + em verde, - em vermelho, o neutro em âmbar */
+.md-fplate .md-traits { display: flex; justify-content: center; margin-top: 7px; }
+.md-trait {
+    display: flex;
+    align-items: center;
+    margin: 0 2px;
+    padding: 2px 5px 1px 4px;
+    border-radius: 3px;
+    background: #1d1916;
+    box-shadow: inset 0 0 0 1px #5d554d, 0 1px 0 rgba(0, 0, 0, 0.6);
+    white-space: nowrap;
+}
+.md-trait svg { width: 13px; height: 13px; margin-right: 3px; fill: currentColor; }
+.md-trait b { font: normal 13px/17px var(--md-text); letter-spacing: 0.5px; text-transform: uppercase; }
+.md-trait.md-up { color: #9fe36a; }
+.md-trait.md-down { color: #ff6b4f; }
+.md-trait.md-even { color: #ffc27a; }
+
+/* ---------- Quadros de sucata (pontos, placar final, opções) ---------- */
+.md-board {
+    position: absolute;
+    left: 50%;
+    width: 540px;
+    padding: 20px 40px 22px;
+    box-sizing: border-box;
+    opacity: 0;
+    transform: translateX(-50%) rotate(-1deg);
+    border-radius: 16px;
+    corner-shape: bevel;
+    box-shadow: inset 0 0 0 2px #0d0a08, inset 0 0 0 4px #6d655c, inset 0 0 0 6px #1b1511,
+        4px 8px 0 rgba(0, 0, 0, 0.45);
+    background:
+        linear-gradient(90deg, rgba(0, 0, 0, 0.5), transparent 16%, transparent 84%, rgba(0, 0, 0, 0.5)),
+        linear-gradient(rgba(0, 0, 0, 0.5), transparent 14%, transparent 86%, rgba(0, 0, 0, 0.55)),
+        radial-gradient(circle at 16px 16px, #d6cec2 0 2px, #4a3f36 3px, #0d0a08 4px, transparent 5px),
+        radial-gradient(circle at calc(100% - 16px) 16px, #d6cec2 0 2px, #4a3f36 3px, #0d0a08 4px, transparent 5px),
+        radial-gradient(circle at 16px calc(100% - 16px), #d6cec2 0 2px, #4a3f36 3px, #0d0a08 4px, transparent 5px),
+        radial-gradient(circle at calc(100% - 16px) calc(100% - 16px), #d6cec2 0 2px, #4a3f36 3px, #0d0a08 4px, transparent 5px),
+        var(--md-speck) 0 0 / 160px, var(--md-scratch) 0 0 / 200px, var(--md-rust) 90px 20px / 240px,
+        linear-gradient(170deg, #6f6a64, #3c3833 50%, #4f4a44 75%, #2b2724);
+}
+.md-board.md-in { opacity: 1; animation: md-board-in 0.24s cubic-bezier(.55, 0, 1, .45); }
+@keyframes md-board-in {
+    from { opacity: 0; transform: translateX(-50%) rotate(-1deg) scale(1.4); }
+    to { opacity: 1; transform: translateX(-50%) rotate(-1deg) scale(1); }
+}
+.md-board .md-lbl {
+    font: 22px/34px var(--md-text);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: #ddd5ca;
+    text-shadow: 0 2px 0 var(--md-ink);
+}
+.md-tl { display: flex; justify-content: space-between; align-items: baseline; }
+.md-tl .md-val { font: 20px var(--md-digits); color: #ffc27a; text-shadow: 2px 2px 0 var(--md-ink); }
+.md-tl.md-pts .md-val { color: #f3ede4; }
+.md-tl.md-tot .md-lbl { font-size: 28px; }
+.md-tl.md-tot .md-val { font-size: 30px; color: var(--md-pick); }
+.md-sep {
+    height: 4px;
+    margin: 9px 0 5px;
+    background:
+        linear-gradient(90deg, rgba(138, 130, 121, 0), #8a8279 15%, #8a8279 85%, rgba(138, 130, 121, 0)) 0 0 / 100% 2px no-repeat,
+        linear-gradient(90deg, rgba(0, 0, 0, 0), #000 15%, #000 85%, rgba(0, 0, 0, 0)) 0 2px / 100% 2px no-repeat;
+}
+
+/* Barra de HP: enche com o HP recuperado de cada linha */
+.md-hp { display: flex; align-items: center; margin-top: 8px; }
+.md-hp .md-lbl { width: 46px; }
+.md-hpbar {
+    flex: 1;
+    height: 18px;
+    overflow: hidden;
+    border-radius: 3px;
+    box-shadow: inset 0 0 0 2px #0d0a08, inset 0 3px 0 rgba(0, 0, 0, 0.6);
+    background: #1b1511;
+}
+.md-hpfill {
+    height: 100%;
+    border-radius: 2px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 0 0 2px #0d0a08;
+    background: linear-gradient(#ffe0a3, #ff9b33 50%, #b4520e);
+}
+.md-hpv { min-width: 104px; text-align: right; font: 14px var(--md-digits); color: #f3ede4; text-shadow: 2px 2px 0 var(--md-ink); }
+
+/* ---------- Pontos de um round ---------- */
+#md-tally-tag { top: 26px; font-size: 72px; line-height: 104px; }
+#md-tally-board { top: 146px; }
+
+/* ---------- Curso completo ---------- */
+#md-score-tag { top: 34px; font-size: 100px; line-height: 140px; }
+#md-score-board { top: 206px; width: 460px; }
+.md-tl.md-final { flex-direction: column; align-items: center; }
+.md-tl.md-final .md-lbl { font-size: 26px; }
+.md-tl.md-final .md-val { font-size: 52px; line-height: 70px; color: var(--md-pick); }
+
+/* ---------- GAME OVER ---------- */
+#md-over-tag { top: 150px; font-size: 140px; line-height: 180px; }
+/* No Infinity: sobe para o placar da corrida caber embaixo */
+.md-scored #md-over-tag { top: 70px; }
+#md-over-board { display: none; top: 280px; width: 480px; }
+.md-scored #md-over-board { display: block; }
+
+/* ---------- Ranking ---------- */
+#md-ranks-tag { top: 22px; font-size: 80px; line-height: 110px; }
+#md-tabs { position: absolute; left: 0; right: 0; top: 134px; display: flex; justify-content: center; opacity: 0; }
+#md-tabs.md-in { opacity: 1; transition: opacity 0.2s; }
+.md-tab {
+    margin: 0 4px;
+    padding: 4px 14px 3px;
+    font: 16px/22px var(--md-text);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: #b9b2a8;
+    text-shadow: 0 2px 0 var(--md-ink);
+    border-radius: 6px;
+    corner-shape: bevel;
+    box-shadow: inset 0 0 0 2px #0d0a08, inset 0 0 0 3px #6d655c, 0 0 0 0 transparent;
+    background: var(--md-speck) 0 0 / 160px, linear-gradient(#5f5a54, #2f2b28);
+    position: relative;
+}
+.md-tab.md-sel {
+    color: #f3ede4;
+    transform: translateY(-2px);
+    box-shadow: inset 0 0 0 2px #0d0a08, inset 0 0 0 3px #6d655c, 0 0 0 2px var(--md-pick);
+}
+#md-ranks-board { top: 176px; width: 700px; height: 250px; padding: 16px 30px; }
+.md-rk { display: flex; align-items: baseline; height: 23px; white-space: nowrap; }
+/* Com o rodapé do jogador (online) as linhas encolhem para as 8 + o rodapé caberem na mesma placa */
+#md-ranks-board.md-has-me .md-rk { height: 21px; }
+#md-ranks-board.md-has-me .md-rk.md-rk-head { height: 20px; }
+/* A linha do jogador: na lista e no rodapé, uma faixa laranja por trás e a borda da esquerda */
+.md-rk.md-rk-mine, .md-rk.md-rk-me {
+    margin: 0 -10px;
+    padding: 0 10px;
+    background: linear-gradient(90deg, rgba(255, 140, 40, 0.32), rgba(255, 140, 40, 0.08));
+    box-shadow: inset 3px 0 0 var(--md-pick);
+}
+.md-rk.md-rk-me { position: absolute; left: 30px; right: 30px; bottom: 14px; height: 24px; align-items: center; }
+/* A área do rodapé fixo: do traço separador até a moldura de baixo do quadro, mais escura (a faixa fica igual à da
+   lista). Fica atrás da faixa (z-index -1 dentro do quadro, que já é um contexto por causa do rotate) */
+.md-rk.md-rk-me::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    left: -14px;
+    right: -14px;
+    top: -6px;
+    bottom: -8px;
+    border-top: 1px solid #000;
+    border-radius: 0 0 10px 10px;
+    corner-shape: bevel;
+    background: linear-gradient(#6d655c, #6d655c) 0 0 / 100% 1px no-repeat, linear-gradient(rgba(10, 7, 5, 0.62), rgba(10, 7, 5, 0.5));
+}
+.md-rk-me-none { flex: 1; text-align: center; font: 15px var(--md-text); letter-spacing: 1px; color: #c9c1b6; text-shadow: 0 2px 0 var(--md-ink); }
+.md-rk span { overflow: hidden; text-overflow: ellipsis; }
+.md-rk .md-rk-n { width: 42px; font: 14px var(--md-digits); color: #ddd5ca; text-shadow: 2px 2px 0 var(--md-ink); }
+.md-rk .md-rk-name {
+    flex: 1;
+    min-width: 172px;          /* 12 caracteres largos (WWWWWWWWWWWW) cabem */
+    font: 15px var(--md-text);
+    letter-spacing: 1px;
+    color: #f3ede4;
+    text-shadow: 0 2px 0 var(--md-ink);
+}
+.md-rk .md-rk-name.md-rk-none { color: #8d867d; }
+.md-rk .md-rk-who {
+    width: 62px;
+    font: 14px var(--md-text);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: #ddd5ca;
+    text-shadow: 0 2px 0 var(--md-ink);
+}
+.md-rk .md-rk-course { width: 104px; font: 14px var(--md-text); letter-spacing: 1px; text-transform: uppercase; color: #a9a196; text-shadow: 0 2px 0 var(--md-ink); }
+/* Tempo e hit: dados de apoio, menores e mais apagados que os pontos */
+.md-rk .md-rk-time { width: 64px; text-align: right; font: 13px var(--md-digits); color: #c9c1b6; text-shadow: 1px 1px 0 var(--md-ink); }
+.md-rk .md-rk-hits { width: 58px; text-align: right; font: 13px var(--md-digits); color: #c9c1b6; text-shadow: 1px 1px 0 var(--md-ink); }
+.md-rk .md-rk-pts { width: 96px; text-align: right; font: 15px var(--md-digits); color: #ffc27a; text-shadow: 2px 2px 0 var(--md-ink); }
+/* O traço do cabeçalho: com o quadro inclinado, o Ultralight desenha linhas de 1-2 px duras em degraus. Com 4 px e
+   as beiradas transparentes a linha sai inteira */
+.md-rk.md-rk-head { position: relative; height: 22px; margin-bottom: 4px; }
+.md-rk.md-rk-head::after {
+    content: ''; position: absolute; left: 0; right: 0; bottom: -3px; height: 4px;
+    background: linear-gradient(rgba(109, 101, 92, 0), #6d655c 35%, #000 65%, rgba(0, 0, 0, 0));
+}
+.md-rk.md-rk-head span { font: 9px var(--md-num); letter-spacing: 1px; color: #9a948c; text-shadow: 1px 1px 0 #000; }
+/* O font: de cada coluna volta o line-height ao normal (o da Anton passa de 21px e o texto escorrega para baixo da
+   faixa da linha): aqui toda célula fica com a altura da linha */
+#md-ranks-board .md-rk:not(.md-rk-head) { align-items: center; }
+#md-ranks-board .md-rk:not(.md-rk-head) span { line-height: 23px; }
+#md-ranks-board.md-has-me .md-rk:not(.md-rk-head) span { line-height: 21px; }
+#md-ranks-board .md-rk.md-rk-me span { line-height: 24px; }
+/* Pódio: ouro, prata e bronze no número */
+.md-rk.md-rk-1 .md-rk-n { color: #ffcf4a; }
+.md-rk.md-rk-2 .md-rk-n { color: #d9dde2; }
+.md-rk.md-rk-3 .md-rk-n { color: #d08a4a; }
+.md-rk-empty {
+    display: block;
+    margin-top: 86px;
+    text-align: center;
+    white-space: normal;
+    font: 22px var(--md-text);
+    letter-spacing: 1px;
+    color: #b9b2a8;
+    text-shadow: 0 2px 0 var(--md-ink);
+}
+
+/* ---------- Opções ---------- */
+#md-options-tag { top: 14px; font-size: 72px; line-height: 100px; }
+#md-options-board { top: 124px; width: 600px; padding: 20px 30px; }
+.md-opt {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    height: 29px;              /* 9 linhas acima da dica */
+    padding: 0 18px;
+    border-radius: 6px;
+}
+.md-opt .md-lbl { font-size: 18px; line-height: 29px; }
+/* Contorno por dentro: o Ultralight pinta a sombra de fora por baixo de um fundo translúcido (a linha ficava toda laranja) */
+.md-opt.md-sel { background-color: rgba(0, 0, 0, 0.3); box-shadow: inset 0 0 0 3px var(--md-pick); }
+.md-opt.md-opt-back { justify-content: center; }
+.md-opt .md-pickv { display: flex; align-items: center; font: 16px var(--md-num); color: #ffc27a; text-shadow: 2px 2px 0 var(--md-ink); }
+.md-opt .md-pickv .md-v { min-width: 150px; text-align: center; }
+.md-opt .md-pickv svg { width: 11px; height: 11px; margin: 0 12px; fill: currentColor; opacity: 0.35; }
+.md-opt.md-sel .md-pickv svg { opacity: 1; }
+/* A resolução na janela cheia: é a da área de trabalho, não muda */
+.md-opt.md-fixed .md-pickv { color: #9a948c; }
+.md-opt.md-fixed .md-pickv svg { opacity: 0; }
+.md-opt .md-pickv .md-l { transform: rotate(180deg); }
+
+/* ---------- Ranking online: consentimento, nome e tela final ---------- */
+.md-board p { margin: 0 0 10px; font: 14px/20px var(--md-text); color: #ddd5ca; text-shadow: 0 2px 0 var(--md-ink); }
+#md-score-board p, #md-over-board p, #md-result-board p { margin: 8px 0 0; text-align: center; }
+#md-consent-tag { top: 14px; font-size: 72px; line-height: 100px; }
+#md-consent-board { top: 124px; width: 640px; padding: 22px 34px; }
+
+#md-name-tag { top: 8px; font-size: 60px; line-height: 84px; }
+#md-name-board { top: 98px; width: 600px; padding: 18px 30px; }
+#md-name-slots { display: flex; justify-content: center; }
+.md-slot {
+    width: 34px;
+    height: 38px;
+    margin: 0 3px;
+    text-align: center;
+    font: 24px/38px var(--md-text);
+    color: var(--md-pick);
+    text-shadow: 2px 2px 0 var(--md-ink);
+    border-radius: 4px;
+    box-shadow: inset 0 0 0 2px #0d0a08;
+    background: rgba(0, 0, 0, 0.35);
+}
+.md-slot.md-cur { box-shadow: inset 0 0 0 2px var(--md-pick); }
+#md-name-msg { height: 28px; text-align: center; font: 13px/28px var(--md-text); color: #c9c1b6; text-shadow: 0 2px 0 var(--md-ink); }
+#md-name-msg.md-warn { color: #ffb070; }
+.md-pc-hint { height: 24px; text-align: center; font: 13px/22px var(--md-text); color: var(--md-pick); text-shadow: 0 2px 0 var(--md-ink); }
+.md-keys > div { display: flex; justify-content: center; }
+.md-key {
+    width: 46px;
+    height: 34px;
+    margin: 2px 3px;
+    text-align: center;
+    font: 19px/34px var(--md-text);
+    color: #ddd5ca;
+    text-shadow: 0 2px 0 var(--md-ink);
+    border-radius: 5px;
+    box-shadow: inset 0 0 0 2px #0d0a08;
+    background: linear-gradient(#5f5a54, #2f2b28);
+}
+.md-key.md-space { width: 98px; }
+.md-key.md-space, .md-key.md-wide { font-size: 14px; text-transform: uppercase; }
+.md-key.md-wide { width: 126px; }
+.md-key.md-sel { color: #fff; box-shadow: inset 0 0 0 3px var(--md-pick); }
+
+/* ---------- Feedback / bug ---------- */
+#md-feedback-tag { top: 0; font-size: 50px; line-height: 70px; }
+#md-feedback-board { top: 74px; width: 640px; padding: 12px 26px; }
+#md-fb-kinds { display: flex; justify-content: center; }
+#md-fb-kinds span {
+    padding: 0 16px;
+    margin: 0 4px;
+    font: 15px/28px var(--md-text);
+    color: #a59d92;
+    text-shadow: 0 2px 0 var(--md-ink);
+    border-radius: 5px;
+}
+#md-fb-kinds span.md-on { color: var(--md-pick); background: rgba(0, 0, 0, 0.35); }
+#md-fb-kinds.md-sel span.md-on { box-shadow: inset 0 0 0 3px var(--md-pick); }
+/* Cheio (md-full), o texto encosta embaixo: a última linha fica sempre à vista */
+#md-fb-text {
+    display: flex;
+    align-items: flex-start;
+    height: 98px;
+    margin: 6px 0 0;
+    padding: 5px 12px;
+    overflow: hidden;
+    box-sizing: border-box;
+    border-radius: 5px;
+    box-shadow: inset 0 0 0 2px #0d0a08;
+    background: rgba(0, 0, 0, 0.45);
+}
+#md-fb-text span { width: 100%; font: 14px/18px Arial, sans-serif; color: #f3ede4; word-wrap: break-word; white-space: pre-wrap; }
+#md-fb-text.md-full { align-items: flex-end; }
+#md-fb-text.md-empty span { color: #a59d92; }
+#md-fb-msg { height: 22px; text-align: center; font: 12px/22px var(--md-text); color: #c9c1b6; text-shadow: 0 2px 0 var(--md-ink); }
+#md-fb-msg.md-warn { color: #ffb070; }
+#md-fb-keys .md-key { height: 29px; margin: 1px 3px; line-height: 29px; font-size: 17px; }
+#md-fb-keys .md-key.md-wide { width: 101px; font-size: 13px; }
+
+/* ---------- Pergunta por cima da tela ---------- */
+#md-popup { display: none; position: absolute; left: -400px; right: -400px; top: 0; bottom: 0; background: rgba(10, 7, 5, 0.72); }
+#md-popup.md-on { display: block; }
+#md-popup-board { top: 150px; width: 520px; padding: 24px 34px; }
+#md-popup-board p { text-align: center; font-size: 16px; line-height: 24px; margin-bottom: 14px; }
+
+#md-result-tag { top: 60px; font-size: 84px; line-height: 118px; }
+#md-result-board { top: 210px; width: 520px; }
+.md-who { text-align: center; font: 34px/48px var(--md-text); color: #f3ede4; text-shadow: 0 3px 0 var(--md-ink); }

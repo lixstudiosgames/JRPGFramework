@@ -1028,6 +1028,25 @@ update, not rebuild). The likely way: open the extra columns once at the start o
 cost hidden), and keep them alive, not drawn, until the fight ends; the fight stays in the same arena, so their clipmaps barely change.
 To measure before deciding.
 
+#### Pass 24 (2026-12-22)
+
+96. **One frame inside the enemy when an Art ends into the next step.** The fight's clock runs in `TickObjects`, after the meshes
+    computed the frame's pose (`TG_PrePhysics`). At a hard cut `SlideBy` moved the actor by the Art's end step at once (Slash Kick:
+    ~231 cm), but the pose only changed on the next animation tick: one frame drew the old, already displaced pose at the new spot.
+    Same class as the pass 4 "blink", which pass 5 solved for the idle hand-off only. **Fixed (to re-test):**
+    `PlayClipBlended` refreshes the pose right away when the clip enters with a hard cut; it also covers the reaction chains
+    (knockdown to get-up, a hit in mid-flinch).
+97. **The round-start recentre shows as a teleport in the Muscle Dome.** The RE does the same (`FUN_801DB318` moves everyone and the
+    camera focus in one frame), but the camera is at rest there and the dome's walls are close, so the whole background jumps.
+    **Fixed (ours, to re-test):** `AJRPGBattleArena::RecentreToleranceCm` (350; 0 = the original): a recentre with no strike
+    target moves nobody while the formation's centre is that close to the arena's. The next strike still puts its target on the
+    centre, with the camera already moving. To look at: the far camera orbiting off-centre near the dome's walls.
+98. **The mouse pointer stays on in the fight and the Muscle Dome.** `bShowMouseCursor` is ignored while the UI has the focus
+    (`UGameViewportClient::GetCursor` returns the default pointer when the viewport is not focused). **Fixed (to
+    re-test):** `UWebUISubsystem::ShowPointer` also sets the cursor on the UI widget.
+99. **The Muscle Dome scored the enemy's combo.** `BestComboThisFight` took `ComboTotal`'s `SlotIndex` (who hits) for the target, so
+    the Hits bonus and the ranking's max hit came from the enemy. **Fixed (to re-test).**
+
 #### Status of the open entries (user, 2026-11-10)
 
 The entries above keep the text of the day they were written. What the user confirmed since, playing:

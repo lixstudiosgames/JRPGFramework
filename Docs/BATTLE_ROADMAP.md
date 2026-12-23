@@ -753,9 +753,8 @@ go in a later fix. Usage in [Guides/BATTLE.md](Guides/BATTLE.md). What the imple
   action, state `0x5A`). Every hit still resolves on the same target, HP stops at 0 and the excess is discarded (never dealt to anyone
   else). The target only falls (Death, `KillCombatant`, the knockdown) on the last connecting hit; until then it flinches. That holds for
   the last enemy too: a 99-hit Art lands 99 hits and victory comes when the action ends. At the end of the action a `ComboTotal` event
-  (`Count` hits, `Value` = the damage of every hit, excess included; sent for 1+ hits) shows the on-screen summary: nothing during
-  the combo (each hit only shows its damage over the target), and at the end of the action the cluster reads "Hit N" over "Damage X" (a one-hit action only "Damage X"),
-  the original's `HIT` / `TOTAL` cluster (`DAT_8007BD14`, one running sum of the landed hits, shown until the `0x51` teardown).
+  (`Count` hits, `Value` = the damage of every hit, excess included; sent for 1+ hits) closes the combo; on screen each hit throws its number over the target and the action closes with
+  `HIT` / `TOTAL` (`JRPGBattleHUD.numbers` / `summary`), after the original's `HIT` / `TOTAL` cluster (`DAT_8007BD14`, one running sum of the landed hits, shown until the `0x51` teardown).
 - **Party swings** come from the swing record of what is equipped (`DT_HeroSwings`, one row per hero + item + button, read from PROT
   0863..0865 by `generate_hero_battle_csv.py`): the power byte(s), the hit beat(s) (the frame of the clip where each hit falls; 1 or 2
   per swing), the rate and the button cost. The plain swing's hit lands at logic frame `ceil(32 (beat − 1) / (8 × rate))`, as the monsters'

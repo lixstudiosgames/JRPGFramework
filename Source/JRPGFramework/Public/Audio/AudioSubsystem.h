@@ -112,6 +112,9 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "JRPG|Audio|Volume")
 	float GetEffectiveAmbientVolume() const { return MasterVolume * AmbientVolume; }
 
+	/** O volume efetivo dos efeitos no jogo desse mundo (1 sem jogo: o preview do editor). */
+	static float SFXVolumeIn(const UWorld* World);
+
 private:
 	/** Aplica o volume efetivo de música no BGM tocando (ao vivo). */
 	void ApplyBGMVolume();

@@ -83,7 +83,6 @@ private:
 	void StartVoice(UWorld* World, USoundBase* Sound, bool bFanfare);
 	void StopFanfare();
 	void StopAll();
-	static float SFXVolume(const UWorld* World);
 
 	UPROPERTY()
 	TObjectPtr<UDataTable> Banks;

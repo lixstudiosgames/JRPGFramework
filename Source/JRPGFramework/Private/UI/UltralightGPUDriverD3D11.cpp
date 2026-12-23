@@ -9,6 +9,8 @@
 #include <Ultralight/Ultralight.h>
 
 #include "Logging/LogMacros.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 
 // ============================================================================
 // Helpers internos
@@ -45,9 +47,14 @@ bool FUltralightGPUDriverD3D11::Initialize(const LUID* AdapterLuid)
     UINT Flags = 0;
 
 #if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
-    // Debug layer ativa em Dev/Debug. Se a D3D debug layer não estiver instalada
+    // Debug layer só sob pedido (-ULD3DDebug na linha de comando): ela valida cada chamada de desenho e deixava a UI
+    // várias vezes mais lenta no editor e em builds Development. Se a D3D debug layer não estiver instalada
     // (SDK opcional), a criação falhará — fazemos fallback sem debug nesse caso.
-    Flags = D3D11_CREATE_DEVICE_DEBUG;
+    if (FParse::Param(FCommandLine::Get(), TEXT("ULD3DDebug")))
+    {
+        Flags = D3D11_CREATE_DEVICE_DEBUG;
+        UE_LOG(LogTemp, Log, TEXT("UltralightGPUDriver: debug layer do D3D11 ligada (-ULD3DDebug)."));
+    }
 #endif
 
     // Em máquinas multi-GPU (notebook iGPU + dGPU), o device precisa ser criado
@@ -413,6 +420,11 @@ uint32_t FUltralightGPUDriverD3D11::NextTextureId()
 void FUltralightGPUDriverD3D11::CreateTexture(uint32_t texture_id,
                                                ultralight::RefPtr<ultralight::Bitmap> bitmap)
 {
+    ++Stats.TexCreates;
+    if (bitmap && !bitmap->IsEmpty())
+    {
+        Stats.TexBytes += (int64)bitmap->size();
+    }
     if (!bitmap)
     {
         UE_LOG(LogTemp, Error, TEXT("UltralightGPUDriver: CreateTexture chamado com bitmap nulo."));
@@ -438,8 +450,7 @@ void FUltralightGPUDriverD3D11::CreateTexture(uint32_t texture_id,
         if (bIsMainRT)
         {
             Desc.Format         = DXGI_FORMAT_B8G8R8A8_TYPELESS; // Permite criar views sRGB
-            Desc.MiscFlags      = D3D11_RESOURCE_MISC_SHARED_NTHANDLE
-                                | D3D11_RESOURCE_MISC_SHARED_KEYEDMUTEX;
+            Desc.MiscFlags      = 0; // a compartilhada é a SharedTexture, criada abaixo
         }
         else
         {
@@ -464,13 +475,19 @@ void FUltralightGPUDriverD3D11::CreateTexture(uint32_t texture_id,
 
         if (bIsMainRT)
         {
+            // A cópia entregue à UE: mesmo formato, com SHARED_NTHANDLE + KEYEDMUTEX
+            D3D11_TEXTURE2D_DESC SharedDesc = Desc;
+            SharedDesc.MiscFlags = D3D11_RESOURCE_MISC_SHARED_NTHANDLE | D3D11_RESOURCE_MISC_SHARED_KEYEDMUTEX;
+            if (!UL_HR(Device->CreateTexture2D(&SharedDesc, nullptr, Entry.SharedTexture.GetAddressOf())))
+                return;
+
             // KeyedMutex — compartilhado entre UL Thread e Render Thread UE
-            if (!UL_HR(Entry.Texture.As(&Entry.KeyedMutex)))
+            if (!UL_HR(Entry.SharedTexture.As(&Entry.KeyedMutex)))
                 return;
 
             // Exporta o NT handle para a UE abrir no seu próprio device
             Microsoft::WRL::ComPtr<IDXGIResource1> Res1;
-            if (!UL_HR(Entry.Texture.As(&Res1)))
+            if (!UL_HR(Entry.SharedTexture.As(&Res1)))
                 return;
 
             HANDLE Handle = nullptr;
@@ -535,6 +552,11 @@ void FUltralightGPUDriverD3D11::CreateTexture(uint32_t texture_id,
 void FUltralightGPUDriverD3D11::UpdateTexture(uint32_t texture_id,
                                                ultralight::RefPtr<ultralight::Bitmap> bitmap)
 {
+    ++Stats.TexUpdates;
+    if (bitmap && !bitmap->IsEmpty())
+    {
+        Stats.TexBytes += (int64)bitmap->size();
+    }
     FULTextureEntry* Entry = Textures.Find(texture_id);
     // RTTs não têm dados de bitmap — skip silencioso
     if (!Entry || Entry->bIsRTT) return;
@@ -601,6 +623,7 @@ uint32_t FUltralightGPUDriverD3D11::NextRenderBufferId()
 void FUltralightGPUDriverD3D11::CreateRenderBuffer(uint32_t render_buffer_id,
                                                     const ultralight::RenderBuffer& buffer)
 {
+    ++Stats.RBCreates;
     FULTextureEntry* TexEntry = Textures.Find(buffer.texture_id);
     if (!TexEntry)
     {
@@ -668,6 +691,8 @@ void FUltralightGPUDriverD3D11::CreateGeometry(uint32_t geometry_id,
                                                 const ultralight::VertexBuffer& vertices,
                                                 const ultralight::IndexBuffer& indices)
 {
+    ++Stats.GeoCreates;
+    Stats.GeoBytes += (int64)vertices.size + (int64)indices.size;
     FULGeometryEntry Entry = {};
     Entry.VertexFormat = vertices.format;
     Entry.VBSizeBytes  = vertices.size;
@@ -693,6 +718,8 @@ void FUltralightGPUDriverD3D11::UpdateGeometry(uint32_t geometry_id,
                                                 const ultralight::VertexBuffer& vertices,
                                                 const ultralight::IndexBuffer& indices)
 {
+    ++Stats.GeoUpdates;
+    Stats.GeoBytes += (int64)vertices.size + (int64)indices.size;
     FULGeometryEntry* Entry = Geometries.Find(geometry_id);
     if (!Entry) return;
 
@@ -763,18 +790,27 @@ bool FUltralightGPUDriverD3D11::DrawCommandList()
         {
             case ultralight::CommandType::ClearRenderBuffer:
                 ExecuteClearRenderBuffer(Cmd);
+                ++Stats.Clears;
                 break;
             case ultralight::CommandType::DrawGeometry:
                 ExecuteDrawGeometry(Cmd);
+                ++Stats.Draws;
                 break;
         }
     }
 
     PendingCommands.Reset();
+    return true;
+}
+
+void FUltralightGPUDriverD3D11::CopyMainRTToShared()
+{
+    const FULTextureEntry* Entry = Textures.Find(MainRTTextureId.load(std::memory_order_acquire));
+    if (!Entry || !Entry->SharedTexture) return;
+    Context->CopyResource(Entry->SharedTexture.Get(), Entry->Texture.Get());
     // Flush necessário antes do ReleaseSync: garante que o trabalho GPU deste device
     // esteja submetido antes do handoff do KeyedMutex para o device da UE
     Context->Flush();
-    return true;
 }
 
 void FUltralightGPUDriverD3D11::ExecuteClearRenderBuffer(const ultralight::Command& Cmd)

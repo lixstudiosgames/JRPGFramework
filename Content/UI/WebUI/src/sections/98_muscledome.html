@@ -1,0 +1,160 @@
+<!-- ============ SEÇÃO: MUSCLE DOME (as lutas em sequência) ============ -->
+<!-- SEM fundo: no jogo a seção é desenhada num widget na parede do mapa, e a parede é o fundo.
+     Os textos e as placas vêm do 98_muscledome.js; aqui só o esqueleto e os ícones. -->
+<div id="screen-muscledome" class="ui-section">
+
+    <!-- Ícones (selo das placas e setas da dica). Uso: <svg><use href="#md-i-star"/></svg> -->
+    <svg width="0" height="0" style="position: absolute;" aria-hidden="true">
+        <defs>
+            <symbol id="md-i-star" viewBox="0 0 24 24">
+                <path d="M12 1.5l3.1 6.6 7.2.9-5.3 5 1.4 7.1L12 17.6l-6.4 3.5L7 14l-5.3-5 7.2-.9z"/>
+            </symbol>
+            <symbol id="md-i-skull" viewBox="0 0 24 24">
+                <path d="M3.2 17.2l17.6 4.6M3.2 21.8l17.6-4.6" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+                <path d="M12 1.8c-4.6 0-7.6 3-7.6 7 0 2.4 1.1 4.1 2.6 5v2.4h10v-2.4c1.5-.9 2.6-2.6 2.6-5 0-4-3-7-7.6-7z"/>
+                <circle cx="8.9" cy="9.4" r="2" fill="#110b07"/><circle cx="15.1" cy="9.4" r="2" fill="#110b07"/>
+                <path d="M12 11.6l-1.2 2.2h2.4z" fill="#110b07"/>
+            </symbol>
+            <symbol id="md-i-gear" viewBox="0 0 24 24">
+                <path fill-rule="evenodd" d="M10.3 1.5h3.4l.6 3 2 .9 2.6-1.7 2.4 2.4-1.7 2.6.9 2 3 .6v3.4l-3 .6-.9 2 1.7 2.6-2.4 2.4-2.6-1.7-2 .9-.6 3h-3.4l-.6-3-2-.9-2.6 1.7-2.4-2.4 1.7-2.6-.9-2-3-.6v-3.4l3-.6.9-2-1.7-2.6 2.4-2.4 2.6 1.7 2-.9zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/>
+            </symbol>
+            <symbol id="md-i-duo" viewBox="0 0 24 24">
+                <circle cx="8" cy="7" r="3.6"/><circle cx="16.5" cy="8" r="3"/>
+                <path d="M1.5 20.5c0-4.2 2.9-7 6.5-7s6.5 2.8 6.5 7z"/><path d="M15.6 20.5c0-2.4-.7-4.4-2-5.8.9-.6 1.9-.9 2.9-.9 3 0 5.5 2.4 5.5 6.7z"/>
+            </symbol>
+            <symbol id="md-i-msg" viewBox="0 0 24 24">
+                <path fill-rule="evenodd" d="M2 3h20v14H11l-6 5v-5H2zM10.7 5.5v5.2h2.6V5.5zm0 6.6v2.4h2.6v-2.4z"/>
+            </symbol>
+            <symbol id="md-i-cup" viewBox="0 0 24 24">
+                <path d="M6 2h12v2h3.5v2.5c0 3-2 5.2-4.8 5.6-.9 1.9-2.5 3.1-3.7 3.4V18h3.5v2.5h1v2H6.5v-2h1V18H11v-2.5c-1.2-.3-2.8-1.5-3.7-3.4C4.5 11.7 2.5 9.5 2.5 6.5V4H6zm-1.4 4v.5c0 1.6.9 2.9 2.1 3.4C6.3 8.8 6.1 7.5 6 6zm14.8 0H18c-.1 1.5-.3 2.8-.7 3.9 1.2-.5 2.1-1.8 2.1-3.4z"/>
+            </symbol>
+            <!-- Os traços do lutador (o forte e o fraco de cada um, na escolha do lutador) -->
+            <symbol id="md-i-hp" viewBox="0 0 24 24">
+                <path d="M12 21.2s-7.6-4.7-9.7-9.5C.8 8.2 3 4.3 6.7 4.3c2.2 0 3.7 1.3 4.5 2.7l.8 1.4.8-1.4c.8-1.4 2.3-2.7 4.5-2.7 3.7 0 5.9 3.9 4.4 7.4-2.1 4.8-9.7 9.5-9.7 9.5z"/>
+            </symbol>
+            <symbol id="md-i-atk" viewBox="0 0 24 24">
+                <path d="M20.6 1.8l1.6 1.6-10.4 11.6 1.5 1.5-1.5 1.5-1.5-1.5-2.6 2.6 1.3 1.3-1.4 1.4L3.4 17.6l1.4-1.4 1.3 1.3 2.6-2.6-1.5-1.5 1.5-1.5 1.5 1.5z"/>
+            </symbol>
+            <symbol id="md-i-def" viewBox="0 0 24 24">
+                <path d="M12 1.5l8.6 3.1v6.1c0 5.5-3.6 10-8.6 11.8-5-1.8-8.6-6.3-8.6-11.8V4.6z"/>
+            </symbol>
+            <symbol id="md-i-spd" viewBox="0 0 24 24">
+                <path d="M14 1.2L3.8 13.6h6.6l-1.6 9.2L19.2 10h-6.7z"/>
+            </symbol>
+            <symbol id="md-i-agl" viewBox="0 0 24 24">
+                <path d="M2.5 4.5h4.3l6.5 7.5-6.5 7.5H2.5L9 12zm8.5 0h4.3l6.5 7.5-6.5 7.5H11l6.5-7.5z"/>
+            </symbol>
+            <symbol id="md-i-bal" viewBox="0 0 24 24">
+                <path d="M11 2h2v2.3l6.6 1.9-.5 1.6-.6-.2 3 6.4c0 2-1.7 3.2-3.6 3.2s-3.6-1.2-3.6-3.2l2.9-6.9-4.2-1.2V19h4.5v2.5h-11V19H11V5.9L6.8 7.1l2.9 6.9c0 2-1.7 3.2-3.6 3.2S2.5 16 2.5 14l3-6.4-.6.2-.5-1.6L11 4.3zm-4.9 7.2L4.5 13.4h3.2zm11.8 0l-1.6 4.2h3.2z"/>
+            </symbol>
+            <!-- O "Voltar" da dica: a seta que dá a volta -->
+            <symbol id="md-i-back" viewBox="0 0 24 24">
+                <path d="M9.5 3.5L2 10l7.5 6.5V12h5.2c2.9 0 4.8 1.9 4.8 4.4 0 2.2-1.6 3.9-4 4.1v2.5c4-.2 6.5-3.1 6.5-6.6 0-3.9-3-6.9-7.3-6.9H9.5z"/>
+            </symbol>
+            <symbol id="md-i-tri" viewBox="0 0 10 10">
+                <path d="M2 1l7 4-7 4z"/>
+            </symbol>
+        </defs>
+    </svg>
+
+    <!-- Palco de 480 de altura e largura pela proporção do widget (16:9 a 21:9), escalado para caber -->
+    <div id="md-stage">
+        <!-- Usa as três fontes desde a abertura: o texto só é medido (para caber) depois que elas carregaram -->
+        <div id="md-fontload" aria-hidden="true"><span style="font-family: 'Anton'">A</span><span style="font-family: 'Bungee'">B</span><span style="font-family: 'Kaushan Script'">K</span></div>
+        <!-- O tremor da batida fica num filho: o transform do palco é a escala -->
+        <div id="md-shake">
+
+            <div id="md-intro" class="md-screen">
+                <div id="md-welcome" class="md-line md-slam md-script"><span class="md-fx"></span></div>
+            </div>
+
+            <div id="md-course" class="md-screen">
+                <div id="md-tag" class="md-line md-slam"><span class="md-fx"></span></div>
+                <div id="md-plates"></div>
+                <!-- Linha de baixo: Multiplayer (em breve, nunca escolhível), Rankings, Feedback (com servidor) e Options -->
+                <div id="md-row"></div>
+                <div id="md-version" class="md-foot"></div>
+                <div id="md-credit" class="md-foot">LixStudiosGames</div>
+            </div>
+
+            <div id="md-fighter" class="md-screen">
+                <div id="md-fighter-tag" class="md-line md-slam"><span class="md-fx"></span></div>
+                <div id="md-fighters"></div>
+            </div>
+
+            <div id="md-round" class="md-screen">
+                <div id="md-round-word" class="md-line md-slam"><span class="md-fx"></span></div>
+                <div id="md-round-num" class="md-line md-slam"><span class="md-fx"></span></div>
+                <div id="md-fight" class="md-line md-slam"><span class="md-fx"></span></div>
+            </div>
+
+            <!-- Pontos depois de um round vencido: as três linhas de HP enchem a barra, depois os pontos -->
+            <div id="md-tally" class="md-screen">
+                <div id="md-tally-tag" class="md-line md-slam"><span class="md-fx"></span></div>
+                <div id="md-tally-board" class="md-board"></div>
+            </div>
+
+            <div id="md-score" class="md-screen">
+                <div id="md-score-tag" class="md-line md-slam"><span class="md-fx"></span></div>
+                <div id="md-score-board" class="md-board"></div>
+            </div>
+
+            <div id="md-over" class="md-screen">
+                <div id="md-over-tag" class="md-line md-slam"><span class="md-fx"></span></div>
+                <div id="md-over-board" class="md-board"></div>
+            </div>
+
+            <!-- Ranking (o online ou o deste PC): uma aba geral (todos os cursos) e uma por curso -->
+            <div id="md-ranks" class="md-screen">
+                <div id="md-ranks-tag" class="md-line md-slam"><span class="md-fx"></span></div>
+                <div id="md-tabs"></div>
+                <div id="md-ranks-board" class="md-board"></div>
+            </div>
+
+            <div id="md-options" class="md-screen">
+                <div id="md-options-tag" class="md-line md-slam"><span class="md-fx"></span></div>
+                <div id="md-options-board" class="md-board"></div>
+            </div>
+
+            <!-- O ranking online: o consentimento (uma vez), o teclado do nome e a tela final com a posição -->
+            <div id="md-consent" class="md-screen">
+                <div id="md-consent-tag" class="md-line md-slam"><span class="md-fx"></span></div>
+                <div id="md-consent-board" class="md-board"></div>
+            </div>
+
+            <div id="md-name" class="md-screen">
+                <div id="md-name-tag" class="md-line md-slam"><span class="md-fx"></span></div>
+                <div id="md-name-board" class="md-board">
+                    <div id="md-name-slots"></div>
+                    <div id="md-name-msg"></div>
+                    <div id="md-name-pc" class="md-pc-hint"></div>
+                    <div id="md-keys" class="md-keys"></div>
+                </div>
+            </div>
+
+            <div id="md-result" class="md-screen">
+                <div id="md-result-tag" class="md-line md-slam"><span class="md-fx"></span></div>
+                <div id="md-result-board" class="md-board"></div>
+            </div>
+
+            <!-- O formulário de feedback / bug: a categoria, o texto e o teclado -->
+            <div id="md-feedback" class="md-screen">
+                <div id="md-feedback-tag" class="md-line md-slam"><span class="md-fx"></span></div>
+                <div id="md-feedback-board" class="md-board">
+                    <div id="md-fb-kinds"></div>
+                    <div id="md-fb-text"><span></span></div>
+                    <div id="md-fb-msg"></div>
+                    <div id="md-fb-pc" class="md-pc-hint"></div>
+                    <div id="md-fb-keys" class="md-keys"></div>
+                </div>
+            </div>
+
+            <!-- Uma pergunta por cima da tela (sim / não) -->
+            <div id="md-popup"><div id="md-popup-board" class="md-board"></div></div>
+
+            <!-- Dica do rodapé, comum a todas as telas que esperam o jogador -->
+            <div id="md-hint"></div>
+
+        </div>
+    </div>
+</div>

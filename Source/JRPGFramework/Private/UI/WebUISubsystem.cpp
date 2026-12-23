@@ -592,8 +592,16 @@ void UWebUISubsystem::SetBattleCameraFromUI(int32 OptionIndex)
 	Battle->SetBattleCameraOption(static_cast<EJRPGBattleCameraOption>(OptionIndex));
 }
 
+/** As telas sem mouse: a luta e o Muscle Dome (o InputMode do JS trava o ponteiro nas mesmas). */
+static bool StateHidesCursor(EJRPGUIState State)
+{
+	return State == EJRPGUIState::BattleOpen || State == EJRPGUIState::MuscleDomeOpen;
+}
+
 void UWebUISubsystem::SetUICursorVisible(bool bVisible)
 {
+	bVisible = bVisible && !StateHidesCursor(CurrentState);
+
 	// Só faz sentido com a UI no ar: no jogo o cursor já fica escondido pelo
 	// ApplyGameFocus, e mexer aqui atropelaria isso.
 	if (CurrentState == EJRPGUIState::HudOnly)
@@ -603,14 +611,30 @@ void UWebUISubsystem::SetUICursorVisible(bool bVisible)
 
 	UWorld* World = GetGameInstance() ? GetGameInstance()->GetWorld() : nullptr;
 	APlayerController* PC = World ? GetGameInstance()->GetFirstLocalPlayerController(World) : nullptr;
-	if (!PC || PC->bShowMouseCursor == bVisible)
+	if (PC)
 	{
-		return;
+		// Só a visibilidade: o InputMode continua UIOnly, então o clique volta a
+		// funcionar assim que o ponteiro reaparecer.
+		ShowPointer(PC, bVisible);
 	}
+}
 
-	// Só a visibilidade: o InputMode continua UIOnly, então o clique volta a
-	// funcionar assim que o ponteiro reaparecer.
-	PC->bShowMouseCursor = bVisible;
+void UWebUISubsystem::ShowPointer(APlayerController* PC, bool bShow)
+{
+	PC->bShowMouseCursor = bShow;
+	// Com o foco na UI, o UGameViewportClient::GetCursor devolve o ponteiro padrão sem olhar o bShowMouseCursor (o viewport não
+	// tem o foco): quem esconde é o widget que está debaixo do ponteiro
+	if (WebContainerWidget)
+	{
+		if (bShow)
+		{
+			WebContainerWidget->ResetCursor();
+		}
+		else
+		{
+			WebContainerWidget->SetCursor(EMouseCursor::None);
+		}
+	}
 }
 
 void UWebUISubsystem::OpenShop(FName ShopID)
@@ -1314,6 +1338,10 @@ void UWebUISubsystem::SetStateInternal(EJRPGUIState NewState)
 
 	const EJRPGUIState OldState = CurrentState;
 	CurrentState = NewState;
+	if (StateHidesCursor(NewState))
+	{
+		SetUICursorVisible(false);   // o ApplyUIFocus acabou de mostrá-lo
+	}
 	OnUIStateChanged.Broadcast(OldState, NewState);
 }
 
@@ -1431,6 +1459,10 @@ void UWebUISubsystem::HandleUIStateChangedFromJS(const FString& State)
 	else if (State == TEXT("saveload_open"))
 	{
 		NewState = EJRPGUIState::SaveLoadOpen;
+	}
+	else if (State == TEXT("muscledome_open"))
+	{
+		NewState = EJRPGUIState::MuscleDomeOpen;
 	}
 	else
 	{
@@ -1648,7 +1680,7 @@ void UWebUISubsystem::ApplyUIFocus()
 	ClampFrameRateForUI();
 
 	// Configuração do mouse e do foco do input para interagir com a tela HTML
-	PC->bShowMouseCursor = true;
+	ShowPointer(PC, true);
 	FInputModeUIOnly InputMode;
 
 	TSharedPtr<SWidget> BrowserSlateWidget;
@@ -1823,6 +1855,7 @@ const TCHAR* UWebUISubsystem::UIStateToJS(EJRPGUIState State)
 	case EJRPGUIState::ShopOpen:       return TEXT("shop_open");
 	case EJRPGUIState::MainMenuOpen:   return TEXT("main_menu");
 	case EJRPGUIState::BattleOpen:     return TEXT("battle_open");
+	case EJRPGUIState::MuscleDomeOpen: return TEXT("muscledome_open");
 	case EJRPGUIState::HudOnly:
 	default:                           return TEXT("hud_only");
 	}
@@ -2084,6 +2117,38 @@ void UWebUISubsystem::CloseBattleUI()
 	// O C++ fecha na hora (a rodada vai tocar): o JS só esconde a seção e não chama closemenu de volta
 	DispatchJS(TEXT("JRPGBattle.close();"));
 	HandleCloseRequestFromJS();
+}
+
+bool UWebUISubsystem::CallMuscleDome(const FString& JSCall)
+{
+	if (JSCall.IsEmpty())
+	{
+		return false;
+	}
+	if (CurrentState != EJRPGUIState::MuscleDomeOpen)
+	{
+		if (CurrentState != EJRPGUIState::HudOnly)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("WebUISubsystem: Muscle Dome '%s' ignorado — estado atual '%s' não permite abrir."),
+				*JSCall, UIStateToJS(CurrentState));
+			return false;
+		}
+		if (!EnsureShellWidget())
+		{
+			return false;
+		}
+		// A seção se abre sozinha no JS (ensureOpen) com a primeira tela que chega
+		ApplyUIFocus();
+		SetStateInternal(EJRPGUIState::MuscleDomeOpen);
+	}
+	DispatchJS(FString::Printf(TEXT("if (window.JRPGMuscleDome) { JRPGMuscleDome.%s; }"), *JSCall));
+	return true;
+}
+
+void UWebUISubsystem::HandleMuscleDomeFromJS(const FString& Action, const FString& A, const FString& B)
+{
+	// Sem filtro de estado aqui: o 'round_done' chega depois do closemenu (já em hud_only). Quem confere a fase é o ator.
+	OnMuscleDomeAction.Broadcast(Action, A, B);
 }
 
 void UWebUISubsystem::CallBattleHUD(const FString& JSCall)
@@ -2396,6 +2461,20 @@ void UWebUISubsystem::ExecuteJS(const FString& JSCode)
 	{
 		UE_LOG(LogTemp, Warning, TEXT("WebUISubsystem: Tentativa de executar JavaScript, mas a UI não está aberta: %s"), *JSCode);
 	}
+}
+
+void UWebUISubsystem::SetUIOnWorldSurface(bool bOnSurface)
+{
+	if (UJRPGWebBrowser* Browser = WebContainerWidget ? WebContainerWidget->GetWebBrowser() : nullptr)
+	{
+		Browser->SetDrawOnScreen(!bOnSurface);
+	}
+}
+
+UTexture2D* UWebUISubsystem::GetUITexture() const
+{
+	const UJRPGWebBrowser* Browser = WebContainerWidget ? WebContainerWidget->GetWebBrowser() : nullptr;
+	return Browser ? Browser->RenderTargetTexture : nullptr;
 }
 
 FUltralightRenderThread* UWebUISubsystem::GetRenderThread() const

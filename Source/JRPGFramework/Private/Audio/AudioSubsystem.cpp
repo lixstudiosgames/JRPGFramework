@@ -201,6 +201,13 @@ void UAudioSubsystem::SetAmbientVolume(float Volume)
 	SaveSettings();
 }
 
+float UAudioSubsystem::SFXVolumeIn(const UWorld* World)
+{
+	const UGameInstance* GameInstance = World ? World->GetGameInstance() : nullptr;
+	const UAudioSubsystem* Audio = GameInstance ? GameInstance->GetSubsystem<UAudioSubsystem>() : nullptr;
+	return Audio ? Audio->GetEffectiveSFXVolume() : 1.0f;
+}
+
 void UAudioSubsystem::ApplyBGMVolume()
 {
 	if (BGMComponent && BGMComponent->IsPlaying())
