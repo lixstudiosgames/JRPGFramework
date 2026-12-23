@@ -51,6 +51,8 @@ public class JRPGFramework : ModuleRules
 				"EngineSettings",   // a vitória em tela dividida: o split da engine em colunas (JRPGBattleSplitView.cpp)
 				"Niagara",          // as camadas de partículas dos efeitos (JRPGVFXSubsystem.cpp)
 				"D3D11RHI",    // Para OpenSharedResource1 no side Unreal (Parte 4)
+				"ApplicationCore",  // teclas e usuário dos controles (JRPGGamepadSDL.cpp)
+				"InputDevice",      // registrar os controles do SDL3 na engine (JRPGGamepadSDL.cpp)
 				"HTTP"              // o ranking online do Muscle Dome (JRPGMuscleDomeOnline.cpp)
 			}
 		);
@@ -97,6 +99,10 @@ public class JRPGFramework : ModuleRules
 		{
 			RuntimeDependencies.Add(Path.Combine(ResourcesPath, Res));
 		}
+
+		// --- SDL3 (controles que não são XInput) ---
+		// Solta ao lado do jogo: o Windows não carrega DLL de dentro do pak. Sem .lib: JRPGGamepadSDL.cpp busca as funções.
+		RuntimeDependencies.Add(Path.Combine(ModuleDirectory, "..", "..", "Content", "ThirdParty", "SDL3", "SDL3.dll"));
 
 		// --- Assets de runtime da WebUI (shell.html + fontes + imagens) ---
 		// OBRIGATÓRIO. O staging do UE copia das pastas Content de plugin apenas

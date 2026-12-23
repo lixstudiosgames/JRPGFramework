@@ -250,6 +250,7 @@ JRPGFramework/
 │       │                    JRPGInteractionComponent.cpp ✅, JRPGFieldEnemy.cpp ✅,
 │       │                    JRPGFieldEnemyController.cpp ✅, JRPGFieldEnemyAnimInstance.cpp ✅,
 │       │                    JRPGEncounterZone.cpp ✅, JRPGRandomEncounterSubsystem.cpp ✅)
+│       ├── Input/ 🟡       (JRPGGamepadSDL.{h,cpp} 🟡 — DualShock, DualSense, Switch Pro through SDL3)
 │       ├── Shop/ ✅        (ShopSubsystem.cpp ✅)
 │       ├── Audio/ ✅       (AudioSubsystem.cpp ✅, JRPGSettingsSave.cpp ✅)
 │       ├── Camera/ ✅      (CameraSubsystem.cpp ✅, CameraData.cpp ✅, JRPGCameraActor.cpp ✅,
@@ -308,7 +309,9 @@ JRPGFramework/
 │   │   │   └── Concept/ ✅                      ← visual concept HTML (style reference)
 │   │   └── SFX/ ✅                              ← SFX_Open/Close/Next/Cancel/Select/Item/Return .wav
 │   │
-│   └── ThirdParty/Ultralight/                   ← NOT in the repository — see SETUP.md
+│   └── ThirdParty/
+│       ├── SDL3/ ✅                             ← SDL3.dll 3.4.22 + its zlib license (non-XInput gamepads)
+│       └── Ultralight/                          ← NOT in the repository — see SETUP.md
 │
 ├── Docs/ ✅                                     ← this documentation
 │

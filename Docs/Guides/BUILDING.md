@@ -109,5 +109,7 @@ neither came from our code:
 - **Reading the screen.** In a packaged game the viewport draws straight into the window's backbuffer,
   which is bound only during `FViewport::Draw`; `ReadPixels` outside it reads a null texture (grey).
   `UJRPGBattleTransition::CaptureViewport` reads from inside a draw (`OnViewportRendered`).
+- **SDL3.dll.** Loaded by hand from `Content/ThirdParty/SDL3/` and staged loose next to the game. Without
+  it the game still runs, with XInput gamepads only (`LogJRPGGamepad` says so).
 - **Ultralight DLLs.** They are delay-loaded and copied by the Build.cs into both the
   plugin's and the host project's `Binaries/Win64`.
