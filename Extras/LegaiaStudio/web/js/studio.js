@@ -10,6 +10,8 @@
 //   GET  /api/waves/<arquivo>       -> o JSON
 //   POST /api/waves/<arquivo>/save  -> grava (backup em Saved/ do projeto)
 //   POST /api/waves/<arquivo>/new   -> cria a partir de um modelo
+//   /api/server...                  -> a aba Servidor (server.js)
+//   /api/packs...                   -> a aba Ondas online (packs.js)
 //
 // A edição acontece em memória (state.tables[id].rows) e só vai para o disco
 // no botão Salvar. Enquanto houver pendência, a sidebar marca a tabela com •.
@@ -100,6 +102,7 @@
         art:    'M13 2L4 14h7l-1 8 9-12h-7z',
         enemy:  'M12 3a8 8 0 0 0-8 8c0 3 1.5 5 3 6v3h10v-3c1.5-1 3-3 3-6a8 8 0 0 0-8-8zM9 11.5h.01M15 11.5h.01M10 20v-2M14 20v-2',
         waves:  'M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2',
+        server: 'M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01',
         folder: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
     };
 
@@ -239,6 +242,12 @@
             if (id === 'overview') renderOverview(view);
             else if (id === 'validation') renderValidation(view);
             else if (id === 'waves') await openWaves(view);
+            else if (id === 'server') window.StudioServer.open(view, { el, api, post, toast, confirmDialog });
+            else if (id === 'packs') {
+                await ensureTable('DT_Enemies');
+                await window.StudioPacks.open(view, { el, api, post, toast, confirmDialog, follow,
+                    enemy: (key) => lookupRef('DT_Enemies', key), pick: (already, onPick) => openPicker('DT_Enemies', already, onPick) });
+            }
             else await openTable(id, view);
         } else if (id === 'validation') {
             renderValidation(view);
@@ -1332,8 +1341,13 @@
         } catch (e) {
             return toast(e.message, true);
         }
+        follow(spec.key, spec.label);
+    }
 
-        $('#log-title').textContent = spec.label;
+    /** O log ao vivo de um trabalho do studio.py. onDone recebe (deu certo?, o log inteiro). */
+    function follow(key, label, onDone) {
+        $('#log-title').textContent = label;
+        $('#log-state').style.color = '';
         $('#log-body').textContent = '';
         $('#log-state').textContent = 'rodando…';
         $('#logpanel').classList.add('open');
@@ -1344,7 +1358,7 @@
         state.buildTimer = setInterval(async () => {
             let res;
             try {
-                res = await api('build/' + spec.key + '/log?from=' + from);
+                res = await api('build/' + key + '/log?from=' + from);
             } catch (e) {
                 clearInterval(state.buildTimer);
                 $('#log-state').textContent = 'erro: ' + e.message;
@@ -1364,7 +1378,8 @@
                 const ok = res.code === 0;
                 $('#log-state').textContent = ok ? 'concluído' : 'falhou (código ' + res.code + ')';
                 $('#log-state').style.color = ok ? 'var(--ok)' : 'var(--danger)';
-                toast(spec.label + (ok ? ' concluído' : ' falhou'), !ok);
+                toast(label + (ok ? ': concluído' : ': falhou'), !ok);
+                if (onDone) onDone(ok, $('#log-body').textContent);
             }
         }, 500);
     }
@@ -1385,6 +1400,8 @@
             return;
         }
 
+        $('#nav-server').hidden = !state.status.server;
+        $('#nav-packs').hidden = !state.status.packs;
         buildSidebar();
 
         // A DT_Items é usada para resolver o estoque das lojas, então carrega

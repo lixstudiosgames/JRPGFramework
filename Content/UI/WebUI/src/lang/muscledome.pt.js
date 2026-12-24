@@ -83,7 +83,6 @@
     name_taken: 'Este nome já é de outro jogador.',
     name_sending: 'Enviando...',
     key_space: 'Espaço',
-    key_case: 'Maiúsc.',
     key_erase: 'Apagar',
     key_skip: 'Não enviar',
     key_ok: 'Pronto',

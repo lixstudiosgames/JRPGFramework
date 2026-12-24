@@ -107,6 +107,18 @@ def validate_sources(css_files, section_files, js_files):
             fail(f"{name}: contém '</script>' — quebraria o <script> inline do shell.")
 
 
+def check_translations(lang_files):
+    """Avisa quando um idioma não tem as mesmas chaves e {variáveis} do inglês: no jogo a falta passa em silêncio
+    (o texto sai em inglês)."""
+    entry = re.compile(r"^\s*(\w+): '((?:[^'\\]|\\.)*)',", re.MULTILINE)
+    tables = {name: {k: sorted(re.findall(r"\{\w+\}", v)) for k, v in entry.findall(content)} for name, content in lang_files}
+    for name, table in tables.items():
+        reference = tables.get(name.split(".")[0] + ".en.js", {})
+        wrong = sorted(k for k in reference.keys() | table.keys() if reference.get(k) != table.get(k))
+        if wrong:
+            print(f"[build_webui] AVISO: {name} difere do inglês em: {', '.join(wrong)}")
+
+
 def main():
     if not SRC.is_dir():
         fail(f"pasta de fontes não encontrada: {SRC}")
@@ -123,7 +135,9 @@ def main():
     css_files = read_sorted(SRC / "css", "*.css")
     section_files = read_sorted(SRC / "sections", "*.html")
     # lang/: um arquivo por idioma de cada tela (só registram tabelas de texto); entram antes dos scripts
-    js_files = read_sorted(SRC / "lang", "*.js") + read_sorted(SRC / "js", "*.js")
+    lang_files = read_sorted(SRC / "lang", "*.js")
+    check_translations(lang_files)
+    js_files = lang_files + read_sorted(SRC / "js", "*.js")
 
     validate_sources(css_files, section_files, js_files)
 

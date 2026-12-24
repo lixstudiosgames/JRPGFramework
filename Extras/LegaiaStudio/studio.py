@@ -39,6 +39,8 @@ import webbrowser
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+from server_link import PackLink, ServerError, ServerLink
+
 # O console do Windows abre em cp1252 e acentos levantam UnicodeEncodeError,
 # escondendo a causa real de uma falha (mesma proteção do build_plugin.py).
 for _stream in (sys.stdout, sys.stderr):
@@ -185,6 +187,8 @@ def load_config():
 
 
 CONFIG = load_config()
+SERVER = ServerLink(CONFIG.get("server"))   # o ranking online: só com a chave "server" no config
+PACKS = PackLink(SERVER)                    # as ondas que o jogo baixa do servidor
 
 
 # ========================================================================
@@ -538,31 +542,38 @@ def start_build(key):
     if not spec:
         return None, "build desconhecido: %s" % key
 
+    script = os.path.join(EXTRAS_DIR, spec["script"])
+
+    def work(job):
+        job.append("$ python %s\n" % os.path.relpath(script, PLUGIN_DIR))
+        proc = subprocess.Popen(
+            [sys.executable, "-u", script],
+            cwd=PLUGIN_DIR,
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            # O build_plugin.py pergunta antes de apagar a pasta de build;
+            # sem stdin ele receberia EOF e abortaria.
+            stdin=subprocess.DEVNULL,
+            text=True, encoding="utf-8", errors="replace", bufsize=1,
+        )
+        for line in proc.stdout:
+            job.append(line)
+        return proc.wait()
+
+    return start_job(key, work)
+
+
+def start_job(key, work):
+    """Um trabalho por vez, em segundo plano: work(job) escreve o log e devolve o código de saída."""
     with JOBS_LOCK:
         running = [j for j in JOBS.values() if not j.done]
         if running:
-            return None, "já existe um build rodando (%s)" % running[0].key
+            return None, "já existe um trabalho rodando (%s)" % running[0].key
         job = Job(key)
         JOBS[key] = job
 
-    script = os.path.join(EXTRAS_DIR, spec["script"])
-
     def run():
-        job.append("$ python %s\n" % os.path.relpath(script, PLUGIN_DIR))
         try:
-            proc = subprocess.Popen(
-                [sys.executable, "-u", script],
-                cwd=PLUGIN_DIR,
-                stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                # O build_plugin.py pergunta antes de apagar a pasta de build;
-                # sem stdin ele receberia EOF e abortaria.
-                stdin=subprocess.DEVNULL,
-                text=True, encoding="utf-8", errors="replace", bufsize=1,
-            )
-            for line in proc.stdout:
-                job.append(line)
-            proc.wait()
-            job.code = proc.returncode
+            job.code = work(job)
         except Exception as e:      # noqa: BLE001 - qualquer falha vira log
             job.append("\n[studio] ERRO ao executar: %s\n" % e)
             job.code = -1
@@ -613,6 +624,8 @@ def build_status():
         "wavesOk": os.path.isdir(waves_dir()),
         "enums": enums,
         "findings": validate(),
+        "server": SERVER.configured,
+        "packs": PACKS.configured,
     }
 
 
@@ -853,9 +866,26 @@ class StudioHandler(BaseHTTPRequestHandler):
         except (ValueError, UnicodeDecodeError):
             return None
 
+    def _from_here(self):
+        """Só a própria página fala com o Studio: outro site aberto no navegador não pode disparar build nem banir ninguém."""
+        hosts = ["%s:%d" % (h, self.server.server_port) for h in ("127.0.0.1", "localhost")]
+        origin = self.headers.get("Origin")
+        if self.headers.get("Host") in hosts and (origin is None or origin in ["http://" + h for h in hosts]):
+            return True
+        self._json({"error": "pedido de outra origem"}, 403)
+        return False
+
+    def _server(self, call):
+        try:
+            return self._json(call())
+        except ServerError as e:
+            return self._json({"error": str(e)}, 502)
+
     # --- GET ---
 
     def do_GET(self):
+        if not self._from_here():
+            return None
         raw = self.path.split("?", 1)
         path, query = raw[0], (raw[1] if len(raw) > 1 else "")
 
@@ -880,6 +910,21 @@ class StudioHandler(BaseHTTPRequestHandler):
         if route.startswith("table/"):
             data = table_payload(route[len("table/"):])
             return self._json(data) if data else self._json({"error": "tabela não encontrada"}, 404)
+
+        if route == "server":
+            return self._server(SERVER.overview)
+        m = re.fullmatch(r"server/(run|message)/([0-9]+)", route)
+        if m:
+            return self._server(lambda: SERVER.detail(m.group(1), m.group(2)))
+
+        if route == "packs":
+            return self._server(PACKS.overview)
+        m = re.fullmatch(r"packs/([0-9]{1,4})", route)
+        if m:
+            return self._server(lambda: PACKS.read(m.group(1)))
+        m = re.fullmatch(r"packs/measure/(\w+)", route)
+        if m:
+            return self._server(lambda: PACKS.measure(m.group(1)))
 
         if route == "waves":
             return self._json(waves_listing())
@@ -908,6 +953,8 @@ class StudioHandler(BaseHTTPRequestHandler):
     # --- POST ---
 
     def do_POST(self):
+        if not self._from_here():
+            return None
         path = self.path.split("?", 1)[0]
         if not path.startswith("/api/"):
             return self._send(404, "404")
@@ -922,6 +969,21 @@ class StudioHandler(BaseHTTPRequestHandler):
 
         if route == "reveal":
             return self._reveal(body)
+
+        m = re.fullmatch(r"server/([a-z]+)/([0-9]+)", route)
+        if m:
+            name = body.get("name") if isinstance(body, dict) else None
+            return self._server(lambda: {"done": SERVER.action(m.group(1), m.group(2), name if isinstance(name, str) else None)})
+
+        if route == "packs/save":
+            return self._server(lambda: PACKS.save(body))
+        m = re.fullmatch(r"packs/run/([a-z]+)(?:/(\w+))?", route)
+        if m:
+            try:
+                job, err = start_job("packs", PACKS.run(m.group(1), m.group(2) or ""))
+            except ServerError as e:
+                return self._json({"error": str(e)}, 400)
+            return self._json({"started": True}) if job else self._json({"error": err}, 409)
 
         m = re.fullmatch(r"waves/([\w\-]+\.json)/save", route)
         if m:

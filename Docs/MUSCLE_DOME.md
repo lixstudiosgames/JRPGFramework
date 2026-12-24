@@ -80,7 +80,7 @@ implemented in the fight yet; equipment is, but there is no menu to equip it, so
 - Input only through `handleUIInput` (keyboard locally in the JS, gamepad translated by the C++), so the remaps apply.
 - Infinity has no last round: it ends in a defeat, whose GAME OVER shows the rounds cleared and the score. FIGHT! only on round 1.
 - The sounds are in `Content/UI/SFX`: `SFX_MD_Hit`, `VO_MD_Welcome`, `VO_MD_Round_01..16`, `VO_MD_Fight`.
-- Fonts Anton, Bungee and Kaushan Script; textures in `WebUI/images/muscledome/`.
+- Fonts Anton, Bungee, Kaushan Script and Kaisei Tokumin (only for the Japanese letters, which the others lack); textures in `WebUI/images/muscledome/`.
 - Ultralight paints neither the text fills nor the stacked shadows, so the titles are images (see
   [Ultralight performance](#ultralight-performance)).
 
@@ -201,9 +201,9 @@ Built and played in PIE and in the packaged build (the first real runs are in pa
 - **Options**: a scrap board with **Language** (left / right cycles through the language files, applied at once), graphics,
   resolution, display mode, the three volumes and **Back**. The choice goes to the C++ as `'language'` to be saved and comes back in `open({lang})`; in the browser it is
   also kept in `localStorage`.
-- **One file per language**: `Content/UI/WebUI/src/lang/muscledome.en.js` (reference: every key) and
-  `muscledome.pt.js`. A new language is a copy of the English file with the values translated; a missing key falls back
-  to English. `build_webui.py` now adds `src/lang/` to the script, before `src/js/`.
+- **One file per language**: `Content/UI/WebUI/src/lang/muscledome.en.js` (reference: every key), plus
+  `pt`, `es` (neutral), `id`, `de` and `ja`. A new language is a copy of the English file with the values translated; a
+  missing key falls back to English, and `build_webui.py` warns about it. It adds `src/lang/` to the script, before `src/js/`.
 - Course and fighter names come from the language file by key (`course_beginner`, `fighter_vahn`...), unless the C++
   sends a `name`. The ROUND / FIGHT! cards stay in English in every language, like the announcer's voice.
 - The fonts are now loaded from the opening (`#md-fontload`): before that, the first title was measured with the
@@ -410,7 +410,7 @@ highlighted.
 
 #### Infinity
 
-`Content/Data/Waves/md_infinity.json` (not a waves file: LegaiaStudio cannot edit it) holds the rules and, for each of 124 enemies and 21 bosses,
+`Content/Data/Waves/md_infinity.json` (not a waves file: the LegaiaStudio *Ondas* tab cannot edit it; *Ondas online* edits the server's copy) holds the rules and, for each of 124 enemies and 21 bosses,
 three numbers per fighter: `[fair level, highest level, par]`. The fair level is where a good player wins 95% of the time and
 ends with about 70% of the HP; above the highest one the fight ends in one turn. `muscle_dome_sim.py --infinity-pool` measures them again and keeps the rules.
 

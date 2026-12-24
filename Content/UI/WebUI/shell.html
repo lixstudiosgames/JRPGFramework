@@ -6133,6 +6133,8 @@ html.kbd-mode #screen-dev * {
 @font-face { font-family: 'MD Cinzel'; src: url('fonts/Cinzel-Bold.ttf') format('truetype'); }
 /* Os números: o Cinzel Black, o do número do LV no menu do shell (.party-lv b) */
 @font-face { font-family: 'MD Cinzel Black'; src: url('fonts/Cinzel-Black.ttf') format('truetype'); }
+/* As letras japonesas: nenhuma das outras tem. Vem depois delas em cada font-family, e só entra nas letras que faltam */
+@font-face { font-family: 'MD Japanese'; src: url('fonts/KaiseiTokumin-ExtraBold.ttf') format('truetype'); }
 
 #screen-muscledome {
     position: fixed;
@@ -6156,9 +6158,9 @@ html.kbd-mode #screen-dev * {
     color: #ddd5ca;
     /* O texto usa a fonte do resto do shell (Cinzel, em negrito); ficam na Anton os títulos (.md-fx) e os nomes nas
        placas (curso e lutador). --md-text nas palavras, --md-num nos números e etiquetas */
-    --md-text: 'MD Cinzel', serif;
-    --md-num: 'MD Cinzel', serif;
-    --md-digits: 'MD Cinzel Black', serif;
+    --md-text: 'MD Cinzel', 'MD Japanese', serif;
+    --md-num: 'MD Cinzel', 'MD Japanese', serif;
+    --md-digits: 'MD Cinzel Black', 'MD Japanese', serif;
     font-family: var(--md-num);
     user-select: none;
     transition: opacity 0.3s linear;
@@ -6183,7 +6185,7 @@ html.kbd-mode #screen-dev * {
 .md-fx {
     display: inline-block;
     padding: 0 0.14em;
-    font-family: 'Anton', sans-serif;
+    font-family: 'Anton', 'MD Japanese', sans-serif;
     text-transform: uppercase;
     letter-spacing: 1px;
     position: relative;
@@ -6199,7 +6201,7 @@ html.kbd-mode #screen-dev * {
 .md-bl { display: inline-block; width: 0; height: 0; }
 .md-art { position: absolute; max-width: none; pointer-events: none; }
 /* O Welcome é cursivo (como no jogo) */
-.md-script .md-fx { font-family: 'Kaushan Script', cursive; text-transform: none; padding: 0 12px; }
+.md-script .md-fx { font-family: 'Kaushan Script', 'MD Japanese', cursive; text-transform: none; padding: 0 12px; }
 
 /* ---------- Batida na parede: vem de perto da câmera e crava ---------- */
 .md-slam { opacity: 0; }
@@ -6330,7 +6332,7 @@ html.kbd-mode #screen-dev * {
     position: relative;
     margin-top: 36px;
     padding: 0 8px;
-    font: 30px/42px 'Anton', sans-serif;
+    font: 30px/42px 'Anton', 'MD Japanese', sans-serif;
     text-transform: uppercase;
     letter-spacing: 1px;
     white-space: nowrap;
@@ -6656,7 +6658,7 @@ html.kbd-mode #screen-dev * {
 #md-over-tag { top: 150px; font-size: 140px; line-height: 180px; }
 /* No Infinity: sobe para o placar da corrida caber embaixo */
 .md-scored #md-over-tag { top: 70px; }
-#md-over-board { display: none; top: 280px; width: 480px; }
+#md-over-board { display: none; top: 280px; width: 530px; }
 .md-scored #md-over-board { display: block; }
 
 /* ---------- Ranking ---------- */
@@ -6730,7 +6732,7 @@ html.kbd-mode #screen-dev * {
     color: #ddd5ca;
     text-shadow: 0 2px 0 var(--md-ink);
 }
-.md-rk .md-rk-course { width: 104px; font: 14px var(--md-text); letter-spacing: 1px; text-transform: uppercase; color: #a9a196; text-shadow: 0 2px 0 var(--md-ink); }
+.md-rk .md-rk-course { width: 110px; font: 14px var(--md-text); letter-spacing: 1px; text-transform: uppercase; color: #a9a196; text-shadow: 0 2px 0 var(--md-ink); }
 /* Tempo e hit: dados de apoio, menores e mais apagados que os pontos */
 .md-rk .md-rk-time { width: 64px; text-align: right; font: 13px var(--md-digits); color: #c9c1b6; text-shadow: 1px 1px 0 var(--md-ink); }
 .md-rk .md-rk-hits { width: 58px; text-align: right; font: 13px var(--md-digits); color: #c9c1b6; text-shadow: 1px 1px 0 var(--md-ink); }
@@ -6828,7 +6830,7 @@ html.kbd-mode #screen-dev * {
 }
 .md-key.md-space { width: 98px; }
 .md-key.md-space, .md-key.md-wide { font-size: 14px; text-transform: uppercase; }
-.md-key.md-wide { width: 126px; }
+.md-key.md-wide { width: 168px; }
 .md-key.md-sel { color: #fff; box-shadow: inset 0 0 0 3px var(--md-pick); }
 
 /* ---------- Feedback / bug ---------- */
@@ -6858,13 +6860,13 @@ html.kbd-mode #screen-dev * {
     box-shadow: inset 0 0 0 2px #0d0a08;
     background: rgba(0, 0, 0, 0.45);
 }
-#md-fb-text span { width: 100%; font: 14px/18px Arial, sans-serif; color: #f3ede4; word-wrap: break-word; white-space: pre-wrap; }
+#md-fb-text span { width: 100%; font: 14px/18px Arial, 'MD Japanese', sans-serif; color: #f3ede4; word-wrap: break-word; white-space: pre-wrap; }
 #md-fb-text.md-full { align-items: flex-end; }
 #md-fb-text.md-empty span { color: #a59d92; }
 #md-fb-msg { height: 22px; text-align: center; font: 12px/22px var(--md-text); color: #c9c1b6; text-shadow: 0 2px 0 var(--md-ink); }
 #md-fb-msg.md-warn { color: #ffb070; }
 #md-fb-keys .md-key { height: 29px; margin: 1px 3px; line-height: 29px; font-size: 17px; }
-#md-fb-keys .md-key.md-wide { width: 101px; font-size: 13px; }
+#md-fb-keys .md-key.md-wide { width: 124px; font-size: 13px; }
 
 /* ---------- Pergunta por cima da tela ---------- */
 #md-popup { display: none; position: absolute; left: -400px; right: -400px; top: 0; bottom: 0; background: rgba(10, 7, 5, 0.72); }
@@ -8075,8 +8077,8 @@ html.kbd-mode #screen-dev * {
 
     <!-- Palco de 480 de altura e largura pela proporção do widget (16:9 a 21:9), escalado para caber -->
     <div id="md-stage">
-        <!-- Usa as três fontes desde a abertura: o texto só é medido (para caber) depois que elas carregaram -->
-        <div id="md-fontload" aria-hidden="true"><span style="font-family: 'Anton'">A</span><span style="font-family: 'Bungee'">B</span><span style="font-family: 'Kaushan Script'">K</span></div>
+        <!-- Usa as fontes desde a abertura: o texto só é medido (para caber) depois que elas carregaram -->
+        <div id="md-fontload" aria-hidden="true"><span style="font-family: 'Anton'">A</span><span style="font-family: 'Bungee'">B</span><span style="font-family: 'Kaushan Script'">K</span><span style="font-family: 'MD Japanese'">あ</span></div>
         <!-- O tremor da batida fica num filho: o transform do palco é a escala -->
         <div id="md-shake">
 
@@ -8175,6 +8177,161 @@ html.kbd-mode #screen-dev * {
     </div>
 </div>
     <script>
+// ==== muscledome.de.js ====
+// muscledome.de.js - textos do Muscle Dome em alemão (as chaves são as do muscledome.en.js)
+
+(window.JRPGMuscleDomeLang = window.JRPGMuscleDomeLang || {}).de = {
+    _name: 'Deutsch',
+
+    welcome: 'Willkommen im Muscle Dome!',
+    title: 'Muscle Dome!',
+
+    course_beginner: 'Anfänger',
+    course_expert: 'Experte',
+    course_master: 'Meister',
+    course_boss: 'Boss',
+    course_infinity: 'Infinity',
+    rounds: '{n} Runden',
+    endless: 'Endlos',
+
+    multiplayer: 'Mehrspieler',
+    coming_soon: 'Demnächst',
+    options: 'Optionen',
+    rankings: 'Rangliste',
+    version: 'Version {v}',
+
+    fighter_title: 'Wähle deinen Kämpfer',
+    fighter_vahn: 'Vahn',
+    fighter_noa: 'Noa',
+    fighter_gala: 'Gala',
+    bonus: 'Bonus',
+    stat_hp: 'HP',
+    stat_atk: 'ANG',
+    stat_def: 'VER',
+    stat_spd: 'TMP',
+    stat_agl: 'BEW',
+    stat_bal: 'Ausgewogen',
+
+    round: 'Round',
+    fight: 'Fight!',
+
+    round_clear: 'Runde {n} geschafft!',
+    row_round: 'Rundenbonus',
+    row_turns: 'Züge',
+    row_outcome: 'Abschluss',
+    row_recovery: 'Erholung',
+    hp: 'HP',
+    points: 'Punkte',
+    total: 'Gesamt',
+
+    course_clear: 'Kurs geschafft!',
+    final_score: 'Endstand',
+    game_over: 'Game over',
+    rounds_cleared: 'Runden geschafft',
+
+    ranks_all: 'Alle',
+    ranks_fighter: 'Kämpfer',
+    ranks_course: 'Kurs',
+    ranks_name: 'Name',
+    ranks_time: 'Zeit',
+    ranks_me_none: 'Du hast in diesem Kurs noch keine Punkte.',
+    ranks_hits: 'Max. Hits',
+    ranks_rounds: 'Runden',
+    ranks_empty_online: 'Noch niemand auf der Rangliste. Dein Lauf könnte der erste sein.',
+    ranks_loading: 'Wird geladen...',
+    ranks_offline: 'Keine Verbindung zum Server.',
+
+    online: 'Online',
+    online_on: 'An',
+    online_off: 'Aus',
+    terms_title: 'Vor dem Spielen',
+    terms_dev: 'Dies ist eine Entwicklungsversion: Sie kann Fehler enthalten und ist nicht die endgültige Version des Spiels.',
+    terms_data: 'Um das Spiel zu verbessern und die Online-Rangliste zu betreiben, erfassen wir einige technische Daten und Nutzungsdaten. Wir fragen nicht nach deinem echten Namen, deiner E-Mail-Adresse oder deinem Passwort.',
+    terms_accept: 'Annehmen',
+    terms_decline: 'Ablehnen',
+    decline_text: 'Wenn du ablehnst, hast du keinen Zugriff auf die Online-Rangliste. Du kannst sie später in den Optionen einschalten.',
+    decline_yes: 'Trotzdem ablehnen',
+    decline_no: 'Zurück',
+    turn_off_text: 'Wenn du sie ausschaltest, hast du keinen Zugriff auf die Online-Rangliste. Bereits Gesendetes bleibt dort.',
+    turn_off_yes: 'Ausschalten',
+
+    name_title: 'Dein Name',
+    pc_keyboard: 'Tippe auf der PC-Tastatur. Die Buchstaben unten sind fürs Gamepad.',
+    name_rule: '3 bis 12 Buchstaben.',
+    name_short: 'Der Name braucht 3 bis 12 Buchstaben.',
+    name_bad: 'Dieser Name ist nicht erlaubt.',
+    name_taken: 'Dieser Name gehört einem anderen Spieler.',
+    name_sending: 'Wird gesendet...',
+    key_space: 'Leer',
+    key_erase: 'Löschen',
+    key_skip: 'Nicht senden',
+    key_ok: 'Fertig',
+    note_offline: 'Keine Verbindung beim Start des Laufs: Er bleibt nur auf diesem PC.',
+    note_update: 'Aktualisiere das Spiel, um auf die Online-Rangliste zu kommen.',
+
+    result_ok: 'Auf der Rangliste!',
+    result_review: 'Gesendet!',
+    result_queued: 'Keine Verbindung',
+    result_rejected: 'Nicht angenommen',
+    result_update: 'Alte Version',
+    result_place: 'Dein Platz',
+    result_place_all: 'Insgesamt',
+    result_text_ok: 'Dein Lauf wurde eingetragen.',
+    result_text_review: 'Was für ein Lauf! Er erscheint nach einer Prüfung auf der Rangliste.',
+    result_text_queued: 'Dein Lauf ist gespeichert und kommt auf die Rangliste, sobald du wieder online bist.',
+    result_text_rejected: 'Der Server hat diesen Lauf nicht angenommen. Er bleibt auf diesem PC.',
+    result_text_update: 'Aktualisiere das Spiel, um auf die Online-Rangliste zu kommen.',
+    ranks_empty: 'Noch keine Punkte. Spiele einen Kurs, um auf die Rangliste zu kommen.',
+
+    feedback: 'Feedback / Bug',
+    fb_title: 'Schreib uns',
+    fb_bug: 'Bug',
+    fb_idea: 'Vorschlag',
+    fb_balance: 'Schwierigkeit',
+    fb_other: 'Sonstiges',
+    fb_ask_bug: 'Was ist passiert, und wann?',
+    fb_ask: 'Schreib hier.',
+    fb_log: 'Spielprotokoll und PC-Daten werden mitgeschickt.',
+    fb_nolog: 'Nur der Text wird gesendet.',
+    fb_short: 'Bitte schreib etwas mehr.',
+    fb_sending: 'Wird gesendet...',
+    fb_ok: 'Angekommen. Vielen Dank!',
+    fb_offline: 'Keine Verbindung. Bitte versuche es später noch einmal.',
+    fb_wait: 'Du hast schon mehrere Nachrichten gesendet. Versuche es später noch einmal.',
+    key_back: 'Zurück',
+    key_send: 'Senden',
+
+    language: 'Sprache',
+    quality: 'Grafik',
+    quality_0: 'Niedrig',
+    quality_1: 'Mittel',
+    quality_2: 'Hoch',
+    quality_3: 'Episch',
+    quality_4: 'Filmreif',
+    quality_custom: 'Angepasst',
+    resolution: 'Auflösung',
+    display: 'Anzeigemodus',
+    display_0: 'Vollbild',
+    display_1: 'Randlos',
+    display_2: 'Fenster',
+    master: 'Gesamtlautstärke',
+    music: 'Musik',
+    sfx: 'Soundeffekte',
+    back: 'Zurück',
+
+    hint_choose: 'Wählen',
+    hint_change: 'Ändern',
+    hint_apply: 'Anwenden',
+    hint_skip: 'Überspringen',
+    hint_browse: 'Blättern',
+    hint_page: 'Seite',
+    hint_type: 'Buchstaben wählen',
+    hint_erase: 'Löschen',
+    hint_see_local: 'Dieser PC',
+    hint_see_online: 'Online ansehen',
+    hint_back: 'Zurück',
+};
+;
 // ==== muscledome.en.js ====
 // muscledome.en.js - textos do Muscle Dome em inglês (o idioma de referência: toda chave existe aqui)
 //
@@ -8265,7 +8422,6 @@ html.kbd-mode #screen-dev * {
     name_taken: 'This name belongs to another player.',
     name_sending: 'Sending...',
     key_space: 'Space',
-    key_case: 'Caps',
     key_erase: 'Erase',
     key_skip: 'Do not send',
     key_ok: 'Done',
@@ -8333,6 +8489,472 @@ html.kbd-mode #screen-dev * {
     hint_see_local: 'See this PC',
     hint_see_online: 'See online',
     hint_back: 'Back',
+};
+;
+// ==== muscledome.es.js ====
+// muscledome.es.js - textos do Muscle Dome em espanhol neutro (as chaves são as do muscledome.en.js)
+
+(window.JRPGMuscleDomeLang = window.JRPGMuscleDomeLang || {}).es = {
+    _name: 'Español',
+
+    welcome: '¡Bienvenido al Muscle Dome!',
+    title: '¡Muscle Dome!',
+
+    course_beginner: 'Novato',
+    course_expert: 'Experto',
+    course_master: 'Maestro',
+    course_boss: 'Jefes',
+    course_infinity: 'Infinito',
+    rounds: '{n} Rounds',
+    endless: 'Sin fin',
+
+    multiplayer: 'Multijugador',
+    coming_soon: 'Próximamente',
+    options: 'Opciones',
+    rankings: 'Ranking',
+    version: 'Versión {v}',
+
+    fighter_title: 'Elige a tu luchador',
+    fighter_vahn: 'Vahn',
+    fighter_noa: 'Noa',
+    fighter_gala: 'Gala',
+    bonus: 'Bono',
+    stat_hp: 'HP',
+    stat_atk: 'ATQ',
+    stat_def: 'DEF',
+    stat_spd: 'VEL',
+    stat_agl: 'AGI',
+    stat_bal: 'Equilibrado',
+
+    round: 'Round',
+    fight: 'Fight!',
+
+    round_clear: '¡Round {n} superado!',
+    row_round: 'Bono del round',
+    row_turns: 'Turnos',
+    row_outcome: 'Final',
+    row_recovery: 'Recuperación',
+    hp: 'HP',
+    points: 'Puntos',
+    total: 'Total',
+
+    course_clear: '¡Circuito superado!',
+    final_score: 'Puntaje final',
+    game_over: 'Game over',
+    rounds_cleared: 'Rounds superados',
+
+    ranks_all: 'General',
+    ranks_fighter: 'Héroe',
+    ranks_course: 'Circuito',
+    ranks_name: 'Nombre',
+    ranks_time: 'Tiempo',
+    ranks_me_none: 'Aún no tienes puntos en este circuito.',
+    ranks_hits: 'Máx. hits',
+    ranks_rounds: 'Rounds',
+    ranks_empty_online: 'Aún no hay nadie en la tabla. La primera partida puede ser la tuya.',
+    ranks_loading: 'Cargando...',
+    ranks_offline: 'Sin conexión con el servidor.',
+
+    online: 'En línea',
+    online_on: 'Activado',
+    online_off: 'Desactivado',
+    terms_title: 'Antes de jugar',
+    terms_dev: 'Esta es una versión en desarrollo: puede tener errores y no es la versión final del juego.',
+    terms_data: 'Para mejorar el juego y mantener el ranking en línea, recopilamos algunos datos técnicos y de uso. No pedimos tu nombre real, tu correo electrónico ni tu contraseña.',
+    terms_accept: 'Aceptar',
+    terms_decline: 'Rechazar',
+    decline_text: 'Si rechazas, pierdes el acceso al ranking en línea. Puedes activarlo más tarde en Opciones.',
+    decline_yes: 'Rechazar igualmente',
+    decline_no: 'Volver',
+    turn_off_text: 'Si lo desactivas, pierdes el acceso al ranking en línea. Lo que ya se envió se queda allí.',
+    turn_off_yes: 'Desactivar',
+
+    name_title: 'Tu nombre',
+    pc_keyboard: 'Escribe con el teclado del PC. Las letras de abajo son para el mando.',
+    name_rule: 'De 3 a 12 letras.',
+    name_short: 'El nombre debe tener de 3 a 12 letras.',
+    name_bad: 'Este nombre no se puede usar.',
+    name_taken: 'Este nombre ya es de otro jugador.',
+    name_sending: 'Enviando...',
+    key_space: 'Espacio',
+    key_erase: 'Borrar',
+    key_skip: 'No enviar',
+    key_ok: 'Listo',
+    note_offline: 'No había conexión al empezar la partida: se queda solo en este PC.',
+    note_update: 'Actualiza el juego para entrar en el ranking en línea.',
+
+    result_ok: '¡En el ranking!',
+    result_review: '¡Enviado!',
+    result_queued: 'Sin conexión',
+    result_rejected: 'No aceptado',
+    result_update: 'Versión antigua',
+    result_place: 'Tu puesto',
+    result_place_all: 'En general',
+    result_text_ok: 'Tu partida quedó registrada.',
+    result_text_review: '¡Qué partida! Aparecerá en el ranking después de una revisión.',
+    result_text_queued: 'Tu partida está guardada y entrará en el ranking cuando vuelva la conexión.',
+    result_text_rejected: 'El servidor no aceptó esta partida. Se queda en este PC.',
+    result_text_update: 'Actualiza el juego para entrar en el ranking en línea.',
+    ranks_empty: 'Aún no hay puntajes. Juega un circuito para entrar en el ranking.',
+
+    feedback: 'Opinión / Bug',
+    fb_title: 'Habla con nosotros',
+    fb_bug: 'Bug',
+    fb_idea: 'Sugerencia',
+    fb_balance: 'Dificultad',
+    fb_other: 'Otro',
+    fb_ask_bug: '¿Qué pasó y en qué momento?',
+    fb_ask: 'Escribe aquí.',
+    fb_log: 'También se envían el registro del juego y los datos de tu PC.',
+    fb_nolog: 'Solo se envía el texto.',
+    fb_short: 'Escribe un poco más.',
+    fb_sending: 'Enviando...',
+    fb_ok: 'Recibido. ¡Gracias!',
+    fb_offline: 'Sin conexión. Inténtalo más tarde.',
+    fb_wait: 'Ya enviaste varios mensajes. Inténtalo más tarde.',
+    key_back: 'Volver',
+    key_send: 'Enviar',
+
+    language: 'Idioma',
+    quality: 'Gráficos',
+    quality_0: 'Bajo',
+    quality_1: 'Medio',
+    quality_2: 'Alto',
+    quality_3: 'Épico',
+    quality_4: 'Cinemático',
+    quality_custom: 'Personalizado',
+    resolution: 'Resolución',
+    display: 'Modo de pantalla',
+    display_0: 'Pantalla completa',
+    display_1: 'Sin bordes',
+    display_2: 'Ventana',
+    master: 'Volumen general',
+    music: 'Música',
+    sfx: 'Efectos de sonido',
+    back: 'Volver',
+
+    hint_choose: 'Elegir',
+    hint_change: 'Cambiar',
+    hint_apply: 'Aplicar',
+    hint_skip: 'Saltar',
+    hint_browse: 'Navegar',
+    hint_page: 'Página',
+    hint_type: 'Elegir letra',
+    hint_erase: 'Borrar',
+    hint_see_local: 'Ver este PC',
+    hint_see_online: 'Ver en línea',
+    hint_back: 'Volver',
+};
+;
+// ==== muscledome.id.js ====
+// muscledome.id.js - textos do Muscle Dome em indonésio (as chaves são as do muscledome.en.js)
+
+(window.JRPGMuscleDomeLang = window.JRPGMuscleDomeLang || {}).id = {
+    _name: 'Bahasa Indonesia',
+
+    welcome: 'Selamat datang di Muscle Dome!',
+    title: 'Muscle Dome!',
+
+    course_beginner: 'Pemula',
+    course_expert: 'Ahli',
+    course_master: 'Master',
+    course_boss: 'Bos',
+    course_infinity: 'Infinity',
+    rounds: '{n} Ronde',
+    endless: 'Tanpa akhir',
+
+    multiplayer: 'Multipemain',
+    coming_soon: 'Segera hadir',
+    options: 'Opsi',
+    rankings: 'Peringkat',
+    version: 'Versi {v}',
+
+    fighter_title: 'Pilih petarungmu',
+    fighter_vahn: 'Vahn',
+    fighter_noa: 'Noa',
+    fighter_gala: 'Gala',
+    bonus: 'Bonus',
+    stat_hp: 'HP',
+    stat_atk: 'ATK',
+    stat_def: 'DEF',
+    stat_spd: 'SPD',
+    stat_agl: 'AGL',
+    stat_bal: 'Seimbang',
+
+    round: 'Round',
+    fight: 'Fight!',
+
+    round_clear: 'Ronde {n} selesai!',
+    row_round: 'Bonus ronde',
+    row_turns: 'Giliran',
+    row_outcome: 'Akhir laga',
+    row_recovery: 'Pemulihan',
+    hp: 'HP',
+    points: 'Poin',
+    total: 'Total',
+
+    course_clear: 'Kelas selesai!',
+    final_score: 'Skor akhir',
+    game_over: 'Game over',
+    rounds_cleared: 'Ronde selesai',
+
+    ranks_all: 'Semua',
+    ranks_fighter: 'Petarung',
+    ranks_course: 'Kelas',
+    ranks_name: 'Nama',
+    ranks_time: 'Waktu',
+    ranks_me_none: 'Kamu belum punya skor di kelas ini.',
+    ranks_hits: 'Hit maks',
+    ranks_rounds: 'Ronde',
+    ranks_empty_online: 'Belum ada yang masuk peringkat. Kamu bisa jadi yang pertama.',
+    ranks_loading: 'Memuat...',
+    ranks_offline: 'Tidak ada koneksi ke server.',
+
+    online: 'Online',
+    online_on: 'Aktif',
+    online_off: 'Nonaktif',
+    terms_title: 'Sebelum bermain',
+    terms_dev: 'Ini adalah versi pengembangan: mungkin masih ada bug dan ini bukan versi final game.',
+    terms_data: 'Untuk meningkatkan game dan menjalankan peringkat online, kami mengumpulkan beberapa data teknis dan data penggunaan. Kami tidak meminta nama asli, email, atau kata sandimu.',
+    terms_accept: 'Terima',
+    terms_decline: 'Tolak',
+    decline_text: 'Jika menolak, kamu tidak bisa mengakses peringkat online. Kamu bisa mengaktifkannya nanti di Opsi.',
+    decline_yes: 'Tetap tolak',
+    decline_no: 'Kembali',
+    turn_off_text: 'Jika dinonaktifkan, kamu tidak bisa mengakses peringkat online. Data yang sudah terkirim tetap ada di sana.',
+    turn_off_yes: 'Nonaktifkan',
+
+    name_title: 'Namamu',
+    pc_keyboard: 'Ketik dengan keyboard PC. Huruf di bawah ini untuk gamepad.',
+    name_rule: '3 sampai 12 huruf.',
+    name_short: 'Nama harus terdiri dari 3 sampai 12 huruf.',
+    name_bad: 'Nama ini tidak bisa dipakai.',
+    name_taken: 'Nama ini sudah dipakai pemain lain.',
+    name_sending: 'Mengirim...',
+    key_space: 'Spasi',
+    key_erase: 'Hapus',
+    key_skip: 'Jangan kirim',
+    key_ok: 'Selesai',
+    note_offline: 'Tidak ada koneksi saat permainan dimulai: skor hanya tersimpan di PC ini.',
+    note_update: 'Perbarui game untuk masuk ke peringkat online.',
+
+    result_ok: 'Masuk peringkat!',
+    result_review: 'Terkirim!',
+    result_queued: 'Tidak ada koneksi',
+    result_rejected: 'Tidak diterima',
+    result_update: 'Versi lama',
+    result_place: 'Posisimu',
+    result_place_all: 'Keseluruhan',
+    result_text_ok: 'Permainanmu sudah tercatat.',
+    result_text_review: 'Permainan yang hebat! Skormu akan muncul di peringkat setelah diperiksa.',
+    result_text_queued: 'Permainanmu tersimpan dan akan masuk peringkat saat kamu kembali online.',
+    result_text_rejected: 'Server tidak menerima permainan ini. Skor tetap tersimpan di PC ini.',
+    result_text_update: 'Perbarui game untuk masuk ke peringkat online.',
+    ranks_empty: 'Belum ada skor. Mainkan satu kelas untuk masuk peringkat.',
+
+    feedback: 'Masukan / Bug',
+    fb_title: 'Hubungi kami',
+    fb_bug: 'Bug',
+    fb_idea: 'Saran',
+    fb_balance: 'Kesulitan',
+    fb_other: 'Lainnya',
+    fb_ask_bug: 'Apa yang terjadi, dan kapan?',
+    fb_ask: 'Tulis di sini.',
+    fb_log: 'Log game dan spesifikasi PC ikut dikirim untuk mencari masalahnya.',
+    fb_nolog: 'Hanya teks yang dikirim.',
+    fb_short: 'Tolong tulis sedikit lagi.',
+    fb_sending: 'Mengirim...',
+    fb_ok: 'Sudah kami terima. Terima kasih!',
+    fb_offline: 'Tidak ada koneksi. Coba lagi nanti.',
+    fb_wait: 'Kamu sudah mengirim beberapa pesan. Coba lagi nanti.',
+    key_back: 'Kembali',
+    key_send: 'Kirim',
+
+    language: 'Bahasa',
+    quality: 'Grafis',
+    quality_0: 'Rendah',
+    quality_1: 'Sedang',
+    quality_2: 'Tinggi',
+    quality_3: 'Epik',
+    quality_4: 'Sinematik',
+    quality_custom: 'Kustom',
+    resolution: 'Resolusi',
+    display: 'Mode tampilan',
+    display_0: 'Layar penuh',
+    display_1: 'Tanpa bingkai',
+    display_2: 'Jendela',
+    master: 'Volume utama',
+    music: 'Musik',
+    sfx: 'Efek suara',
+    back: 'Kembali',
+
+    hint_choose: 'Pilih',
+    hint_change: 'Ubah',
+    hint_apply: 'Terapkan',
+    hint_skip: 'Lewati',
+    hint_browse: 'Jelajahi',
+    hint_page: 'Halaman',
+    hint_type: 'Pilih huruf',
+    hint_erase: 'Hapus',
+    hint_see_local: 'Lihat PC ini',
+    hint_see_online: 'Lihat online',
+    hint_back: 'Kembali',
+};
+;
+// ==== muscledome.ja.js ====
+// muscledome.ja.js - textos do Muscle Dome em japonês (as chaves são as do muscledome.en.js)
+// As letras japonesas vêm da 'MD Japanese' (98_muscledome.css); os nomes dos heróis são os do jogo japonês.
+
+(window.JRPGMuscleDomeLang = window.JRPGMuscleDomeLang || {}).ja = {
+    _name: '日本語',
+
+    welcome: 'マッスルドームへようこそ！',
+    title: 'マッスルドーム！',
+
+    course_beginner: 'ビギナー',
+    course_expert: 'エキスパート',
+    course_master: 'マスター',
+    course_boss: 'ボス',
+    course_infinity: 'インフィニティ',
+    rounds: '全{n}ラウンド',
+    endless: 'エンドレス',
+
+    multiplayer: 'マルチプレイ',
+    coming_soon: '近日公開',
+    options: 'オプション',
+    rankings: 'ランキング',
+    version: 'バージョン {v}',
+
+    fighter_title: 'ファイターを選択',
+    fighter_vahn: 'ヴァン',
+    fighter_noa: 'ノア',
+    fighter_gala: 'ガラ',
+    bonus: 'ボーナス',
+    stat_hp: 'HP',
+    stat_atk: '攻撃',
+    stat_def: '防御',
+    stat_spd: '速度',
+    stat_agl: '敏捷',
+    stat_bal: 'バランス',
+
+    round: 'Round',
+    fight: 'Fight!',
+
+    round_clear: 'ラウンド{n} クリア！',
+    row_round: 'ラウンドボーナス',
+    row_turns: 'ターン数',
+    row_outcome: 'フィニッシュ',
+    row_recovery: '回復',
+    hp: 'HP',
+    points: 'ポイント',
+    total: '合計',
+
+    course_clear: 'コースクリア！',
+    final_score: '最終スコア',
+    game_over: 'ゲームオーバー',
+    rounds_cleared: 'クリアラウンド数',
+
+    ranks_all: '総合',
+    ranks_fighter: 'ファイター',
+    ranks_course: 'コース',
+    ranks_name: '名前',
+    ranks_time: 'タイム',
+    ranks_me_none: 'このコースのスコアはまだありません。',
+    ranks_hits: '最大ヒット',
+    ranks_rounds: 'ラウンド',
+    ranks_empty_online: 'まだ誰もランクインしていません。一番乗りを目指そう！',
+    ranks_loading: '読み込み中...',
+    ranks_offline: 'サーバーに接続できません。',
+
+    online: 'オンライン',
+    online_on: 'オン',
+    online_off: 'オフ',
+    terms_title: 'プレイの前に',
+    terms_dev: 'これは開発中のバージョンです。不具合が含まれる場合があり、ゲームの最終版ではありません。',
+    terms_data: 'ゲームの改善とオンラインランキングの運営のため、技術情報と利用状況に関するデータの一部を収集します。本名、メールアドレス、パスワードをお聞きすることはありません。',
+    terms_accept: '同意する',
+    terms_decline: '同意しない',
+    decline_text: '同意しない場合、オンラインランキングは利用できません。あとからオプションでオンにできます。',
+    decline_yes: '同意せずに進む',
+    decline_no: '戻る',
+    turn_off_text: 'オフにすると、オンラインランキングは利用できなくなります。送信済みのデータはそのまま残ります。',
+    turn_off_yes: 'オフにする',
+
+    name_title: '名前の入力',
+    pc_keyboard: 'PCのキーボードで入力できます。下の文字はゲームパッド用です。',
+    name_rule: '半角英数字で3～12文字',
+    name_short: '名前は3～12文字で入力してください。',
+    name_bad: 'この名前は使えません。',
+    name_taken: 'この名前はほかのプレイヤーが使っています。',
+    name_sending: '送信中...',
+    key_space: '空白',
+    key_erase: '削除',
+    key_skip: '送信しない',
+    key_ok: '決定',
+    note_offline: '開始時に未接続のため、このPCにのみ記録。',
+    note_update: 'ランキング参加にはゲームの更新が必要です。',
+
+    result_ok: 'ランクイン！',
+    result_review: '送信完了！',
+    result_queued: '接続なし',
+    result_rejected: '登録不可',
+    result_update: '旧バージョン',
+    result_place: 'あなたの順位',
+    result_place_all: '総合順位',
+    result_text_ok: 'スコアが登録されました。',
+    result_text_review: 'すばらしいスコアです！確認が終わるとランキングに表示されます。',
+    result_text_queued: 'スコアは保存されました。オンラインに戻るとランキングに送信されます。',
+    result_text_rejected: 'サーバーがこのスコアを受け付けませんでした。このPCには記録が残ります。',
+    result_text_update: 'オンラインランキングに参加するには、ゲームを更新してください。',
+    ranks_empty: 'スコアはまだありません。コースをプレイしてランクインしよう。',
+
+    feedback: 'ご意見・バグ',
+    fb_title: 'ご意見・ご報告',
+    fb_bug: 'バグ',
+    fb_idea: '提案',
+    fb_balance: '難易度',
+    fb_other: 'その他',
+    fb_ask_bug: 'いつ、何が起きましたか？（英語・ローマ字可）',
+    fb_ask: 'ここに入力してください。（英語・ローマ字可）',
+    fb_log: '問題の調査のため、ゲームのログとPCの構成も送信されます。',
+    fb_nolog: '入力した文章だけが送信されます。',
+    fb_short: 'もう少し詳しく書いてください。',
+    fb_sending: '送信中...',
+    fb_ok: '受け取りました。ありがとうございます！',
+    fb_offline: '接続できません。あとでもう一度お試しください。',
+    fb_wait: 'すでに何件か送信されています。あとでもう一度お試しください。',
+    key_back: '戻る',
+    key_send: '送信',
+
+    language: '言語',
+    quality: 'グラフィック',
+    quality_0: '低',
+    quality_1: '中',
+    quality_2: '高',
+    quality_3: '最高',
+    quality_4: 'シネマティック',
+    quality_custom: 'カスタム',
+    resolution: '解像度',
+    display: '画面モード',
+    display_0: 'フルスクリーン',
+    display_1: 'ボーダーレス',
+    display_2: 'ウィンドウ',
+    master: '全体の音量',
+    music: '音楽',
+    sfx: '効果音',
+    back: '戻る',
+
+    hint_choose: '選択',
+    hint_change: '変更',
+    hint_apply: '適用',
+    hint_skip: 'スキップ',
+    hint_browse: '移動',
+    hint_page: 'ページ',
+    hint_type: '文字を選択',
+    hint_erase: '削除',
+    hint_see_local: 'このPCを見る',
+    hint_see_online: 'オンラインを見る',
+    hint_back: '戻る',
 };
 ;
 // ==== muscledome.pt.js ====
@@ -8421,7 +9043,6 @@ html.kbd-mode #screen-dev * {
     name_taken: 'Este nome já é de outro jogador.',
     name_sending: 'Enviando...',
     key_space: 'Espaço',
-    key_case: 'Maiúsc.',
     key_erase: 'Apagar',
     key_skip: 'Não enviar',
     key_ok: 'Pronto',
@@ -14872,7 +15493,7 @@ window.JRPGMuscleDomeNames = (function () {
 //   'menu_shown'                as placas entraram: a música do menu
 //   'online', modo              a resposta do consentimento, ou a troca nas opções (0, 1 ou 2)
 //   'register', nome            mande a corrida que acabou com este nome e chame registered(); '' = ele não quis
-//   'feedback', tipo, texto    ('bug', 'idea', 'balance', 'other') envie e responda com feedbackSent('ok' | 'offline' | 'wait')
+//   'feedback', tipo, texto    ('bug', 'idea', 'balance', 'other') envie e responda com feedbackSent('ok' | 'offline' | 'wait' | 'short')
 //   'ranks', aba                ('all' ou a key do curso) peça ao servidor e chame onlineRanks()
 //   'language', código          o jogador trocou o idioma nas opções: salvar
 //   'setting', nome, valor      master / music / sfx 0-100 e quality 0-3 (na hora); display 'LxA:modo' (no confirmar)
@@ -15327,6 +15948,7 @@ window.JRPGMuscleDome = (function () {
         for (let size = parseFloat(getComputedStyle(span).fontSize); span.offsetWidth > stage.offsetWidth - 40 && size > 16; size -= 2) {
             span.style.fontSize = size + 'px';
         }
+        paintArt(span);  // a imagem das letras foi pintada no tamanho de antes
     }
 
     async function slam(wrap, cracks) {
@@ -16336,15 +16958,13 @@ window.JRPGMuscleDome = (function () {
     function buildKeys(box, rows) {
         box.innerHTML = rows.map((r) => '<div>' + r.map((k) => `<span class="md-key${k.length > 1 ? ' md-wide' : ''}"></span>`).join('') + '</div>').join('');
         rows.forEach((r, y) => r.forEach((k, x) => {
-            if (k.length > 1 || k === ' ') box.children[y].children[x].textContent = T('key_' + (k === ' ' ? 'space' : k));
+            box.children[y].children[x].textContent = k.length > 1 || k === ' ' ? T('key_' + (k === ' ' ? 'space' : k)) : k;
         }));
     }
 
-    function paintKeys(box, rows, row, col, caps) {
+    function paintKeys(box, rows, row, col) {
         rows.forEach((r, y) => r.forEach((k, x) => {
-            const node = box.children[y].children[x];
-            node.classList.toggle('md-sel', y === row && x === col);
-            if (k.length === 1 && k !== ' ') node.textContent = caps ? k : k.toLowerCase();
+            box.children[y].children[x].classList.toggle('md-sel', y === row && x === col);
         }));
     }
 
@@ -16354,10 +16974,11 @@ window.JRPGMuscleDome = (function () {
     // ---------- Feedback / bug ----------
     const FB_KINDS = ['bug', 'idea', 'balance', 'other'];
     const FB_ROWS = ['ABCDEFGHIJ', 'KLMNOPQRST', 'UVWXYZ.,?!', '0123456789'].map((r) => r.split(''));
-    FB_ROWS.push(['case', 'space', 'erase', 'back', 'send']);
+    FB_ROWS.push(['space', 'erase', 'back', 'send']);
     const FB_MAX = 500, FB_MIN = 5;
     // frow -1 = a linha das categorias. O texto fica se ele sair e voltar
-    let fbKind = 0, fbText = '', frow = -1, fcol = 0, fbCaps = true, fbTyping = false, fbCharSeen = false, fbCharTimer = 0;
+    // fbCaps: só a primeira letra sai maiúscula (a Cinzel desenha as minúsculas como maiúsculas menores: não há tecla para trocar)
+    let fbKind = 0, fbText = '', frow = -1, fcol = 0, fbCaps = true, fbTyping = false;
 
     function fbMessage(key) {
         const m = el('md-fb-msg');
@@ -16372,7 +16993,7 @@ window.JRPGMuscleDome = (function () {
         el('md-fb-text').classList.toggle('md-empty', !fbText);
         el('md-fb-text').firstElementChild.textContent = fbText ? fbText + '_' : T(FB_KINDS[fbKind] === 'bug' ? 'fb_ask_bug' : 'fb_ask');
         el('md-fb-text').classList.toggle('md-full', el('md-fb-text').firstElementChild.offsetHeight > 88);
-        paintKeys(el('md-fb-keys'), FB_ROWS, frow, fcol, fbCaps);
+        paintKeys(el('md-fb-keys'), FB_ROWS, frow, fcol);
         fbMessage('');
     }
 
@@ -16461,7 +17082,6 @@ window.JRPGMuscleDome = (function () {
             else if (k === 'back') { playSound('Cancel'); return backToCourse(); }
             else if (k === 'erase') return fbText ? fbErase() : playSound('Cancel');
             else if (k === 'space') return fbType(' ');
-            else if (k === 'case') fbCaps = !fbCaps;
             else return fbType(fbCaps ? k : k.toLowerCase());
         } else return;
         fbTyping = false;
@@ -16475,13 +17095,14 @@ window.JRPGMuscleDome = (function () {
             if (fbText) fbErase();
             return true;
         }
-        if (key.length !== 1) return false;
-        // Reserva: se o keypress nunca chegar, a letra do keydown serve
-        if (!fbCharSeen) fbCharTimer = setTimeout(() => phase === 'feedback' && feedbackChar(key), 80);
-        return true;
+        return key.length === 1;
     }
 
+    // Os emojis de um caractere só (☺ ❤ ⭐) e os invisíveis que os montam; os de duas metades o C++ e o keypress já barram
+    const EMOJI = /[\u200D\u203C\u2049\u20E3\u2300-\u23FF\u2600-\u27BF\u2B00-\u2BFF\u3030\u303D\u3297\u3299\uFE00-\uFE0F]/;
+
     function feedbackChar(c) {
+        if (EMOJI.test(c)) return;
         fbTyping = true;
         fbType(c);
     }
@@ -16489,7 +17110,7 @@ window.JRPGMuscleDome = (function () {
     // ---------- O nome no ranking: o teclado da tela, ou o do PC (digitar e Enter) ----------
     const KEY_ROWS = ['ABCDEFGHIJ', 'KLMNOPQRST', 'UVWXYZ0123', '456789-_'].map((r) => r.split(''));
     KEY_ROWS[3].push(' ');
-    KEY_ROWS.push(['case', 'erase', 'skip', 'ok']);
+    KEY_ROWS.push(['erase', 'skip', 'ok']);
     const NAME_MAX = JRPGMuscleDomeNames.MAX;
     let nick = '', krow = 0, kcol = 0, upper = true, typing = false, doneAction = '';
 
@@ -16497,7 +17118,7 @@ window.JRPGMuscleDome = (function () {
         const slots = el('md-name-slots');
         slots.innerHTML = '';
         for (let i = 0; i < NAME_MAX; i++) slots.appendChild(span('md-slot' + (i === nick.length ? ' md-cur' : ''), nick[i] || ''));
-        paintKeys(el('md-keys'), KEY_ROWS, krow, kcol, upper);
+        paintKeys(el('md-keys'), KEY_ROWS, krow, kcol);
     }
 
     function nameMessage(key) {
@@ -16593,9 +17214,6 @@ window.JRPGMuscleDome = (function () {
             kcol = move[0] ? nearCol(kcol, from, n) : (kcol + move[1] + n) % n;
             renderName();
             playSound('Next');
-        } else if (action === 'tab_prev' || action === 'tab_next') {
-            upper = !upper;
-            renderName();
         } else if (action === 'cancel') {
             if (!eraseChar()) leaveName();
         } else if (action === 'confirm') {
@@ -16603,19 +17221,22 @@ window.JRPGMuscleDome = (function () {
             if (typing || k === 'ok') submitName();
             else if (k === 'skip') leaveName();
             else if (k === 'erase') eraseChar();
-            else if (k === 'case') { upper = !upper; renderName(); playSound('Next'); }
             else typeChar(upper ? k : k.toLowerCase());
         }
     }
 
-    // As teclas do PC na tela do nome: letras digitam (o WASD também), Enter confirma. true = usou a tecla
+    // As teclas do PC na tela do nome: letras digitam (o WASD também), Enter confirma. true = o keydown acabou aqui
+    // A letra vem do keypress: no Ultralight o key do keydown é o do teclado americano (sem ñ, ä, é, nem o espaço)
     function nameKey(key) {
         if (key === 'Backspace') eraseChar();
-        else if (key.length === 1 && JRPGMuscleDomeNames.allowed(key)) {
-            typing = true;
-            typeChar(upper ? key.toUpperCase() : key);
-        } else return false;
-        return true;
+        return key === 'Backspace' || key.length === 1;
+    }
+
+    function nameChar(c) {
+        if (!JRPGMuscleDomeNames.allowed(c)) return;
+        const big = c.toUpperCase();   // 'ß' vira 'SS' e 'ÿ' vira 'Ÿ', que o ranking não aceita: ficam como estão
+        typing = true;
+        typeChar(upper && JRPGMuscleDomeNames.allowed(big) ? big : c);
     }
 
     // ---------- Contagens (tally, placar final) ----------
@@ -16806,11 +17427,11 @@ window.JRPGMuscleDome = (function () {
             if (phase === 'ranks') ranksHint(list);
         },
 
-        // A resposta ao formulário: 'ok', 'offline' ou 'wait' (mensagens demais). Só o ok apaga o texto e volta ao menu
+        // A resposta ao formulário: 'ok', 'offline', 'wait' (mensagens demais) ou 'short' (recusado: só símbolos, sem uma letra). Só o ok apaga o texto e volta ao menu
         async feedbackSent(status) {
             if (phase !== 'busy' || !screens.feedback.classList.contains('md-on')) return;
             if (status !== 'ok') {
-                fbMessage(status === 'wait' ? 'fb_wait' : 'fb_offline');
+                fbMessage(status === 'wait' || status === 'short' ? 'fb_' + status : 'fb_offline');
                 playSound('Cancel');
                 return feedbackReady();
             }
@@ -17114,8 +17735,9 @@ window.JRPGMuscleDome = (function () {
     };
     window.addEventListener('keydown', (event) => {
         if (UIState.get() !== 'muscledome_open') return;
-        if (phase === 'name' && !event.ctrlKey && !event.altKey && nameKey(event.key)) return event.preventDefault();
+        if (event.ctrlKey && event.altKey) return;   // AltGr: só digita (@, €), não navega
         // Sem preventDefault: ele cancelaria o keypress, que traz o caractere
+        if (phase === 'name' && !event.ctrlKey && !event.altKey && nameKey(event.key)) return;
         if (phase === 'feedback' && !event.ctrlKey && !event.altKey && feedbackKey(event.key)) return;
         if (!KEYS[event.key]) return;
         handleUIInput(KEYS[event.key]);
@@ -17123,10 +17745,8 @@ window.JRPGMuscleDome = (function () {
     });
     window.addEventListener('keypress', (event) => {
         const code = event.charCode || event.which || 0;
-        if (UIState.get() !== 'muscledome_open' || phase !== 'feedback' || code < 32 || (code >= 127 && code < 160) || (code >= 0xD800 && code < 0xE000)) return;
-        clearTimeout(fbCharTimer);
-        fbCharSeen = true;
-        feedbackChar(String.fromCharCode(code));
+        if (UIState.get() !== 'muscledome_open' || (phase !== 'name' && phase !== 'feedback') || code < 32 || (code >= 127 && code < 160) || (code >= 0xD800 && code < 0xE000)) return;
+        (phase === 'name' ? nameChar : feedbackChar)(String.fromCharCode(code));
     });
 
     return api;

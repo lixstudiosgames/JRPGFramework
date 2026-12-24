@@ -163,7 +163,8 @@ next to the character) means replacing those two files, or driving the same `FJR
 ## Fonts
 
 Local, no CDN: `Content/UI/WebUI/fonts/` — **Cinzel** (general UI) and **MedievalSharp**
-(dialogue/popup), declared via `@font-face` in `00_global.css`.
+(dialogue/popup), declared via `@font-face` in `00_global.css`. The Muscle Dome's own are in `98_muscledome.css`;
+**Kaisei Tokumin** comes last in each of its font stacks, for the Japanese letters.
 `python Extras/download_fonts.py` verifies and downloads them (`--check` only verifies).
 
 ## Battle HUD layer
@@ -255,7 +256,7 @@ no way out of the plates: the mode is the whole build. Cancel only steps back (f
 - `JRPGMuscleDome.onlineRanks(key, {top, me} | null)`: the answer to `'ranks'`; `null` = no connection.
 - `JRPGMuscleDome.setCourses(courses)`: the balance changed (same list as in `open`). `open` also takes `online: {mode}`
   (-1 not asked yet, 0 declined, 2 accepted; missing = no online, and no Feedback button) and `version`.
-- `JRPGMuscleDome.feedbackSent('ok' | 'offline' | 'wait')`: the answer to `'feedback'`; only `ok` clears the text.
+- `JRPGMuscleDome.feedbackSent('ok' | 'offline' | 'wait' | 'short')`: the answer to `'feedback'`; only `ok` clears the text.
 - `JRPGMuscleDome.gameOver({rounds, total}?)`: GAME OVER straight on the wall, no dark background; with the argument (Infinity), a board with the
   rounds cleared and the final score.
 - `JRPGMuscleDome.setSettings(settings)`: what the options hold after a `'setting'` `display` (same object as `settings` in `open`).
@@ -294,15 +295,15 @@ every one against the run's phase and refuses the rest):
 
 **Languages**: one file per language in `src/lang/muscledome.<code>.js`, each registering a table on
 `window.JRPGMuscleDomeLang`. English is the reference; a missing key falls back to it. The options cycle through every
-registered language. `build_webui.py` puts `src/lang/` in the script before `src/js/`. Only the Muscle Dome's texts live
+registered language (`en`, `pt`, `es`, `id`, `de`, `ja`). `build_webui.py` warns when a language's keys or `{variables}` differ from the English, and puts `src/lang/` in the script before `src/js/`. Only the Muscle Dome's texts live
 there.
 
 Input: left / right / up / down, confirm, cancel, and `tab_prev` / `tab_next` on the Rankings tabs (Q / E, LB / RB);
 keyboard locally in the JS (arrows / WASD, Enter / Space, Backspace or Escape, Q / E; in the game Escape comes through
 `triggerAnimateOutAndClose`), the gamepad through `handleUIInput`. No mouse (`pointer-events: none`). Cancel goes back from
 the fighter pick to the plates (the course stays selected) and closes Rankings and Options; the hint bar shows **Back** on
-those three. The plates have no way out. The feedback text comes from `keypress` (the finished character, with accents);
-its `keydown` must not be cancelled.
+those three. The plates have no way out. The name and the feedback text come from `keypress` (the finished character, with
+accents); their `keydown` must not be cancelled, and in Ultralight its `key` is the US layout's.
 Sounds: `Next` / `Select` / `Cancel`, plus `SFX_MD_Hit`, `SFX_MD_TallyCoin`, `SFX_MD_TallyCoinLast`, `VO_MD_Welcome`,
 `VO_MD_Round_01`..`16` (no voice past 16), `VO_MD_Fight` and `VO_MD_GameOver` in `Content/UI/SFX`. The voice lengths are
 in `VO_MS` (the JS cannot hear when a sound ends). Fonts `Anton`, `Bungee`, `Kaushan Script` (`download_fonts.py`; a

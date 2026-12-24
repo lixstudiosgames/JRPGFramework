@@ -31,3 +31,6 @@ desktop.ini
 
 # --- SDK de terceiros (nao redistribuivel - ver SETUP.md) ---
 Content/ThirdParty/Ultralight/
+
+# --- LegaiaStudio: caminhos e servidor desta maquina ---
+Extras/LegaiaStudio/studio.config.json

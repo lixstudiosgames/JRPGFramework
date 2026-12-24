@@ -609,9 +609,14 @@ public:
 	{
 		if (RenderThread)
 		{
+			const TCHAR Char = InCharacterEvent.GetCharacter();
+			// Emoji chega em duas metades, e cada uma viraria um '?' no texto
+			if (Char >= 0xD800 && Char <= 0xDFFF)
+			{
+				return FReply::Handled();
+			}
 			FULThreadCommand Cmd;
 			Cmd.Type = EULCommandType::KeyChar;
-			TCHAR Char = InCharacterEvent.GetCharacter();
 			Cmd.Text = FString(1, &Char);
 			RenderThread->EnqueueCommand(MoveTemp(Cmd));
 			return FReply::Handled();

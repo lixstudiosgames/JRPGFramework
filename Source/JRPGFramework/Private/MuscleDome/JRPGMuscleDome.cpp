@@ -1796,9 +1796,10 @@ FString AJRPGMuscleDome::GetLanguage() const
 	{
 		return Save->Language;
 	}
-	// "pt-BR" -> "pt"
-	const FString Windows = FPlatformMisc::GetDefaultLanguage().Left(2).ToLower();
-	return Windows.Len() == 2 && FChar::IsAlpha(Windows[0]) && FChar::IsAlpha(Windows[1]) ? Windows : TEXT("en");
+	// "pt-BR" -> "pt", "fil-PH" -> "fil"
+	FString Windows = FPlatformMisc::GetDefaultLanguage().ToLower();
+	Windows.Split(TEXT("-"), &Windows, nullptr);
+	return Windows.Len() >= 2 && Windows.Len() <= 3 && FChar::IsAlpha(Windows[0]) && FChar::IsAlpha(Windows[1]) ? Windows : TEXT("en");
 }
 
 FString AJRPGMuscleDome::DescribePC() const
@@ -1853,7 +1854,7 @@ void AJRPGMuscleDome::SendFeedback(const FString& Kind, const FString& Text)
 		{
 			Self->bSendingFeedback = false;
 			MD_LOG(Log, TEXT("MuscleDome: feedback enviado (HTTP %d)."), Status);
-			Self->CallOpenMenu(FString::Printf(TEXT("feedbackSent('%s')"), Status == 200 ? TEXT("ok") : Status == 429 ? TEXT("wait") : TEXT("offline")));
+			Self->CallOpenMenu(FString::Printf(TEXT("feedbackSent('%s')"), Status == 200 ? TEXT("ok") : Status == 429 ? TEXT("wait") : Status == 400 ? TEXT("short") : TEXT("offline")));
 		}
 	});
 }
