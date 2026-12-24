@@ -196,6 +196,7 @@ def main():
                     print(f"❌ Erro ao copiar: {e}")
             else:
                 print("\nAbrindo as pastas para copia manual...")
+                print("ATENCAO: NAO copie a pasta Intermediate (o empacotamento do jogo falha com LNK2011).")
                 os.startfile(src_folder)
                 os.startfile(dst_folder)
             
