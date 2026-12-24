@@ -40,6 +40,20 @@ existe, inimigo sem modelo). Salvar guarda backup em
 `<projeto Unreal>/Saved/LegaiaStudio/WavesBackup/`; o jogo lê o arquivo a cada
 play. Formato em `Docs/Guides/BATTLE_STAGE.md`.
 
+**Servidor do Muscle Dome (aba Muscle Dome › Servidor).** O ranking online, para
+quem administra: PCs por dia e com que hardware, corridas (aprovar, esconder, ver
+round a round), ranking, jogadores (renomear, banir), mensagens e bugs com o log,
+corridas recusadas, e se os containers, o disco e o backup vão bem. Só aparece com
+a chave `server` no `studio.config.json` (ver Configuração).
+
+**Ondas online (aba Muscle Dome › Ondas online).** As ondas e os levels que o jogo
+baixa do servidor, sem versão nova do jogo: inimigos, level de cada lutador por round
+e bônus nos quatro cursos; regras, chefes e inimigos no Infinity. *Simular* roda o
+simulador de batalha no curso aberto; *Publicar* mostra o que mudou, cria o pacote
+assinado e copia para o servidor; *Histórico* abre um pacote antigo no editor ou o
+põe no ar de novo. Salvar grava só o rascunho neste PC. Não confundir com a aba
+Ondas, que edita os arquivos que vão dentro do jogo.
+
 **Builds com log ao vivo.** `Build WebUI` e `Build Plugin` rodam os scripts de
 `Extras/` e transmitem a saída num painel embaixo. Enquanto roda, a interface
 fica travada — evita salvar CSV no meio de um empacotamento.
@@ -89,6 +103,17 @@ um default no `studio.py`. Para mudar sem editar o script, crie um
 
 `waves_dir` troca a pasta das ondas (padrão: `<unreal_project>/Content/Data/Waves`).
 
+A chave `server` liga as abas Servidor e Ondas online. O acesso é por SSH, com a chave já autorizada
+no servidor; `hosts` são tentados na ordem:
+
+```json
+{ "server": { "hosts": ["usuario@endereco"], "dir": "pasta-do-compose", "query": "C:\\caminho\\studio.php" } }
+```
+
+O `studio.config.json` está no `.gitignore`: endereço de servidor não vai para o
+repositório. As consultas (`query`) também moram fora dele, junto do servidor, e ao lado delas o
+`build_pack.py`, que a aba Ondas online usa para conferir, simular e assinar.
+
 Caminho inexistente não quebra nada — o painel só marca as DataTables como
 "não configurado".
 
@@ -100,6 +125,8 @@ Caminho inexistente não quebra nada — o painel só marca as DataTables como
   uma vez só.
 - **Bind fixo em 127.0.0.1.** A ferramenta escreve no código-fonte do plugin e
   dispara builds; exposta na rede seria execução remota na máquina de dev.
+- **Só a própria página fala com o Studio.** Pedido vindo de outro site
+  (`Origin` / `Host` diferente) leva 403: ele dispara builds e modera o ranking.
 - O Studio está no `ignore_patterns` do `build_plugin.py`: não vai no plugin
   empacotado. `Docs/` continua indo, porque quem usa o plugin precisa dos CSVs.
 

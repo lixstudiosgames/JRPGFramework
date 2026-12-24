@@ -410,7 +410,7 @@ highlighted.
 
 #### Infinity
 
-`Content/Data/Waves/md_infinity.json` (not a waves file: LegaiaStudio cannot edit it) holds the rules and, for each of 124 enemies and 21 bosses,
+`Content/Data/Waves/md_infinity.json` (not a waves file: the LegaiaStudio *Ondas* tab cannot edit it; *Ondas online* edits the server's copy) holds the rules and, for each of 124 enemies and 21 bosses,
 three numbers per fighter: `[fair level, highest level, par]`. The fair level is where a good player wins 95% of the time and
 ends with about 70% of the HP; above the highest one the fight ends in one turn. `muscle_dome_sim.py --infinity-pool` measures them again and keeps the rules.
 
