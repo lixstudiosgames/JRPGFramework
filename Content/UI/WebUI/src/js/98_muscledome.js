@@ -43,7 +43,7 @@
 //   'menu_shown'                as placas entraram: a música do menu
 //   'online', modo              a resposta do consentimento, ou a troca nas opções (0, 1 ou 2)
 //   'register', nome            mande a corrida que acabou com este nome e chame registered(); '' = ele não quis
-//   'feedback', tipo, texto    ('bug', 'idea', 'balance', 'other') envie e responda com feedbackSent('ok' | 'offline' | 'wait')
+//   'feedback', tipo, texto    ('bug', 'idea', 'balance', 'other') envie e responda com feedbackSent('ok' | 'offline' | 'wait' | 'short')
 //   'ranks', aba                ('all' ou a key do curso) peça ao servidor e chame onlineRanks()
 //   'language', código          o jogador trocou o idioma nas opções: salvar
 //   'setting', nome, valor      master / music / sfx 0-100 e quality 0-3 (na hora); display 'LxA:modo' (no confirmar)
@@ -498,6 +498,7 @@ window.JRPGMuscleDome = (function () {
         for (let size = parseFloat(getComputedStyle(span).fontSize); span.offsetWidth > stage.offsetWidth - 40 && size > 16; size -= 2) {
             span.style.fontSize = size + 'px';
         }
+        paintArt(span);  // a imagem das letras foi pintada no tamanho de antes
     }
 
     async function slam(wrap, cracks) {
@@ -1507,15 +1508,13 @@ window.JRPGMuscleDome = (function () {
     function buildKeys(box, rows) {
         box.innerHTML = rows.map((r) => '<div>' + r.map((k) => `<span class="md-key${k.length > 1 ? ' md-wide' : ''}"></span>`).join('') + '</div>').join('');
         rows.forEach((r, y) => r.forEach((k, x) => {
-            if (k.length > 1 || k === ' ') box.children[y].children[x].textContent = T('key_' + (k === ' ' ? 'space' : k));
+            box.children[y].children[x].textContent = k.length > 1 || k === ' ' ? T('key_' + (k === ' ' ? 'space' : k)) : k;
         }));
     }
 
-    function paintKeys(box, rows, row, col, caps) {
+    function paintKeys(box, rows, row, col) {
         rows.forEach((r, y) => r.forEach((k, x) => {
-            const node = box.children[y].children[x];
-            node.classList.toggle('md-sel', y === row && x === col);
-            if (k.length === 1 && k !== ' ') node.textContent = caps ? k : k.toLowerCase();
+            box.children[y].children[x].classList.toggle('md-sel', y === row && x === col);
         }));
     }
 
@@ -1525,10 +1524,11 @@ window.JRPGMuscleDome = (function () {
     // ---------- Feedback / bug ----------
     const FB_KINDS = ['bug', 'idea', 'balance', 'other'];
     const FB_ROWS = ['ABCDEFGHIJ', 'KLMNOPQRST', 'UVWXYZ.,?!', '0123456789'].map((r) => r.split(''));
-    FB_ROWS.push(['case', 'space', 'erase', 'back', 'send']);
+    FB_ROWS.push(['space', 'erase', 'back', 'send']);
     const FB_MAX = 500, FB_MIN = 5;
     // frow -1 = a linha das categorias. O texto fica se ele sair e voltar
-    let fbKind = 0, fbText = '', frow = -1, fcol = 0, fbCaps = true, fbTyping = false, fbCharSeen = false, fbCharTimer = 0;
+    // fbCaps: só a primeira letra sai maiúscula (a Cinzel desenha as minúsculas como maiúsculas menores: não há tecla para trocar)
+    let fbKind = 0, fbText = '', frow = -1, fcol = 0, fbCaps = true, fbTyping = false;
 
     function fbMessage(key) {
         const m = el('md-fb-msg');
@@ -1543,7 +1543,7 @@ window.JRPGMuscleDome = (function () {
         el('md-fb-text').classList.toggle('md-empty', !fbText);
         el('md-fb-text').firstElementChild.textContent = fbText ? fbText + '_' : T(FB_KINDS[fbKind] === 'bug' ? 'fb_ask_bug' : 'fb_ask');
         el('md-fb-text').classList.toggle('md-full', el('md-fb-text').firstElementChild.offsetHeight > 88);
-        paintKeys(el('md-fb-keys'), FB_ROWS, frow, fcol, fbCaps);
+        paintKeys(el('md-fb-keys'), FB_ROWS, frow, fcol);
         fbMessage('');
     }
 
@@ -1632,7 +1632,6 @@ window.JRPGMuscleDome = (function () {
             else if (k === 'back') { playSound('Cancel'); return backToCourse(); }
             else if (k === 'erase') return fbText ? fbErase() : playSound('Cancel');
             else if (k === 'space') return fbType(' ');
-            else if (k === 'case') fbCaps = !fbCaps;
             else return fbType(fbCaps ? k : k.toLowerCase());
         } else return;
         fbTyping = false;
@@ -1646,13 +1645,14 @@ window.JRPGMuscleDome = (function () {
             if (fbText) fbErase();
             return true;
         }
-        if (key.length !== 1) return false;
-        // Reserva: se o keypress nunca chegar, a letra do keydown serve
-        if (!fbCharSeen) fbCharTimer = setTimeout(() => phase === 'feedback' && feedbackChar(key), 80);
-        return true;
+        return key.length === 1;
     }
 
+    // Os emojis de um caractere só (☺ ❤ ⭐) e os invisíveis que os montam; os de duas metades o C++ e o keypress já barram
+    const EMOJI = /[\u200D\u203C\u2049\u20E3\u2300-\u23FF\u2600-\u27BF\u2B00-\u2BFF\u3030\u303D\u3297\u3299\uFE00-\uFE0F]/;
+
     function feedbackChar(c) {
+        if (EMOJI.test(c)) return;
         fbTyping = true;
         fbType(c);
     }
@@ -1660,7 +1660,7 @@ window.JRPGMuscleDome = (function () {
     // ---------- O nome no ranking: o teclado da tela, ou o do PC (digitar e Enter) ----------
     const KEY_ROWS = ['ABCDEFGHIJ', 'KLMNOPQRST', 'UVWXYZ0123', '456789-_'].map((r) => r.split(''));
     KEY_ROWS[3].push(' ');
-    KEY_ROWS.push(['case', 'erase', 'skip', 'ok']);
+    KEY_ROWS.push(['erase', 'skip', 'ok']);
     const NAME_MAX = JRPGMuscleDomeNames.MAX;
     let nick = '', krow = 0, kcol = 0, upper = true, typing = false, doneAction = '';
 
@@ -1668,7 +1668,7 @@ window.JRPGMuscleDome = (function () {
         const slots = el('md-name-slots');
         slots.innerHTML = '';
         for (let i = 0; i < NAME_MAX; i++) slots.appendChild(span('md-slot' + (i === nick.length ? ' md-cur' : ''), nick[i] || ''));
-        paintKeys(el('md-keys'), KEY_ROWS, krow, kcol, upper);
+        paintKeys(el('md-keys'), KEY_ROWS, krow, kcol);
     }
 
     function nameMessage(key) {
@@ -1764,9 +1764,6 @@ window.JRPGMuscleDome = (function () {
             kcol = move[0] ? nearCol(kcol, from, n) : (kcol + move[1] + n) % n;
             renderName();
             playSound('Next');
-        } else if (action === 'tab_prev' || action === 'tab_next') {
-            upper = !upper;
-            renderName();
         } else if (action === 'cancel') {
             if (!eraseChar()) leaveName();
         } else if (action === 'confirm') {
@@ -1774,19 +1771,22 @@ window.JRPGMuscleDome = (function () {
             if (typing || k === 'ok') submitName();
             else if (k === 'skip') leaveName();
             else if (k === 'erase') eraseChar();
-            else if (k === 'case') { upper = !upper; renderName(); playSound('Next'); }
             else typeChar(upper ? k : k.toLowerCase());
         }
     }
 
-    // As teclas do PC na tela do nome: letras digitam (o WASD também), Enter confirma. true = usou a tecla
+    // As teclas do PC na tela do nome: letras digitam (o WASD também), Enter confirma. true = o keydown acabou aqui
+    // A letra vem do keypress: no Ultralight o key do keydown é o do teclado americano (sem ñ, ä, é, nem o espaço)
     function nameKey(key) {
         if (key === 'Backspace') eraseChar();
-        else if (key.length === 1 && JRPGMuscleDomeNames.allowed(key)) {
-            typing = true;
-            typeChar(upper ? key.toUpperCase() : key);
-        } else return false;
-        return true;
+        return key === 'Backspace' || key.length === 1;
+    }
+
+    function nameChar(c) {
+        if (!JRPGMuscleDomeNames.allowed(c)) return;
+        const big = c.toUpperCase();   // 'ß' vira 'SS' e 'ÿ' vira 'Ÿ', que o ranking não aceita: ficam como estão
+        typing = true;
+        typeChar(upper && JRPGMuscleDomeNames.allowed(big) ? big : c);
     }
 
     // ---------- Contagens (tally, placar final) ----------
@@ -1977,11 +1977,11 @@ window.JRPGMuscleDome = (function () {
             if (phase === 'ranks') ranksHint(list);
         },
 
-        // A resposta ao formulário: 'ok', 'offline' ou 'wait' (mensagens demais). Só o ok apaga o texto e volta ao menu
+        // A resposta ao formulário: 'ok', 'offline', 'wait' (mensagens demais) ou 'short' (recusado: só símbolos, sem uma letra). Só o ok apaga o texto e volta ao menu
         async feedbackSent(status) {
             if (phase !== 'busy' || !screens.feedback.classList.contains('md-on')) return;
             if (status !== 'ok') {
-                fbMessage(status === 'wait' ? 'fb_wait' : 'fb_offline');
+                fbMessage(status === 'wait' || status === 'short' ? 'fb_' + status : 'fb_offline');
                 playSound('Cancel');
                 return feedbackReady();
             }
@@ -2285,8 +2285,9 @@ window.JRPGMuscleDome = (function () {
     };
     window.addEventListener('keydown', (event) => {
         if (UIState.get() !== 'muscledome_open') return;
-        if (phase === 'name' && !event.ctrlKey && !event.altKey && nameKey(event.key)) return event.preventDefault();
+        if (event.ctrlKey && event.altKey) return;   // AltGr: só digita (@, €), não navega
         // Sem preventDefault: ele cancelaria o keypress, que traz o caractere
+        if (phase === 'name' && !event.ctrlKey && !event.altKey && nameKey(event.key)) return;
         if (phase === 'feedback' && !event.ctrlKey && !event.altKey && feedbackKey(event.key)) return;
         if (!KEYS[event.key]) return;
         handleUIInput(KEYS[event.key]);
@@ -2294,10 +2295,8 @@ window.JRPGMuscleDome = (function () {
     });
     window.addEventListener('keypress', (event) => {
         const code = event.charCode || event.which || 0;
-        if (UIState.get() !== 'muscledome_open' || phase !== 'feedback' || code < 32 || (code >= 127 && code < 160) || (code >= 0xD800 && code < 0xE000)) return;
-        clearTimeout(fbCharTimer);
-        fbCharSeen = true;
-        feedbackChar(String.fromCharCode(code));
+        if (UIState.get() !== 'muscledome_open' || (phase !== 'name' && phase !== 'feedback') || code < 32 || (code >= 127 && code < 160) || (code >= 0xD800 && code < 0xE000)) return;
+        (phase === 'name' ? nameChar : feedbackChar)(String.fromCharCode(code));
     });
 
     return api;

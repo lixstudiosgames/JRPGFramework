@@ -11,6 +11,7 @@ Fontes requeridas pelo CSS do shell (Content/UI/WebUI/src/css/00_global.css):
     Cinzel (UI geral)        — pesos 400/500/600/700/800/900 (TTFs estáticos)
     MedievalSharp (diálogos) — peso 400
     Anton, Bungee, Kaushan Script (Muscle Dome, 98_muscledome.css) — peso 400
+    Kaisei Tokumin (Muscle Dome, as letras japonesas) — peso 800
 
 Verificação: presença + magic bytes de TTF/OTF + a família certa na
 tabela 'name' do arquivo. Download: fontes estáticas de peso único vêm do
@@ -46,6 +47,7 @@ REQUIRED = {
     "Anton-Regular.ttf":         ("Anton", ("raw", "ofl/anton/Anton-Regular.ttf")),
     "Bungee-Regular.ttf":        ("Bungee", ("raw", "ofl/bungee/Bungee-Regular.ttf")),
     "KaushanScript-Regular.ttf": ("Kaushan Script", ("raw", "ofl/kaushanscript/KaushanScript-Regular.ttf")),
+    "KaiseiTokumin-ExtraBold.ttf": ("Kaisei Tokumin", ("raw", "ofl/kaiseitokumin/KaiseiTokumin-ExtraBold.ttf")),
 }
 
 # Opcionais: não exigidas pelo CSS atual, mas disponíveis caso a direção de

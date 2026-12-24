@@ -87,7 +87,6 @@
     name_taken: 'This name belongs to another player.',
     name_sending: 'Sending...',
     key_space: 'Space',
-    key_case: 'Caps',
     key_erase: 'Erase',
     key_skip: 'Do not send',
     key_ok: 'Done',
