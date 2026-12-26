@@ -39,10 +39,29 @@ static void FillEquipBonuses(const FItemData& ItemData, FShopStockEntry& Entry)
 	Entry.AttackBonus = ItemData.AttackBonus;
 	Entry.UDF = ItemData.UDF;
 	Entry.LDF = ItemData.LDF;
+	Entry.MaxHP = ItemData.MaxHP;
+	Entry.MaxMP = ItemData.MaxMP;
+	Entry.AGL = ItemData.AGL;
+	Entry.SPD = ItemData.SPD;
+	Entry.INT = ItemData.INT;
 
 	// Armas usam EquipBest; armaduras usam EquipCharacter. Vazio = serve a todos.
 	Entry.EquipBest = ItemData.EquipBest.IsEmpty() ? ItemData.EquipCharacter : ItemData.EquipBest;
 	Entry.EquipOthers = ItemData.EquipOthers;
+}
+
+// "ATK +55 / LDF +42 / SPD +20": os atributos que o item soma, na ordem da tela da party
+static FString StatBonusText(const FItemData& ItemData)
+{
+	FString Line;
+	for (const TCHAR* Stat : { TEXT("ATK"), TEXT("UDF"), TEXT("LDF"), TEXT("SPD"), TEXT("INT"), TEXT("AGL"), TEXT("HP"), TEXT("MP") })
+	{
+		if (const int32 Bonus = ItemData.GetStatBonus(FName(Stat)))
+		{
+			Line += FString::Printf(TEXT("%s%s %+d"), Line.IsEmpty() ? TEXT("") : TEXT(" / "), Stat, Bonus);
+		}
+	}
+	return Line;
 }
 
 static FText BuildStatsLine(const FItemData& ItemData)
@@ -51,7 +70,7 @@ static FText BuildStatsLine(const FItemData& ItemData)
 	{
 	case EItemCategory::Weapon:
 	{
-		FString Line = FString::Printf(TEXT("ATK +%d"), ItemData.AttackBonus);
+		FString Line = StatBonusText(ItemData);
 		if (!ItemData.EquipBest.IsEmpty())
 		{
 			Line += FString::Printf(TEXT(" — %s"), *ItemData.EquipBest);
@@ -64,15 +83,7 @@ static FText BuildStatsLine(const FItemData& ItemData)
 	}
 	case EItemCategory::Armor:
 	{
-		FString Line;
-		if (ItemData.UDF != 0)
-		{
-			Line += FString::Printf(TEXT("UDF +%d"), ItemData.UDF);
-		}
-		if (ItemData.LDF != 0)
-		{
-			Line += FString::Printf(TEXT("%sLDF +%d"), Line.IsEmpty() ? TEXT("") : TEXT(" / "), ItemData.LDF);
-		}
+		FString Line = StatBonusText(ItemData);
 		if (!ItemData.EquipCharacter.IsEmpty())
 		{
 			Line += FString::Printf(TEXT(" — %s"), *ItemData.EquipCharacter);
@@ -81,10 +92,10 @@ static FText BuildStatsLine(const FItemData& ItemData)
 	}
 	case EItemCategory::Accessory:
 	{
-		FString Line;
+		FString Line = StatBonusText(ItemData);
 		if (!ItemData.EffectClass.IsEmpty() && ItemData.EffectValue != 0)
 		{
-			Line = FString::Printf(TEXT("%s +%d"), *PrettifyKey(ItemData.EffectClass), ItemData.EffectValue);
+			Line += FString::Printf(TEXT("%s%s %+d"), Line.IsEmpty() ? TEXT("") : TEXT(" / "), *PrettifyKey(ItemData.EffectClass), ItemData.EffectValue);
 		}
 		return FText::FromString(Line);
 	}

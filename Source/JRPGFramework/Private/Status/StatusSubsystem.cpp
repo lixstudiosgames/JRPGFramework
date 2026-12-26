@@ -29,6 +29,26 @@ namespace
 		{ TEXT("intelligence_pct"), TEXT("INT") },
 	};
 
+	/** A classe do upgrade permanente de cada atributo (as colunas de atributo de um PermanentStat). */
+	const FEffeitoPercentual PermanentesDeAtributo[] =
+	{
+		{ TEXT("hp_max"),       TEXT("HP")  },
+		{ TEXT("mp_max"),       TEXT("MP")  },
+		{ TEXT("attack"),       TEXT("ATK") },
+		{ TEXT("udf"),          TEXT("UDF") },
+		{ TEXT("ldf"),          TEXT("LDF") },
+		{ TEXT("speed"),        TEXT("SPD") },
+		{ TEXT("intelligence"), TEXT("INT") },
+		{ TEXT("agility"),      TEXT("AGL") },
+	};
+
+	/** Trocar de equipamento pode baixar o máximo: o HP e o MP atuais descem junto. */
+	void LimitaAoMaximo(const UPartySubsystem& Party, FJRPGPartyMember& M)
+	{
+		M.HP = FMath::Min(M.HP, Party.GetMaxHP(M.Key));
+		M.MP = FMath::Min(M.MP, Party.GetMaxMP(M.Key));
+	}
+
 	/** defense_pct mexe nas DUAS defesas — por isso fica fora da tabela acima. */
 	bool EhDefesa(FName Stat)
 	{
@@ -265,6 +285,7 @@ bool UStatusSubsystem::EquipItemInSlot(FName Character, FName ItemID, EJRPGEquip
 	{
 		Inv->AddItem(Antigo, 1);
 	}
+	LimitaAoMaximo(*Party, *M);
 
 	Party->NotifyMemberChanged();
 	OnEquipmentChanged.Broadcast(Character);
@@ -297,6 +318,7 @@ bool UStatusSubsystem::UnequipItem(FName Character, EJRPGEquipSlot Slot)
 
 	M->Equipment[Idx] = NAME_None;
 	Inv->AddItem(Atual, 1);
+	LimitaAoMaximo(*Party, *M);
 
 	Party->NotifyMemberChanged();
 	OnEquipmentChanged.Broadcast(Character);
@@ -362,9 +384,7 @@ int32 UStatusSubsystem::GetEquipmentBonus(FName Character, FName Stat) const
 			continue;
 		}
 
-		if (Stat == TEXT("ATK")) { Soma += Item.AttackBonus; }
-		if (Stat == TEXT("UDF")) { Soma += Item.UDF; }
-		if (Stat == TEXT("LDF")) { Soma += Item.LDF; }
+		Soma += Item.GetStatBonus(Stat);
 	}
 	return Soma;
 }
@@ -449,10 +469,12 @@ void UStatusSubsystem::ApplyPermanentStatUpgrade(FName CharacterName, const FStr
 		Campo = FMath::Min(Campo + EffectValue, Core->GetStatCap(FName(Stat)));
 	};
 
-	if      (EffectClass.Equals(TEXT("hp_max"),  ESearchCase::IgnoreCase)) { Sobe(M->MaxHP, TEXT("HP"));  M->HP += EffectValue; M->HP = FMath::Min(M->HP, M->MaxHP); }
-	else if (EffectClass.Equals(TEXT("mp_max"),  ESearchCase::IgnoreCase)) { Sobe(M->MaxMP, TEXT("MP"));  M->MP += EffectValue; M->MP = FMath::Min(M->MP, M->MaxMP); }
+	if      (EffectClass.Equals(TEXT("hp_max"),  ESearchCase::IgnoreCase)) { Sobe(M->MaxHP, TEXT("HP"));  M->HP = FMath::Min(M->HP + EffectValue, Party->GetMaxHP(CharacterName)); }
+	else if (EffectClass.Equals(TEXT("mp_max"),  ESearchCase::IgnoreCase)) { Sobe(M->MaxMP, TEXT("MP"));  M->MP = FMath::Min(M->MP + EffectValue, Party->GetMaxMP(CharacterName)); }
 	else if (EffectClass.Equals(TEXT("attack"),  ESearchCase::IgnoreCase)) { Sobe(M->ATK, TEXT("ATK")); }
 	else if (EffectClass.Equals(TEXT("defense"), ESearchCase::IgnoreCase)) { Sobe(M->UDF, TEXT("UDF")); Sobe(M->LDF, TEXT("LDF")); }
+	else if (EffectClass.Equals(TEXT("udf"),     ESearchCase::IgnoreCase)) { Sobe(M->UDF, TEXT("UDF")); }
+	else if (EffectClass.Equals(TEXT("ldf"),     ESearchCase::IgnoreCase)) { Sobe(M->LDF, TEXT("LDF")); }
 	else if (EffectClass.Equals(TEXT("speed"),   ESearchCase::IgnoreCase)) { Sobe(M->SPD, TEXT("SPD")); }
 	else if (EffectClass.Equals(TEXT("agility"), ESearchCase::IgnoreCase)) { Sobe(M->AGL, TEXT("AGL")); }
 	else if (EffectClass.Equals(TEXT("intelligence"), ESearchCase::IgnoreCase)) { Sobe(M->INT, TEXT("INT")); }
@@ -478,6 +500,24 @@ void UStatusSubsystem::ApplyPermanentStatUpgrade(FName CharacterName, const FStr
 		*CharacterName.ToString(), EffectValue, *EffectClass);
 
 	Party->NotifyMemberChanged();
+}
+
+void UStatusSubsystem::ApplyPermanentItem(FName CharacterName, const FItemData& Item)
+{
+	bool bColunas = false;
+	for (const FEffeitoPercentual& Permanente : PermanentesDeAtributo)
+	{
+		if (const int32 Bonus = Item.GetStatBonus(FName(Permanente.Stat)))
+		{
+			ApplyPermanentStatUpgrade(CharacterName, Permanente.EffectClass, Bonus);
+			bColunas = true;
+		}
+	}
+	// Sem coluna nenhuma, a classe vazia também passa: é o aviso de "upgrade desconhecido" no log
+	if (!bColunas || !Item.EffectClass.IsEmpty())
+	{
+		ApplyPermanentStatUpgrade(CharacterName, Item.EffectClass, Item.EffectValue);
+	}
 }
 
 // ============================================================

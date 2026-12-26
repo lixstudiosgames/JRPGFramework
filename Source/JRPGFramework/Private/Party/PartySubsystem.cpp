@@ -3,6 +3,7 @@
 #include "Battle/JRPGBattleRules.h"
 #include "Core/CoreSubsystem.h"
 #include "Party/CharacterData.h"
+#include "Status/StatusSubsystem.h"
 #include "Engine/DataTable.h"
 #include "Engine/GameInstance.h"
 
@@ -441,8 +442,8 @@ void UPartySubsystem::ApplyLevelUp(FJRPGPartyMember& Member)
 
 	// Subir de level NÃO cura no original, nem o que o máximo cresceu: o máximo sobe e o atual fica onde a luta o deixou
 	// (RE level-up.md, captura da Noa L2 -> L3: 164/182 HP vira 164/221, 16/16 MP vira 16/21).
-	Member.HP = FMath::Min(Member.HP, Member.MaxHP);
-	Member.MP = FMath::Min(Member.MP, Member.MaxMP);
+	Member.HP = FMath::Min(Member.HP, GetMaxHP(Member.Key));
+	Member.MP = FMath::Min(Member.MP, GetMaxMP(Member.Key));
 
 	UE_LOG(LogTemp, Log, TEXT("PartySubsystem: %s subiu para LV%d (HP %d, ATK %d)."),
 		*Member.Key.ToString(), Member.Level, Member.MaxHP, Member.ATK);
@@ -551,8 +552,8 @@ bool UPartySubsystem::SetMemberLevel(FName Character, int32 TargetLevel)
 	}
 
 	M->ExperienceTotal = Core->GetXPForLevelForSlot(M->Level, M->XPCurveSlot);
-	M->HP = M->MaxHP;
-	M->MP = M->MaxMP;
+	M->HP = GetMaxHP(Character);
+	M->MP = GetMaxMP(Character);
 
 	OnPartyChanged.Broadcast();
 	return true;
@@ -571,8 +572,8 @@ bool UPartySubsystem::SetMemberStat(FName Character, FName Stat, int32 Value)
 	const int32 V = FMath::Clamp(Value, 0, Core->GetStatCap(Stat));
 
 	// HP e MP escrevem o MÁXIMO; o atual é ajustado para não passar dele.
-	if (Stat == TEXT("HP"))       { M->MaxHP = V; M->HP = FMath::Min(M->HP, V); }
-	else if (Stat == TEXT("MP"))  { M->MaxMP = V; M->MP = FMath::Min(M->MP, V); }
+	if (Stat == TEXT("HP"))       { M->MaxHP = V; M->HP = FMath::Min(M->HP, GetMaxHP(Character)); }
+	else if (Stat == TEXT("MP"))  { M->MaxMP = V; M->MP = FMath::Min(M->MP, GetMaxMP(Character)); }
 	else if (Stat == TEXT("AP"))  { M->AP = FMath::Clamp(Value, 0, 100); }
 	else if (Stat == TEXT("AGL")) { M->AGL = V; }
 	else if (Stat == TEXT("ATK")) { M->ATK = V; }
@@ -619,6 +620,24 @@ int32 UPartySubsystem::GetXPToNextLevel(FName Character) const
 // HP / MP / AP
 // ============================================================
 
+int32 UPartySubsystem::GetMaxHP(FName Character) const
+{
+	const FJRPGPartyMember* M = Roster.Find(Character);
+	const UGameInstance* GI = GetGameInstance();
+	const UStatusSubsystem* Status = GI ? GI->GetSubsystem<UStatusSubsystem>() : nullptr;
+	const int32 Efetivo = M && Status ? Status->GetEffectiveStat(Character, TEXT("HP")) : 0;
+	return Efetivo > 0 ? Efetivo : (M ? M->MaxHP : 0);
+}
+
+int32 UPartySubsystem::GetMaxMP(FName Character) const
+{
+	const FJRPGPartyMember* M = Roster.Find(Character);
+	const UGameInstance* GI = GetGameInstance();
+	const UStatusSubsystem* Status = GI ? GI->GetSubsystem<UStatusSubsystem>() : nullptr;
+	const int32 Efetivo = M && Status ? Status->GetEffectiveStat(Character, TEXT("MP")) : 0;
+	return Efetivo > 0 ? Efetivo : (M ? M->MaxMP : 0);
+}
+
 void UPartySubsystem::ApplyDamage(FName Character, int32 Amount)
 {
 	FJRPGPartyMember* M = Roster.Find(Character);
@@ -641,7 +660,7 @@ void UPartySubsystem::HealHP(FName Character, int32 Amount)
 	{
 		return;
 	}
-	M->HP = FMath::Min(M->MaxHP, M->HP + Amount);
+	M->HP = FMath::Min(GetMaxHP(Character), M->HP + Amount);
 	OnPartyChanged.Broadcast();
 }
 
@@ -652,7 +671,7 @@ void UPartySubsystem::RestoreMP(FName Character, int32 Amount)
 	{
 		return;
 	}
-	M->MP = FMath::Min(M->MaxMP, M->MP + Amount);
+	M->MP = FMath::Min(GetMaxMP(Character), M->MP + Amount);
 	OnPartyChanged.Broadcast();
 }
 
@@ -683,7 +702,7 @@ void UPartySubsystem::ReviveMember(FName Character, int32 WithHP)
 	{
 		return;
 	}
-	M->HP = FMath::Clamp(WithHP, 1, M->MaxHP);
+	M->HP = FMath::Clamp(WithHP, 1, FMath::Max(GetMaxHP(Character), 1));
 	OnPartyChanged.Broadcast();
 }
 
@@ -691,8 +710,8 @@ void UPartySubsystem::FullRestoreAll()
 {
 	for (TPair<FName, FJRPGPartyMember>& Par : Roster)
 	{
-		Par.Value.HP = Par.Value.MaxHP;
-		Par.Value.MP = Par.Value.MaxMP;
+		Par.Value.HP = GetMaxHP(Par.Key);
+		Par.Value.MP = GetMaxMP(Par.Key);
 	}
 	OnPartyChanged.Broadcast();
 }
@@ -714,7 +733,7 @@ void UPartySubsystem::ApplyConsumableEffect(FName CharacterName, const FItemData
 	if (ItemData.bRevive)
 	{
 		// Revive com metade do HP máximo, como é praxe no gênero.
-		ReviveMember(CharacterName, FMath::Max(1, M->MaxHP / 2));
+		ReviveMember(CharacterName, FMath::Max(1, GetMaxHP(CharacterName) / 2));
 	}
 
 	if (ItemData.HealHP > 0)

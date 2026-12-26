@@ -4,6 +4,7 @@
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "Party/JRPGPartyTypes.h"
 #include "Party/CharacterData.h"
+#include "Inventory/ItemData.h"
 #include "StatusSubsystem.generated.h"
 
 /** Disparado quando o equipamento de alguém muda. */
@@ -120,6 +121,10 @@ public:
 	 */
 	UFUNCTION(BlueprintCallable, Category = "JRPG|Status|Stats")
 	void ApplyPermanentStatUpgrade(FName CharacterName, const FString& EffectClass, int32 EffectValue);
+
+	/** Um item PermanentStat inteiro: cada coluna de atributo dele e o EffectClass, se tiver. */
+	UFUNCTION(BlueprintCallable, Category = "JRPG|Status|Stats")
+	void ApplyPermanentItem(FName CharacterName, const FItemData& Item);
 
 	// ============================================================
 	// CONDIÇÕES

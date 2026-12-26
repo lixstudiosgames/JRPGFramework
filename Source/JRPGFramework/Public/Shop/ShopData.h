@@ -103,6 +103,22 @@ struct JRPGFRAMEWORK_API FShopStockEntry
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Shop")
 	int32 LDF = 0;
 
+	/** Os outros atributos do item (FItemData, mesmos nomes). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Shop")
+	int32 MaxHP = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Shop")
+	int32 MaxMP = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Shop")
+	int32 AGL = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Shop")
+	int32 SPD = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Shop")
+	int32 INT = 0;
+
 	/**
 	 * Personagem para quem o item rende mais: EquipBest (armas) ou
 	 * EquipCharacter (armaduras). Vazio = serve para todos.

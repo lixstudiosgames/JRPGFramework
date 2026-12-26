@@ -227,6 +227,14 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "JRPG|Party|Vitals")
 	void ApplyDamage(FName Character, int32 Amount);
 
+	/** O HP máximo com equipamento e acessórios (o do registro, MaxHP, é o base). */
+	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "JRPG|Party|Vitals")
+	int32 GetMaxHP(FName Character) const;
+
+	/** O MP máximo com equipamento e acessórios. */
+	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "JRPG|Party|Vitals")
+	int32 GetMaxMP(FName Character) const;
+
 	/** Cura HP. Não ressuscita: em quem está morto, use ReviveMember. */
 	UFUNCTION(BlueprintCallable, Category = "JRPG|Party|Vitals")
 	void HealHP(FName Character, int32 Amount);
