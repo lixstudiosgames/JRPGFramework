@@ -33,18 +33,30 @@ One unified table holds every item type.
 | `UseContext` | `EUseContext` | `AnyTime`, `BattleOnly`, `FieldOnly`, `Automatic` (passive/equipment), `QuestOnly` |
 | `Icon` | Soft Texture2D | Menu icon |
 
+### Stat columns (any item)
+
+| Column | Stat |
+|---|---|
+| `AttackBonus` | ATK |
+| `UDF` / `LDF` | Upper / Lower Defense Factor |
+| `SPD` / `INT` / `AGL` | Speed / Intelligence / Agility (the command gauge) |
+| `MaxHP` / `MaxMP` | Maximum HP / MP |
+
+On a weapon, armor or accessory they count while it is equipped; on a `PermanentStat` item they raise the base stat
+for good. `0` = nothing, and a negative number lowers the stat.
+
 ### `PermanentStat` — the "Waters", which raise a BASE stat permanently
 
 | Column | Notes |
 |---|---|
-| `EffectClass` | Which stat rises. The seven `UStatusSubsystem` understands: `hp_max`, `mp_max`, `attack`, `defense` (raises UDF **and** LDF), `speed`, `intelligence`, `all_stats` (the five combat stats — AGL is deliberately excluded). **Leave this blank and the item does nothing.** |
+| `EffectClass` | Which stat rises. What `UStatusSubsystem` understands: `hp_max`, `mp_max`, `attack`, `defense` (raises UDF **and** LDF), `udf`, `ldf`, `speed`, `intelligence`, `agility`, `all_stats` (the five combat stats — AGL is deliberately excluded). Leave it blank only when the item uses the stat columns above. |
 | `EffectValue` | How much. Life Water 16, Magic Water 8, everything else 4 |
 
 `hp_max` (Water, absolute) and `hp_max_pct` (accessory, percentage of the total) are
 **different** classes and do not mix.
 
 **Waters do not heal.** `HealHP`/`HealMP` are 0 on all eight — the `PermanentStat` branch of
-`UseItem` only calls `ApplyPermanentStatUpgrade`, never a heal. (The generator once wrote
+`UseItem` only calls `ApplyPermanentItem`, never a heal. (The generator once wrote
 `HealHP = 9999` on Life Water because it read the word "maximum" in the description; the UI
 promised a full heal the code never performed.)
 

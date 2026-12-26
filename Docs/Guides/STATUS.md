@@ -50,8 +50,8 @@ Seven slots, one per `EJRPGEquipSlot`. The record's `Equipment` array always has
 |---|---|---|
 | `Weapon` | `Category = Weapon` | `AttackBonus` → ATK |
 | `Armor` | `Category = Armor`, `ArmorSlot = Armor` | `UDF` / `LDF` |
-| `Helmet` | `Category = Armor`, `ArmorSlot = Helmet` | `UDF` / `LDF` |
-| `Shoes` | `Category = Armor`, `ArmorSlot = Shoes` | `UDF` / `LDF` |
+| `Helmet` | `Category = Armor`, `ArmorSlot = Helmet` | `UDF` / `INT` |
+| `Shoes` | `Category = Armor`, `ArmorSlot = Shoes` | `AttackBonus` (kicks) / `LDF` / `SPD` |
 | `Accessory`, `Accessory2`, `Accessory3` | `Category = Accessory` (any of the three) | `EffectClass` / `EffectValue` (percentage) |
 
 What each slot looks like in battle is in [BATTLE_STAGE.md](BATTLE_STAGE.md) › Equipment on the
@@ -85,8 +85,8 @@ comparison **tolerates plurals** — the two tables do not speak the same langua
 (`WeaponType` is `"Sword"`, `WeaponClasses` came out of the extractor as `"Swords"`), and
 normalizing in code was cheaper than rewriting the extraction.
 
-**Armor** — only its `EquipCharacter`. Empty **or the literal `"None"`** means anyone: the
-extractor wrote `None` where there was no owner (the `war_god_plate` case).
+**Armor** — only its `EquipCharacter`. Empty **or the literal `"None"`** means anyone. Every
+armor in `DT_Items` names its wearer.
 
 **Accessory** — anyone in the roster.
 
@@ -115,14 +115,22 @@ effective = ( base + flat equipment bonus + Ra-Seru bonus )
             clamped by the cap
 ```
 
+The flat bonus is the item's stat columns, and any piece can fill any of the eight: `AttackBonus` (ATK),
+`UDF`, `LDF`, `SPD`, `INT`, `AGL`, `MaxHP`, `MaxMP` (`FItemData::GetStatBonus`). The record's `MaxHP` / `MaxMP`
+are the base; the maximum in play is `UPartySubsystem::GetMaxHP` / `GetMaxMP` (healing, battle, menus, save card).
+Taking a piece off brings the current HP / MP down to the new maximum.
+
+> In the original the helmet's INT is only shown in the menu: the battle loader folds UDF, LDF and SPD, never INT.
+> Here the battle snapshot takes the effective INT; no battle rule reads it yet.
+
 The percentage comes **last, over the total** — which is what makes a +20% ring worth more
 the better your equipment is. A level 99 Vahn with the Ra-Seru kit and the Power Ring:
 
 | | base | effective |
 |---|---|---|
-| ATK | 200 | **357** |
-| UDF | 180 | **411** |
-| LDF | 175 | **403** |
+| ATK | 200 | **460** |
+| UDF | 180 | **325** |
+| LDF | 175 | **319** |
 
 The accessory `EffectClass` values that touch a stat are just these nine: `hp_max_pct`,
 `mp_max_pct`, `attack_pct`, `udf_pct`, `ldf_pct`, `speed_pct`, `agility_pct`,
@@ -148,6 +156,9 @@ value. `InventorySubsystem` calls it when a `PermanentStat` item is used. The ei
 | Swift Water | `speed` | +4 |
 | Wisdom Water | `intelligence` | +4 |
 | Miracle Water / Honey | `all_stats` | +4 |
+
+A Water can also use the item's stat columns instead of (or together with) the `EffectClass`: `SPD = 4` and `INT = 2`
+on one `PermanentStat` item raise both for good (`ApplyPermanentItem`). `udf`, `ldf` and `agility` are classes too.
 
 `all_stats` means the **five combat stats** (ATK, UDF, LDF, SPD, INT). AGL is deliberately
 excluded — it comes from Art blocks, see the AGL cap rule in
