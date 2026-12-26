@@ -491,8 +491,9 @@ namespace JRPGBattleUITests
 		Hero.Gauge = 160;
 		TestTrue(TEXT("Standard: a Art mais longa e o resto"), JRPGBattleTactics::StandardChain(Hero) == TArray<EJRPGArtButton>({ Ar, Ar, Se, Ar }));
 		Hero.Gauge = 240;
-		TestTrue(TEXT("Standard com mais gauge: duas Arts (102 + 102) e um Arms"),
-			JRPGBattleTactics::StandardChain(Hero) == TArray<EJRPGArtButton>({ Ar, Ar, Se, Ar, Ar, Se, Ar }));
+		// Agora a de 162 cabe: empata em três botões com a de 102 e gasta mais
+		TestTrue(TEXT("Standard com mais gauge: a de 162 e a de 72 no que sobra"),
+			JRPGBattleTactics::StandardChain(Hero) == TArray<EJRPGArtButton>({ Hi, Lo, Hi, Ar, Se }));
 		// A Aggressive: a Hyper / Super de mais AP que o AP paga, depois a Standard
 		FJRPGBattleMenuArt Hyper;
 		Hyper.Kind = EJRPGArtKind::Hyper;
