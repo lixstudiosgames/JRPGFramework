@@ -32,6 +32,14 @@ python Extras/package_game.py [--config Shipping] [--map /Game/...] [--out D:\Bu
 It runs `RunUAT BuildCookRun` (build, cook, pak + IoStore, archive) and waits for Enter at the end.
 The archive folder is not cleaned: delete it before a package that drops files.
 
+To hand the game out, always zip it with `Extras/zip_release.py`, after the release folder has its final name and
+launcher. Double-click it and drag the folder into the window (or pass the path on the command line).
+
+It extracts every file again and compares it with the folder; the zip only gets its final name when all of them match.
+Files the game writes when it runs (saves, logs, `.localstorage`) stay out. It prints the SHA256: after the upload,
+download the zip and drag it into the same window, which checks it and prints its SHA256. The first public zip, made with a file manager, had
+one wrong byte in `libcef.dll` and failed to extract.
+
 Two paths at the top of the script come from the original machine and will likely need
 adjusting in your clone:
 

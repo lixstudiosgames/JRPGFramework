@@ -35,6 +35,8 @@ def main():
     print(f"\n{'OK' if code == 0 else 'FALHOU'} (codigo {code}). Pacote em {os.path.join(a.out, 'Windows')}")
     if code != 0:
         print("Log completo: " + os.path.join(os.environ.get("APPDATA", ""), "Unreal Engine", "AutomationTool", "Logs", "D+JOGOS+UE_5.8", "Log.txt"))
+    elif a.config == "Shipping":
+        print("Para distribuir: renomeie a pasta e abra o Extras/zip_release.py e arraste ela (zipa e confere se nada corrompeu)")
     return code
 
 
