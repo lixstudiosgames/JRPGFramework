@@ -246,11 +246,13 @@ def main():
             "WeaponType": "",
             "EquipBest": "",
             "EquipOthers": "",
-            "AttackBonus": 0,
+            "AttackBonus": ra.get("atk", 0),
             "ArmorSlot": armor_slot,
             "EquipCharacter": equip,
             "UDF": udf,
             "LDF": ldf,
+            "SPD": ra.get("spd", 0),
+            "INT": ra.get("int", 0),
             "EffectClass": "",
             "EffectValue": 0,
             "StatusType": "",
@@ -316,7 +318,9 @@ def main():
         # Determine weapon type
         wpn_type = "Sword"
         key_l = key.lower()
-        if "claw" in key_l or "nails" in key_l or "fangs" in key_l:
+        if key_l in ("noa_feral", "hard_beat", "heavy_strike"):
+            wpn_type = "Feral"
+        elif "claw" in key_l or "nails" in key_l or "fangs" in key_l:
             wpn_type = "Claw"
         elif "axe" in key_l:
             wpn_type = "Axe"
@@ -369,12 +373,12 @@ def main():
         "---", "Key", "Name", "Category", "BuyPrice", "EffectDescription", "UseContext", "Icon",
         "HealHP", "HealMP", "bHealAP", "bCureStatus", "bRevive", "bTargetAll", "TeachesArt",
         "TeachesCharacter", "WeaponType", "EquipBest", "EquipOthers", "AttackBonus", "ArmorSlot",
-        "EquipCharacter", "UDF", "LDF", "EffectClass", "EffectValue", "StatusType", "ElementType",
+        "EquipCharacter", "UDF", "LDF", "MaxHP", "MaxMP", "AGL", "SPD", "INT", "EffectClass", "EffectValue", "StatusType", "ElementType",
         "Summons"
     ]
     
     with open(csv_file_path, 'w', encoding='utf-8', newline='') as csvfile:
-        writer = csv.DictWriter(csvfile, fieldnames=headers)
+        writer = csv.DictWriter(csvfile, fieldnames=headers, restval=0)   # atributo que a linha não traz = 0
         writer.writeheader()
         for r in csv_rows:
             writer.writerow(r)

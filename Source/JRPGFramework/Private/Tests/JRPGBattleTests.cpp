@@ -17,6 +17,7 @@
 #include "Battle/JRPGBattleResolver.h"
 #include "Battle/JRPGBattleRules.h"
 #include "Core/CoreSubsystem.h"
+#include "Inventory/ItemData.h"
 #include "Engine/DataTable.h"
 #include "UObject/Package.h"
 
@@ -2604,6 +2605,29 @@ bool FJRPGRandomEncounterCounterTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("diagonal"), UJRPGEncounterLibrary::IsEncounterStep(FIntPoint(3, 3), FIntPoint(2, 4)));
 	TestFalse(TEXT("parado"), UJRPGEncounterLibrary::IsEncounterStep(FIntPoint(3, 3), FIntPoint(3, 3)));
 	TestFalse(TEXT("pulo (porta, warp)"), UJRPGEncounterLibrary::IsEncounterStep(FIntPoint(3, 3), FIntPoint(5, 3)));
+	return true;
+}
+
+// Cada atributo lê a coluna dele na DT_Items (o equipamento e as Waters somam por aqui)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FJRPGItemStatBonusTest, "JRPG.Items.StatBonus", JRPG_BATTLE_TEST_FLAGS)
+bool FJRPGItemStatBonusTest::RunTest(const FString& Parameters)
+{
+	FItemData Item;
+	TestEqual(TEXT("item vazio não soma nada"), Item.GetStatBonus(TEXT("SPD")), 0);
+	Item.MaxHP = 1;
+	Item.MaxMP = 2;
+	Item.AttackBonus = 3;
+	Item.UDF = 4;
+	Item.LDF = 5;
+	Item.SPD = 6;
+	Item.INT = 7;
+	Item.AGL = 8;
+	int32 Expected = 0;
+	for (const TCHAR* Stat : { TEXT("HP"), TEXT("MP"), TEXT("ATK"), TEXT("UDF"), TEXT("LDF"), TEXT("SPD"), TEXT("INT"), TEXT("AGL") })
+	{
+		TestEqual(Stat, Item.GetStatBonus(FName(Stat)), ++Expected);
+	}
+	TestEqual(TEXT("atributo que não existe"), Item.GetStatBonus(TEXT("XYZ")), 0);
 	return true;
 }
 

@@ -324,7 +324,7 @@ bool UInventorySubsystem::UseItem(FName ItemID, FName TargetCharacter, bool bInB
 				UStatusSubsystem* StatusSub = GI->GetSubsystem<UStatusSubsystem>();
 				if (StatusSub)
 				{
-					StatusSub->ApplyPermanentStatUpgrade(TargetCharacter, ItemData.EffectClass, ItemData.EffectValue);
+					StatusSub->ApplyPermanentItem(TargetCharacter, ItemData);
 				}
 			}
 			break;

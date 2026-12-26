@@ -364,9 +364,9 @@ FJRPGCombatant UBattleSubsystem::MakeHeroCombatant(FName Key, int32 SideIndex) c
 	{
 		C.Level = Member.Level;
 		C.HP = Member.HP;
-		C.MaxHP = Member.MaxHP;
+		C.MaxHP = Party->GetMaxHP(Key);
 		C.MP = Member.MP;
-		C.MaxMP = Member.MaxMP;
+		C.MaxMP = Party->GetMaxMP(Key);
 		C.AP = Member.AP;
 		// O ATK é o BASE: a dobra do equipamento é por golpe (UBattleFormulas::EquipmentFold)
 		C.ATK = Member.ATK;
@@ -1019,8 +1019,8 @@ void UBattleSubsystem::PayRewards()
 			Hero.Key = Key;
 			Hero.LevelBefore = Member.Level;
 			Hero.EXPBefore = Member.ExperienceTotal;
-			Hero.MaxHPBefore = Member.MaxHP;
-			Hero.MaxMPBefore = Member.MaxMP;
+			Hero.MaxHPBefore = Party->GetMaxHP(Key);
+			Hero.MaxMPBefore = Party->GetMaxMP(Key);
 		}
 	}
 	const int32 PerHero = Party ? Party->AwardBattleXPToParticipants(RawEXP, Participants) : 0;
@@ -1036,9 +1036,9 @@ void UBattleSubsystem::PayRewards()
 		Hero.EXPAfter = Member.ExperienceTotal;
 		Hero.EXPGained = FMath::Max(Hero.EXPAfter - Hero.EXPBefore, 0);
 		Hero.HP = Member.HP;
-		Hero.MaxHPAfter = Member.MaxHP;
+		Hero.MaxHPAfter = Party->GetMaxHP(Hero.Key);
 		Hero.MP = Member.MP;
-		Hero.MaxMPAfter = Member.MaxMP;
+		Hero.MaxMPAfter = Party->GetMaxMP(Hero.Key);
 		if (Core)
 		{
 			const int32 Top = FMath::Min(Hero.LevelAfter + 1, Core->GetMaxLevel());

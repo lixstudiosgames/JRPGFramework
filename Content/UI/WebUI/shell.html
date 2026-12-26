@@ -12093,7 +12093,12 @@ window.JRPGShop = (function () {
             const bonuses = [
                 { key: 'atk', label: 'ATK', value: item.atk || 0 },
                 { key: 'udf', label: 'UDF', value: item.udf || 0 },
-                { key: 'ldf', label: 'LDF', value: item.ldf || 0 }
+                { key: 'ldf', label: 'LDF', value: item.ldf || 0 },
+                { key: 'spd', label: 'SPD', value: item.spd || 0 },
+                { key: 'int', label: 'INT', value: item.int || 0 },
+                { key: 'agl', label: 'AGL', value: item.agl || 0 },
+                { key: 'maxhp', label: 'HP', value: item.maxhp || 0 },
+                { key: 'maxmp', label: 'MP', value: item.maxmp || 0 }
             ].filter(b => b.value !== 0);
 
             bonuses.forEach(b => {
@@ -13301,6 +13306,9 @@ window.JRPGItems = (function () {
         mp_max:            { txt: 'Max MP',              perm: true },
         attack:            { txt: 'ATK',                 perm: true },
         defense:           { txt: 'UDF / LDF',           perm: true },
+        udf:               { txt: 'UDF',                 perm: true },
+        ldf:               { txt: 'LDF',                 perm: true },
+        agility:           { txt: 'AGL',                 perm: true },
         speed:             { txt: 'SPD',                 perm: true },
         intelligence:      { txt: 'INT',                 perm: true },
         all_stats:         { txt: 'All Stats',           perm: true },
@@ -13329,7 +13337,8 @@ window.JRPGItems = (function () {
         // Estes são bons QUANDO CAEM — o valor vem negativo ou é redução.
         mp_cost_pct:       { txt: 'MP Cost',             pct: true, menorMelhor: true },
         ap_cost_pct:       { txt: 'AP Cost',             pct: true, menorMelhor: true },
-        encounter_pct:     { txt: 'Encounters',          pct: true, menorMelhor: true },
+        // Este vem com o sinal certo: o Good Luck Bell reduz (-50), o Bad Luck Bell aumenta (+300).
+        encounter_pct:     { txt: 'Encounters',          pct: true, neutro: true },
 
         hp_per_step:       { txt: 'HP per Step' },
         mp_per_step:       { txt: 'MP per Step' },
@@ -13384,9 +13393,12 @@ window.JRPGItems = (function () {
         if (it.cure)       out.push(linhaEfeito('Cure Status', 'yes', 'flag'));
         if (it.all)        out.push(linhaEfeito('Target', 'whole party', 'flag'));
 
-        if (it.atk) out.push(linhaEfeito('ATK', `+${it.atk}`));
-        if (it.udf) out.push(linhaEfeito('UDF', `+${it.udf}`));
-        if (it.ldf) out.push(linhaEfeito('LDF', `+${it.ldf}`));
+        // Os atributos do item: no equipamento valem equipado; nas Waters, para sempre
+        const perm = it.cat === 'permanent' ? ' permanently' : '';
+        [['ATK', it.atk], ['UDF', it.udf], ['LDF', it.ldf], ['SPD', it.spd], ['INT', it.int],
+         ['AGL', it.agl], ['Max HP', it.maxhp], ['Max MP', it.maxmp]].forEach(([nome, v]) => {
+            if (v) out.push(linhaEfeito(nome, `${v < 0 ? '−' : '+'}${Math.abs(v)}${perm}`, v < 0 ? 'down' : ''));
+        });
 
         // O EffectClass 'summon_seru' ja imprime a linha Summons mais abaixo —
         // sem esta guarda o acessorio mostrava "Summons = Gimard" duas vezes.
@@ -13412,7 +13424,7 @@ window.JRPGItems = (function () {
                 const sufixo = e.pct ? '%' : (e.perm ? ' permanently' : '');
                 // "menor é melhor" (custo, encontros): mostrar como redução.
                 const sinal = e.menorMelhor ? '−' : (v < 0 ? '−' : '+');
-                const classe = e.menorMelhor ? '' : (v < 0 ? 'down' : '');
+                const classe = (e.menorMelhor || e.neutro) ? '' : (v < 0 ? 'down' : '');
                 out.push(linhaEfeito(e.txt, `${sinal}${Math.abs(v)}${sufixo}`, classe));
             }
         } else if (it.effect) {

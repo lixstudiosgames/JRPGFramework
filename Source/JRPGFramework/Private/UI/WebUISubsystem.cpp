@@ -1966,7 +1966,7 @@ FString UWebUISubsystem::BuildMenuPartyJS() const
 			*JRPGWebUI::ToJSStringLiteral(M.Key.ToString()),
 			*JRPGWebUI::ToJSStringLiteral(Nome),
 			*JRPGWebUI::ToJSStringLiteral(Retrato),
-			M.Level, M.HP, M.MaxHP, M.MP, M.MaxMP, M.AP);
+			M.Level, M.HP, Party->GetMaxHP(M.Key), M.MP, Party->GetMaxMP(M.Key), M.AP);
 	}
 	Out += TEXT("]");
 	return Out;
@@ -2038,7 +2038,7 @@ FString UWebUISubsystem::BuildPartyPayloadJS() const
 			*JRPGWebUI::ToJSStringLiteral(Nome),
 			*JRPGWebUI::ToJSStringLiteral(Retrato),
 			M.Level,
-			M.HP, M.MaxHP, M.MP, M.MaxMP, M.AP,
+			M.HP, Party->GetMaxHP(M.Key), M.MP, Party->GetMaxMP(M.Key), M.AP,
 			M.ATK, M.UDF, M.LDF, M.SPD, M.INT, M.AGL,
 			M.bActive ? TEXT("true") : TEXT("false"),
 			M.bAvailable ? TEXT("true") : TEXT("false"),
@@ -2236,7 +2236,7 @@ FString UWebUISubsystem::BuildItemsPayloadJS() const
 		Lista += FString::Printf(
 			TEXT("{id:%s,name:%s,cat:%s,qty:%d,ord:%d,price:%d,desc:%s,")
 			TEXT("healhp:%d,healmp:%d,healap:%s,cure:%s,revive:%s,all:%s,")
-			TEXT("atk:%d,udf:%d,ldf:%d,")
+			TEXT("atk:%d,udf:%d,ldf:%d,spd:%d,int:%d,agl:%d,maxhp:%d,maxmp:%d,")
 			TEXT("effect:%s,effectvalue:%d,status:%s,element:%s,art:%s,summon:%s,")
 			TEXT("key:%s,candiscard:%s}"),
 			*JRPGWebUI::ToJSStringLiteral(Slot.ItemID.ToString()),
@@ -2251,7 +2251,7 @@ FString UWebUISubsystem::BuildItemsPayloadJS() const
 			Item.bCureStatus ? TEXT("true") : TEXT("false"),
 			Item.bRevive     ? TEXT("true") : TEXT("false"),
 			Item.bTargetAll  ? TEXT("true") : TEXT("false"),
-			Item.AttackBonus, Item.UDF, Item.LDF,
+			Item.AttackBonus, Item.UDF, Item.LDF, Item.SPD, Item.INT, Item.AGL, Item.MaxHP, Item.MaxMP,
 			*JRPGWebUI::ToJSStringLiteral(Item.EffectClass),
 			Item.EffectValue,
 			*JRPGWebUI::ToJSStringLiteral(Item.StatusType),
@@ -2312,7 +2312,7 @@ FString UWebUISubsystem::BuildShopPayloadJS() const
 			// SVG e montar a barra de filtros.
 			Out += FString::Printf(
 				TEXT("{id:%s,name:%s,desc:%s,stats:%s,cat:%s,price:%d,featured:%s,owned:%d,")
-				TEXT("atk:%d,udf:%d,ldf:%d,best:%s,others:%s}"),
+				TEXT("atk:%d,udf:%d,ldf:%d,spd:%d,int:%d,agl:%d,maxhp:%d,maxmp:%d,best:%s,others:%s}"),
 				*JRPGWebUI::ToJSStringLiteral(E.ItemID.ToString()),
 				*JRPGWebUI::ToJSStringLiteral(E.DisplayName.ToString()),
 				*JRPGWebUI::ToJSStringLiteral(E.Description.ToString()),
@@ -2321,7 +2321,7 @@ FString UWebUISubsystem::BuildShopPayloadJS() const
 				E.Price,
 				E.bFeatured ? TEXT("true") : TEXT("false"),
 				E.OwnedQuantity,
-				E.AttackBonus, E.UDF, E.LDF,
+				E.AttackBonus, E.UDF, E.LDF, E.SPD, E.INT, E.AGL, E.MaxHP, E.MaxMP,
 				*JRPGWebUI::ToJSStringLiteral(E.EquipBest),
 				*OthersLiteral);
 		}
