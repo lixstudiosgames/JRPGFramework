@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for looking. This is a modular JRPG systems plugin for Unreal Engine 5.8, built for a
+Thanks for looking. This is a modular JRPG systems plugin for Unreal Engine 5.9, built for a
 Legend of Legaia remake. Contributions are welcome — this page covers how to get it building
 and how changes get in.
 

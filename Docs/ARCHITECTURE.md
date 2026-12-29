@@ -1,6 +1,6 @@
 # Architecture
 
-**JRPGFramework — Legend of Legaia Remake | Unreal Engine 5.8 | C++ | LIX Studios**
+**JRPGFramework — Legend of Legaia Remake | Unreal Engine 5.9 | C++ | LIX Studios**
 
 A modular plugin implementing the systems of a Legend of Legaia–style JRPG. The plugin is
 independent of the game project: it defines structs, subsystems and the UI, but references no

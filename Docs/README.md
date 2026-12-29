@@ -1,6 +1,6 @@
 # JRPGFramework — Documentation
 
-**Legend of Legaia Remake | Unreal Engine 5.8 | C++ | LIX Studios**
+**Legend of Legaia Remake | Unreal Engine 5.9 | C++ | LIX Studios**
 
 A modular plugin implementing the systems of a Legend of Legaia–style JRPG. The plugin is
 independent of the game project: it defines structs, subsystems and the UI, but references no
@@ -26,7 +26,7 @@ New here? Read [`ARCHITECTURE.md`](ARCHITECTURE.md), then
 
 | Guide | Covers |
 |---|---|
-| [BUILDING.md](Guides/BUILDING.md) | Packaging the plugin, the `-Rocket` flag, what breaks a packaged build |
+| [BUILDING.md](Guides/BUILDING.md) | Packaging the plugin and the game, what breaks a packaged build |
 | [WORLD_STATE.md](Guides/WORLD_STATE.md) | Event flags, chests, Revival Trees |
 | [SAVE_LOAD.md](Guides/SAVE_LOAD.md) | 15 save slots, Gold, playtime, New Game, who spawns the player on a load |
 | [INVENTORY.md](Guides/INVENTORY.md) | `DT_Items` column reference, add/remove/use, `UseItem` routing |

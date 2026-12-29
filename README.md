@@ -1,8 +1,8 @@
 # JRPGFramework
 
-**A modular JRPG systems plugin for Unreal Engine 5.8, built for a _Legend of Legaia_ remake.**
+**A modular JRPG systems plugin for Unreal Engine 5.9, built for a _Legend of Legaia_ remake.**
 
-![Unreal Engine](https://img.shields.io/badge/Unreal%20Engine-5.8.1-0e1128?logo=unrealengine)
+![Unreal Engine](https://img.shields.io/badge/Unreal%20Engine-5.9.0-0e1128?logo=unrealengine)
 ![C++](https://img.shields.io/badge/C%2B%2B-runtime%20module-00599c?logo=cplusplus)
 ![Status](https://img.shields.io/badge/status-in%20development-orange)
 ![Branch](https://img.shields.io/badge/branch-dev-blue)
@@ -113,14 +113,14 @@ lines of C++, almost half of it battle and Arts.
 
 ## Getting started
 
-**Requirements:** Unreal Engine **5.8.1**, Visual Studio with MSVC **14.51+**, Python **3.10+** (stdlib only).
+**Requirements:** Unreal Engine **5.9.0**, Visual Studio with MSVC **14.50** (UE 5.9 bans 14.51), Python **3.10+** (stdlib only).
 
 1. Download the free [Ultralight SDK][ul] **1.4.0.1b4b800** and extract it into
    `Content/ThirdParty/Ultralight/`. Its license does not allow it to be redistributed in a source
    repository, so it is not included.
 2. Generate the UI: `python Extras/build_webui.py`
 3. Package the plugin: `python Extras/build_plugin.py`. Check the two paths at the top of the script.
-4. In your UE 5.8 project, make the GameInstance inherit `UJRPGGameInstance`, import the CSVs from
+4. In your UE 5.9 project, make the GameInstance inherit `UJRPGGameInstance`, import the CSVs from
    `Docs/Data/` as DataTables under `/Game/Data/`, and call `WebUISubsystem → InitializeUIShell` on
    the map's `BeginPlay`.
 

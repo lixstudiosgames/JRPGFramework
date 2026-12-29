@@ -1,12 +1,12 @@
 # JRPGFramework — Plugin Structure
 
-Legend of Legaia Remake | Unreal Engine 5.8 | C++ | LIX Studios
+Legend of Legaia Remake | Unreal Engine 5.9 | C++ | LIX Studios
 
 Legend: ✅ implemented · 🟡 stub (file exists, no real state or logic) · no mark = planned (file does **not** exist yet)
 
 ```
 JRPGFramework/
-├── JRPGFramework.uplugin ✅                     ← EngineVersion 5.8.1, single Runtime module
+├── JRPGFramework.uplugin ✅                     ← EngineVersion 5.9.0, single Runtime module
 ├── SETUP.md ✅                                  ← build from a clean clone (incl. Ultralight SDK)
 │
 ├── Source/JRPGFramework/
@@ -320,7 +320,7 @@ JRPGFramework/
     │                                               CSVs record by record, schema read from the C++
     │                                               structs, automatic backup, builds with live log
     ├── build_webui.py ✅                        ← generates shell.html from src/
-    ├── build_plugin.py ✅                       ← packages the plugin (isolation + -Rocket flag)
+    ├── build_plugin.py ✅                       ← packages the plugin (isolated source, copy to the project)
     ├── extract_growth_from_disc.py ✅           ← reads SCUS_942.54 from the disc → DT_StatGrowth +
     │                                               DT_GrowthCurve. Carries Terra's DESIGNED
     │                                               parameters and preserves characters you create

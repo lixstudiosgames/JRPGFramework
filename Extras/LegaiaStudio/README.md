@@ -98,7 +98,7 @@ um default no `studio.py`. Para mudar sem editar o script, crie um
 `studio.config.json` nesta pasta:
 
 ```json
-{ "unreal_project": "D:\\JOGOS\\PROJETOS UNREAL\\5.8\\Legaia" }
+{ "unreal_project": "D:\\JOGOS\\PROJETOS UNREAL\\5.9\\Legaia" }
 ```
 
 `waves_dir` troca a pasta das ondas (padrão: `<unreal_project>/Content/Data/Waves`).

@@ -296,7 +296,7 @@ def build(lang):
     x = badge(out, 16, T["b_systems"], f"{pct}%", OK if p >= 80 else PARTIAL, "badge-t" if p >= 80 else "txt-dark")
     x = badge(out, x, T["b_battle"], f"{done}/{n_ph}", OK if done == n_ph else PENDING,
               "badge-t" if done == n_ph else "txt-pending")
-    badge(out, x, T["b_engine"], "UE 5.8.1", OK)
+    badge(out, x, T["b_engine"], "UE 5.9.0", OK)
 
     # --- painel 1: grade de UFUNCTIONs em duas colunas
     PX, PY, PW, PH = 16, 112, 424, 270
