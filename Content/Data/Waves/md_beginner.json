@@ -1,0 +1,137 @@
+{
+  "name": "Muscle Dome - Beginner",
+  "party": [],
+  "loop": false,
+  "startDelay": 2.0,
+  "delayBetweenWaves": 2.0,
+  "waves": [
+    {
+      "name": "Red Piura",
+      "enemiesMin": 1,
+      "enemiesMax": 1,
+      "enemies": [
+        {
+          "key": "red_piura",
+          "levelMin": 1,
+          "levelMax": 1,
+          "countMin": 1,
+          "countMax": 1,
+          "weight": 1,
+          "alwaysJoins": true
+        }
+      ]
+    },
+    {
+      "name": "Skeleton",
+      "enemiesMin": 1,
+      "enemiesMax": 1,
+      "enemies": [
+        {
+          "key": "skeleton",
+          "levelMin": 1,
+          "levelMax": 1,
+          "countMin": 1,
+          "countMax": 1,
+          "weight": 1,
+          "alwaysJoins": true
+        }
+      ]
+    },
+    {
+      "name": "Drake Ghost",
+      "enemiesMin": 1,
+      "enemiesMax": 1,
+      "enemies": [
+        {
+          "key": "drake_ghost",
+          "levelMin": 1,
+          "levelMax": 1,
+          "countMin": 1,
+          "countMax": 1,
+          "weight": 1,
+          "alwaysJoins": true
+        }
+      ]
+    },
+    {
+      "name": "Caruban",
+      "enemiesMin": 1,
+      "enemiesMax": 1,
+      "enemies": [
+        {
+          "key": "caruban",
+          "levelMin": 1,
+          "levelMax": 1,
+          "countMin": 1,
+          "countMax": 1,
+          "weight": 1,
+          "alwaysJoins": true
+        }
+      ]
+    },
+    {
+      "name": "Gola Gola",
+      "enemiesMin": 1,
+      "enemiesMax": 1,
+      "enemies": [
+        {
+          "key": "gola_gola",
+          "levelMin": 1,
+          "levelMax": 1,
+          "countMin": 1,
+          "countMax": 1,
+          "weight": 1,
+          "alwaysJoins": true
+        }
+      ]
+    },
+    {
+      "name": "Zeto",
+      "enemiesMin": 1,
+      "enemiesMax": 1,
+      "enemies": [
+        {
+          "key": "zeto",
+          "levelMin": 1,
+          "levelMax": 1,
+          "countMin": 1,
+          "countMax": 1,
+          "weight": 1,
+          "alwaysJoins": true
+        }
+      ]
+    },
+    {
+      "name": "Viguro",
+      "enemiesMin": 1,
+      "enemiesMax": 1,
+      "enemies": [
+        {
+          "key": "viguro_lv2",
+          "levelMin": 1,
+          "levelMax": 1,
+          "countMin": 1,
+          "countMax": 1,
+          "weight": 1,
+          "alwaysJoins": true
+        }
+      ]
+    },
+    {
+      "name": "Xain",
+      "enemiesMin": 1,
+      "enemiesMax": 1,
+      "enemies": [
+        {
+          "key": "xain",
+          "levelMin": 1,
+          "levelMax": 1,
+          "countMin": 1,
+          "countMax": 1,
+          "weight": 1,
+          "alwaysJoins": true
+        }
+      ]
+    }
+  ]
+}

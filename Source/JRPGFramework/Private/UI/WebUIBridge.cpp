@@ -193,6 +193,38 @@ static JSValueRef JSC_OnItemDiscard(JSContextRef ctx, JSObjectRef, JSObjectRef, 
 	return JSValueMakeUndefined(ctx);
 }
 
+static JSValueRef JSC_OnBattleInput(JSContextRef ctx, JSObjectRef, JSObjectRef, size_t argc, const JSValueRef argv[], JSValueRef*)
+{
+	if (argc > 0)
+	{
+		// Só extrai os dados e despacha — nunca tocar UObject na UL thread
+		FString Action = JSValToFString(ctx, argv[0]);
+		const int32 A = argc > 1 ? JSValToInt32(ctx, argv[1]) : 0;
+		const int32 B = argc > 2 ? JSValToInt32(ctx, argv[2]) : 0;
+		ExecuteOnGameThread([Action, A, B](UWebUIBridge* Bridge)
+		{
+			Bridge->OnBattleInput(Action, A, B);
+		});
+	}
+	return JSValueMakeUndefined(ctx);
+}
+
+static JSValueRef JSC_OnMuscleDome(JSContextRef ctx, JSObjectRef, JSObjectRef, size_t argc, const JSValueRef argv[], JSValueRef*)
+{
+	if (argc > 0)
+	{
+		// Tudo como texto: 'start' manda índices, 'language' manda o código do idioma
+		FString Action = JSValToFString(ctx, argv[0]);
+		FString A = argc > 1 ? JSValToFString(ctx, argv[1]) : FString();
+		FString B = argc > 2 ? JSValToFString(ctx, argv[2]) : FString();
+		ExecuteOnGameThread([Action, A, B](UWebUIBridge* Bridge)
+		{
+			Bridge->OnMuscleDome(Action, A, B);
+		});
+	}
+	return JSValueMakeUndefined(ctx);
+}
+
 static JSValueRef JSC_OnDevCommand(JSContextRef ctx, JSObjectRef, JSObjectRef, size_t argc, const JSValueRef argv[], JSValueRef*)
 {
 	if (argc > 0)
@@ -240,6 +272,19 @@ static JSValueRef JSC_OnSetDifficulty(JSContextRef ctx, JSObjectRef, JSObjectRef
 		ExecuteOnGameThread([Index](UWebUIBridge* Bridge)
 		{
 			Bridge->OnSetDifficulty(Index);
+		});
+	}
+	return JSValueMakeUndefined(ctx);
+}
+
+static JSValueRef JSC_OnSetBattleCamera(JSContextRef ctx, JSObjectRef, JSObjectRef, size_t argc, const JSValueRef argv[], JSValueRef*)
+{
+	if (argc > 0)
+	{
+		const int32 Index = JSValToInt32(ctx, argv[0]);
+		ExecuteOnGameThread([Index](UWebUIBridge* Bridge)
+		{
+			Bridge->OnSetBattleCamera(Index);
 		});
 	}
 	return JSValueMakeUndefined(ctx);
@@ -348,10 +393,13 @@ void UWebUIBridge::BindNativeFunctions(void* RawView)
 	AttachFn("onuistatechanged",     JSC_OnUIStateChanged);
 	AttachFn("setcursorvisible",     JSC_SetCursorVisible);
 	AttachFn("onsetdifficulty",      JSC_OnSetDifficulty);
+	AttachFn("onsetbattlecamera",    JSC_OnSetBattleCamera);
 	AttachFn("openurl",              JSC_OpenURL);
 	AttachFn("ondevcommand",         JSC_OnDevCommand);
 	AttachFn("onpartytoggle",        JSC_OnPartyToggle);
 	AttachFn("onitemdiscard",        JSC_OnItemDiscard);
+	AttachFn("onbattleinput",        JSC_OnBattleInput);
+	AttachFn("onmuscledome",         JSC_OnMuscleDome);
 
 	// 1. Cria o objeto "ue" (window.ue) para compatibilidade nativa com scripts CEF antigos
 	JSObjectRef UeObj = JSObjectMake(Ctx, nullptr, nullptr);
@@ -455,6 +503,22 @@ void UWebUIBridge::OnItemDiscard(const FString& ItemID, int32 Quantity)
 	}
 }
 
+void UWebUIBridge::OnBattleInput(const FString& Action, int32 A, int32 B)
+{
+	if (WebUISubsystem)
+	{
+		WebUISubsystem->HandleBattleInputFromJS(Action, A, B);
+	}
+}
+
+void UWebUIBridge::OnMuscleDome(const FString& Action, const FString& A, const FString& B)
+{
+	if (WebUISubsystem)
+	{
+		WebUISubsystem->HandleMuscleDomeFromJS(Action, A, B);
+	}
+}
+
 void UWebUIBridge::OnDevCommand(const FString& Command)
 {
 	if (WebUISubsystem)
@@ -468,6 +532,14 @@ void UWebUIBridge::OnSetDifficulty(int32 DifficultyIndex)
 	if (WebUISubsystem)
 	{
 		WebUISubsystem->SetDifficultyFromUI(DifficultyIndex);
+	}
+}
+
+void UWebUIBridge::OnSetBattleCamera(int32 OptionIndex)
+{
+	if (WebUISubsystem)
+	{
+		WebUISubsystem->SetBattleCameraFromUI(OptionIndex);
 	}
 }
 
@@ -578,8 +650,11 @@ void UWebUIBridge::PlaySFX(const FString& SoundName)
 	}
 	else
 	{
-		// O editor cria automaticamente assets uasset para os .wav importados no Content/UI/SFX
-		FString AssetPath = FString::Printf(TEXT("/JRPGFramework/UI/SFX/%s.%s"), *RealSoundName, *RealSoundName);
+		// O editor cria automaticamente assets uasset para os .wav importados no Content/UI/SFX. Um nome começando com '/' já é o
+		// caminho do asset (os sons do jogo que o C++ manda ao JS, como os da tela de resultados da vitória)
+		FString AssetPath = RealSoundName.StartsWith(TEXT("/"))
+			? RealSoundName
+			: FString::Printf(TEXT("/JRPGFramework/UI/SFX/%s.%s"), *RealSoundName, *RealSoundName);
 		Sound = Cast<USoundBase>(StaticLoadObject(USoundBase::StaticClass(), nullptr, *AssetPath));
 		if (Sound)
 		{

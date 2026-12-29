@@ -210,6 +210,18 @@ public:
 		bSupportsTransparency = bInSupportsTransparency;
 	}
 
+	// Fora da tela: o Tick continua copiando os quadros para a textura (o Slate só dá Tick em widget visível, por isso
+	// não basta esconder), só o OnPaint deixa de desenhar. A textura vai para um material no mundo (UI na parede)
+	void SetDrawOnScreen(bool bInDraw)
+	{
+		if (bDrawOnScreen == bInDraw)
+		{
+			return;
+		}
+		bDrawOnScreen = bInDraw;
+		Invalidate(EInvalidateWidgetReason::Paint);
+	}
+
 	void BindBridge(UWebUIBridge* InBridge)
 	{
 		if (RenderThread)
@@ -416,7 +428,7 @@ public:
 
 	virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect, FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const override
 	{
-		if (Brush.IsValid() && RenderTargetTexture)
+		if (bDrawOnScreen && Brush.IsValid() && RenderTargetTexture)
 		{
 			FSlateDrawElement::MakeBox(
 				OutDrawElements,
@@ -535,6 +547,8 @@ public:
 			// localmente no JS (as duas rotas caem no mesmo handleUIInput).
 			else if (Key == EKeys::Gamepad_LeftShoulder)                                        UIAction = TEXT("tab_prev");
 			else if (Key == EKeys::Gamepad_RightShoulder)                                       UIAction = TEXT("tab_next");
+			// Triângulo / Y = a lista de consulta (na luta, as Arts conhecidas; o teclado usa o E, tratado no JS da tela)
+			else if (Key == EKeys::Gamepad_FaceButton_Top)                                      UIAction = TEXT("list");
 
 			if (UIAction)
 			{
@@ -595,9 +609,14 @@ public:
 	{
 		if (RenderThread)
 		{
+			const TCHAR Char = InCharacterEvent.GetCharacter();
+			// Emoji chega em duas metades, e cada uma viraria um '?' no texto
+			if (Char >= 0xD800 && Char <= 0xDFFF)
+			{
+				return FReply::Handled();
+			}
 			FULThreadCommand Cmd;
 			Cmd.Type = EULCommandType::KeyChar;
-			TCHAR Char = InCharacterEvent.GetCharacter();
 			Cmd.Text = FString(1, &Char);
 			RenderThread->EnqueueCommand(MoveTemp(Cmd));
 			return FReply::Handled();
@@ -808,9 +827,16 @@ private:
 					FTextureResource* Resource = DynamicTexture->GetResource();
 					if (Resource)
 					{
-						ENQUEUE_RENDER_COMMAND(LinkSharedTextureToResource)([Resource, CopyTex = Self->CopyTextureRHI](FRHICommandListImmediate& RHICmdList)
+						// Os materiais leem a textura pela TextureReference (não pelo TextureRHI do resource): sem atualizá-la, um
+						// material no mundo (a UI na parede) amostraria a textura transiente vazia
+						FTextureReference* TexRef = &DynamicTexture->TextureReference;
+						ENQUEUE_RENDER_COMMAND(LinkSharedTextureToResource)([Resource, TexRef, CopyTex = Self->CopyTextureRHI](FRHICommandListImmediate& RHICmdList)
 						{
 							Resource->TextureRHI = CopyTex;
+							if (TexRef->TextureReferenceRHI.IsValid())
+							{
+								RHICmdList.UpdateTextureReference(TexRef->TextureReferenceRHI, CopyTex);
+							}
 						});
 					}
 
@@ -873,6 +899,7 @@ private:
 	int32 CopyRetryCooldown;
 
 	bool bSupportsTransparency;
+	bool bDrawOnScreen = true;
 };
 
 // ============================================================================
@@ -933,6 +960,15 @@ void UJRPGWebBrowser::ExecuteJavascript(const FString& Script)
 	}
 }
 
+void UJRPGWebBrowser::SetDrawOnScreen(bool bInDraw)
+{
+	bDrawOnScreen = bInDraw;
+	if (UltralightBrowserWidget.IsValid())
+	{
+		UltralightBrowserWidget->SetDrawOnScreen(bInDraw);
+	}
+}
+
 TSharedPtr<SWidget> UJRPGWebBrowser::GetSlateWidget() const
 {
 	return UltralightBrowserWidget;
@@ -984,6 +1020,7 @@ TSharedRef<SWidget> UJRPGWebBrowser::RebuildWidget()
 
 			UltralightBrowserWidget = SNew(SUltralightBrowser, WebSubsystem, this, Width, Height);
 			UltralightBrowserWidget->SetSupportsTransparency(bSupportsTransparency);
+			UltralightBrowserWidget->SetDrawOnScreen(bDrawOnScreen);
 
 			if (!InitialURL.IsEmpty() && InitialURL != TEXT("about:blank"))
 			{

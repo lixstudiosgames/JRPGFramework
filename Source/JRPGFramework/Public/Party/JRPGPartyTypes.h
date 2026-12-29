@@ -9,22 +9,25 @@
 #include "JRPGPartyTypes.generated.h"
 
 /**
- * Os cinco slots de equipamento, derivados do que a DT_Items descreve:
+ * Os slots de equipamento, derivados do que a DT_Items descreve:
  * arma tem WeaponType/AttackBonus, armadura tem ArmorSlot (Armor/Helmet/Shoes)
- * com UDF/LDF, e acessorio age por EffectClass.
+ * com UDF/LDF, e acessorio age por EffectClass. Sao tres slots de acessorio:
+ * qualquer acessorio entra em qualquer um deles.
  *
  * Novos valores SEMPRE no fim — o indice e serializado no save.
  */
 UENUM(BlueprintType)
 enum class EJRPGEquipSlot : uint8
 {
-	Weapon    UMETA(DisplayName = "Weapon"),
-	Armor     UMETA(DisplayName = "Armor (Body)"),
-	Helmet    UMETA(DisplayName = "Helmet (Head)"),
-	Shoes     UMETA(DisplayName = "Shoes (Feet)"),
-	Accessory UMETA(DisplayName = "Accessory"),
+	Weapon     UMETA(DisplayName = "Weapon"),
+	Armor      UMETA(DisplayName = "Armor (Body)"),
+	Helmet     UMETA(DisplayName = "Helmet (Head)"),
+	Shoes      UMETA(DisplayName = "Shoes (Feet)"),
+	Accessory  UMETA(DisplayName = "Accessory 1"),
+	Accessory2 UMETA(DisplayName = "Accessory 2"),
+	Accessory3 UMETA(DisplayName = "Accessory 3"),
 
-	MAX       UMETA(Hidden)
+	MAX        UMETA(Hidden)
 };
 
 /**
@@ -151,13 +154,27 @@ struct JRPGFRAMEWORK_API FJRPGPartyMember
 	TArray<FName> Conditions;
 
 	/**
-	 * Level do Ra-Seru que o personagem carrega (1..9 no original).
+	 * Level do Ra-Seru que o personagem carrega: 0 = ainda não tem (o começo do jogo: a história o dá com
+	 * UStatusSubsystem::SetRaSeruLevel / RaiseRaSeruLevel), 1..10 (o original para em Meta 9, Terra 8, Ozma 7; acima disso a luta
+	 * repete o último tier do herói).
+	 * Não confundir com os Serus das magias (Fase 8): este é o Ra-Seru do braço.
 	 *
 	 * Fica no registro porque é progressão do personagem, como o level dele.
-	 * O que esse level CONCEDE é o Status que calcula.
+	 * O que esse level CONCEDE é o Status que calcula; na luta ele escolhe a peça do braço
+	 * (<Herói>_RaSeru_Lv<N>), o ATK do tier (DT_RaSeruTiers) e o golpe do botão (seru_N).
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "JRPG|Party|Progressão")
-	int32 SeruLevel = 1;
+	int32 RaSeruLevel = 0;
+
+	/**
+	 * As Arts que o personagem já sabe (keys do DT_Arts), na ordem em que aprendeu: as Regular feitas
+	 * na luta, as Hyper dos livros, o que um NPC ou um gatilho ensinou.
+	 *
+	 * Mesmo esquema do Equipment: o campo mora aqui (um registro, um save), mas quem ESCREVE é o
+	 * UArtsSubsystem (LearnArt). Keys, não números — uma Art nova vai para o save como uma do disco.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "JRPG|Party|Arts")
+	TArray<FName> LearnedArts;
 
 	/** Morto = sem HP. Não recebe XP nem entra no divisor da divisão. */
 	bool IsDead() const { return HP <= 0; }

@@ -66,6 +66,10 @@ function playSound(soundName) {
 
     // Fallback para áudio HTML5 clássico caso esteja rodando em browser comum
     try {
+        // Nomes sem cache viram o arquivo de Content/UI/SFX ('Select' -> SFX_Select.wav, 'VO_MD_Welcome' -> VO_MD_Welcome.wav)
+        if (!sfx[soundName] && soundName.charAt(0) !== '/') {
+            sfx[soundName] = new Audio('../SFX/' + (/^(SFX|VO)_/.test(soundName) ? soundName : 'SFX_' + soundName) + '.wav');
+        }
         const audio = sfx[soundName];
         if (audio) {
             audio.currentTime = 0;

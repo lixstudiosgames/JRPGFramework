@@ -129,24 +129,50 @@ public:
 	void SetMaxActiveMembers(int32 NewMax);
 
 	// ============================================================
+	// FIELD — quem o jogador controla no mapa
+	// ============================================================
+
+	/**
+	 * Guarda quem o jogador controla no Field (a troca do R3), para o próximo mapa começar
+	 * com ele. NÃO vai para o save: carregar um save volta para o primeiro da formação.
+	 * Quem chama é o UJRPGFieldPartyComponent; a formação continua sendo a do SetActive.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "JRPG|Party|Field")
+	void SetFieldLeader(FName Character);
+
+	/** Quem lidera no Field: o guardado, se ainda está na formação; senão o primeiro dela. */
+	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "JRPG|Party|Field")
+	FName GetFieldLeader() const;
+
+	// ============================================================
 	// EXPERIÊNCIA E LEVEL
 	// ============================================================
 
 	/**
 	 * Distribui o XP de uma batalha, do jeito do original (FUN_8004E568):
 	 *
-	 *     total   = soma do XP dos inimigos × 3/4
-	 *     cada um = total / (quantos estão VIVOS na formação)
+	 *     total   = soma do EXP CRU dos inimigos (o da DT_Enemies), × 3/4 na versão USA
+	 *     cada um = total / (quantos estão VIVOS na formação), arredondando para cima
 	 *
 	 * Ou seja: quem está fora da formação não ganha nada, e quem morreu não
 	 * entra no divisor nem recebe. Sobrando um vivo, ele leva o total inteiro —
 	 * é por isso que jogar sozinho sobe de level bem mais rápido.
 	 *
-	 * O multiplicador de XP da dificuldade é aplicado ao total.
+	 * A versão (UCoreSubsystem::GetRuleset) decide o x3/4 (UJRPGBattleRules::VictoryEXPPool);
+	 * o multiplicador de XP da dificuldade é aplicado ao total depois dela.
 	 * Devolve o XP que cada um recebeu.
 	 */
 	UFUNCTION(BlueprintCallable, Category = "JRPG|Party|XP")
 	int32 AwardBattleXP(int32 EnemyXPSum);
+
+	/**
+	 * A mesma divisão, para os heróis que LUTARAM (quem a luta passa em Participants) em vez da formação ativa: uma luta
+	 * pode usar uma party dada (a Muscle Dome) e guarda o HP nos combatentes, então o EndBattle grava o HP no roster e
+	 * paga a quem está vivo. Entra só quem está no roster, recrutado e vivo; sem ninguém, não paga nada. A soma é a do
+	 * EXP CRU dos derrotados; a versão e a dificuldade entram aqui dentro. Devolve o XP que cada um recebeu.
+	 * (Outro nome e não um overload: o UHT não aceita UFUNCTION sobrecarregada.)
+	 */
+	int32 AwardBattleXPToParticipants(int32 EnemyXPSum, const TArray<FName>& Participants);
 
 	/** Dá XP a um personagem específico, subindo os levels que couberem. */
 	UFUNCTION(BlueprintCallable, Category = "JRPG|Party|XP")
@@ -201,12 +227,24 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "JRPG|Party|Vitals")
 	void ApplyDamage(FName Character, int32 Amount);
 
+	/** O HP máximo com equipamento e acessórios (o do registro, MaxHP, é o base). */
+	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "JRPG|Party|Vitals")
+	int32 GetMaxHP(FName Character) const;
+
+	/** O MP máximo com equipamento e acessórios. */
+	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "JRPG|Party|Vitals")
+	int32 GetMaxMP(FName Character) const;
+
 	/** Cura HP. Não ressuscita: em quem está morto, use ReviveMember. */
 	UFUNCTION(BlueprintCallable, Category = "JRPG|Party|Vitals")
 	void HealHP(FName Character, int32 Amount);
 
 	UFUNCTION(BlueprintCallable, Category = "JRPG|Party|Vitals")
 	void RestoreMP(FName Character, int32 Amount);
+
+	/** Tira MP (o gasto numa luta, gravado na volta); nunca abaixo de 0. */
+	UFUNCTION(BlueprintCallable, Category = "JRPG|Party|Vitals")
+	void SpendMP(FName Character, int32 Amount);
 
 	UFUNCTION(BlueprintCallable, Category = "JRPG|Party|Vitals")
 	void SetAP(FName Character, int32 NewAP);
@@ -268,6 +306,12 @@ private:
 	/** Formação, na ordem. Sempre um subconjunto do Roster. */
 	UPROPERTY()
 	TArray<FName> ActiveOrder;
+
+	/** Líder do Field escolhido pelo jogador (só em memória, ver SetFieldLeader). */
+	FName FieldLeader;
+
+	/** A conta do XP da luta (versão, dificuldade, divisão com teto) entre quem já foi escolhido. */
+	int32 DistributeBattleXP(int32 EnemyXPSum, const TArray<FName>& Vivos);
 
 	/** Aplica um level-up: sobe o level e sorteia o ganho dos 8 atributos. */
 	void ApplyLevelUp(FJRPGPartyMember& Member);

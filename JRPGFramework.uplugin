@@ -3,8 +3,8 @@
 	"Version": 1,
 	"VersionName": "1.0",
 	"FriendlyName": "JRPGFramework",
-	"Description": "Framework de sistemas JRPG modular para Unreal Engine 5.8",
-	"EngineVersion": "5.8.1",
+	"Description": "Framework de sistemas JRPG modular para Unreal Engine 5.9",
+	"EngineVersion": "5.9.0",
 	"Category": "Gameplay",
 	"CreatedBy": "LIX Studios",
 	"CreatedByURL": "",
@@ -25,6 +25,14 @@
 	"Plugins": [
 		{
 			"Name": "WebBrowserWidget",
+			"Enabled": true
+		},
+		{
+			"Name": "EnhancedInput",
+			"Enabled": true
+		},
+		{
+			"Name": "Niagara",
 			"Enabled": true
 		}
 	]

@@ -81,6 +81,13 @@ public:
 	/** Formata segundos como "HH:MM:SS" (helper compartilhado com o SaveSubsystem). */
 	static FString FormatPlaytimeSeconds(double Seconds);
 
+	/**
+	 * Carrega /Game/Data/<Nome> e, se não achar, /JRPGFramework/Data/<Nome>. É como todo o
+	 * plugin acha as suas DataTables: importar o CSV com o nome certo já basta. Funciona também
+	 * fora de jogo (editor), porque não depende do GameInstance.
+	 */
+	static class UDataTable* ResolveDataTable(const TCHAR* Nome);
+
 	// ============================================================
 	// MAPA ATUAL
 	// ============================================================
@@ -233,19 +240,21 @@ public:
 	 * Ganho DETERMINÍSTICO de um atributo ao subir de `FromLevel` para o
 	 * seguinte, sem o sorteio:
 	 *
-	 *   ganho = (MaxValue - GrowthStart) * curva[CurveRow][FromLevel-1] / 9408
+	 *   ganho = (MaxValue - GrowthStart) * curva[CurveRow][FromLevel-1] / D
 	 *   ganho = max(1, ganho)
 	 *
-	 * O jogo ainda soma `rand() % (2*Jitter+1) - Jitter` por cima — use
-	 * RollStatGain para incluir essa variação. Precisa de StatGrowthTable e
-	 * GrowthCurveTable atribuídas; sem elas devolve 0.
+	 * D = 9408 (0x24C0) para todos menos o AGL, que divide por 6336 (0x18C0, RE level-up.md): o AGL cresce ~1,5 vez o intervalo
+	 * dele e para no teto de 280 bem antes do level 99. O jogo soma `rand() % (2*Jitter+1) - Jitter` ANTES do piso de 1 — use
+	 * RollStatGain para incluir essa variação. Precisa de StatGrowthTable e GrowthCurveTable atribuídas; sem elas devolve 0.
 	 *
-	 * Como cada curva soma exatamente 9408 ao longo dos 98 níveis, os ganhos
-	 * acumulam para exatamente (MaxValue - GrowthStart): todo atributo cai
-	 * preciso no seu teto no level 99.
+	 * Cada curva soma 9408 ao longo dos 98 níveis, então os ganhos somam perto de (MaxValue - GrowthStart) (a divisão trunca a
+	 * cada nível; o piso de 1 devolve parte); os tetos fixos (GetStatCap) seguram o resto.
 	 */
 	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "JRPG|Core|Progression")
 	int32 GetStatGainCore(FName Character, FName Stat, int32 FromLevel) const;
+
+	/** O ganho da fórmula sem o piso de 1 (o sorteio do RollStatGain entra antes dele); -1 quando o atributo não cresce. */
+	int32 GetStatGainRaw(FName Character, FName Stat, int32 FromLevel) const;
 
 	/** GetStatGainCore mais o sorteio de jitter do original. Piso de 1. */
 	UFUNCTION(BlueprintCallable, Category = "JRPG|Core|Progression")
@@ -321,8 +330,9 @@ public:
 
 	/**
 	 * Multiplicadores da dificuldade atual. Vêm de DifficultyTable quando ela
-	 * está atribuída; senão dos defaults embutidos (Normal 1.0 / Hard 1.5 /
-	 * Juggernaut 2.5), para o sistema funcionar sem depender de asset.
+	 * está atribuída (e tem a linha); senão dos defaults embutidos, os mesmos do
+	 * DT_Difficulty.csv (Easy e Normal 1.0, Hard 1.8 HP, Juggernaut 3.0 HP...), para
+	 * o sistema funcionar sem depender de asset.
 	 */
 	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "JRPG|Core|Difficulty")
 	FDifficultyScaling GetDifficultyScaling() const;
@@ -365,6 +375,14 @@ public:
 	/** Disparado quando a dificuldade muda. */
 	UPROPERTY(BlueprintAssignable, Category = "JRPG|Core|Difficulty")
 	FOnDifficultyChangedSignature OnDifficultyChanged;
+
+	/**
+	 * De qual versão do original vêm as regras da luta — o boost dos stats dos inimigos e o
+	 * EXP/Gold do fim (UJRPGBattleRules). Vem da dificuldade (FDifficultyScaling::Ruleset):
+	 * Easy = Japan; Normal, Hard e Juggernaut = USA. Os multiplicadores entram por cima.
+	 */
+	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "JRPG|Core|Difficulty")
+	EJRPGRuleset GetRuleset() const;
 
 	// --- Usado pelo USaveSubsystem ao aplicar um Load (não exposto a BP) ---
 	void RestoreFromSave(int32 InGold, double InPlaytimeSeconds, const FString& InMapDisplayName);

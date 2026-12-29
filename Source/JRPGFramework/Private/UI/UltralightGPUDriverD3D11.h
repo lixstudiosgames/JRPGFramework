@@ -44,7 +44,11 @@ struct FULTextureEntry
 {
     Microsoft::WRL::ComPtr<ID3D11Texture2D>          Texture;
     Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> SRV;
-    Microsoft::WRL::ComPtr<IDXGIKeyedMutex>          KeyedMutex; // válido apenas em RTTs shared
+    // RT principal: o Ultralight desenha em Texture (privada) e o quadro pronto é copiado para SharedTexture, a que a
+    // UE abre. Com uma textura só, cada quadro esperava a UE copiar o anterior (uma vez por quadro dela, com um de
+    // atraso) e a UI perdia quadros (33 ms no lugar de 16); separadas, o desenho nunca espera a UE
+    Microsoft::WRL::ComPtr<ID3D11Texture2D>          SharedTexture;
+    Microsoft::WRL::ComPtr<IDXGIKeyedMutex>          KeyedMutex; // da SharedTexture
     bool                                             bIsRTT;
     uint32                                           Width;
     uint32                                           Height;
@@ -142,11 +146,30 @@ public:
     // Retorna true se algum comando foi de fato executado (frame novo produzido).
     bool DrawCommandList();
 
+    // Copia o último quadro desenhado do RT principal para a textura compartilhada.
+    // Chamar com o KeyedMutex já adquirido (key=0); a UL Thread solta com a key 1.
+    void CopyMainRTToShared();
+
     // True se há comandos pendentes para DrawCommandList (UL Thread apenas).
     // Usado para NÃO adquirir o KeyedMutex quando não há nada a desenhar —
     // adquirir/liberar sem desenhar deixa o mutex preso na key 1 (só a UE pode
     // retomá-la, e ela só o faz quando há frame novo), travando o próximo paint.
     bool HasPendingCommands() const { return PendingCommands.Num() > 0; }
+
+    // Contadores para a medição (jrpg.UL.Stats): só a UL Thread mexe, a mesma que os lê e zera
+    struct FStats
+    {
+        int32 Draws = 0;          // DrawGeometry executados
+        int32 Clears = 0;         // ClearRenderBuffer executados
+        int32 GeoCreates = 0;
+        int32 GeoUpdates = 0;
+        int64 GeoBytes = 0;       // vértices + índices enviados (create + update)
+        int32 TexCreates = 0;
+        int32 TexUpdates = 0;
+        int64 TexBytes = 0;       // bitmaps enviados (create + update)
+        int32 RBCreates = 0;      // render buffers (camadas fora da tela: filtros, máscaras, canvas...)
+    };
+    FStats Stats;
 
     // ---------------------------------------------------------------
     // API pública — leitura atômica (qualquer thread)

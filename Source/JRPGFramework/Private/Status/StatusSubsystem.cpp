@@ -29,6 +29,26 @@ namespace
 		{ TEXT("intelligence_pct"), TEXT("INT") },
 	};
 
+	/** A classe do upgrade permanente de cada atributo (as colunas de atributo de um PermanentStat). */
+	const FEffeitoPercentual PermanentesDeAtributo[] =
+	{
+		{ TEXT("hp_max"),       TEXT("HP")  },
+		{ TEXT("mp_max"),       TEXT("MP")  },
+		{ TEXT("attack"),       TEXT("ATK") },
+		{ TEXT("udf"),          TEXT("UDF") },
+		{ TEXT("ldf"),          TEXT("LDF") },
+		{ TEXT("speed"),        TEXT("SPD") },
+		{ TEXT("intelligence"), TEXT("INT") },
+		{ TEXT("agility"),      TEXT("AGL") },
+	};
+
+	/** Trocar de equipamento pode baixar o máximo: o HP e o MP atuais descem junto. */
+	void LimitaAoMaximo(const UPartySubsystem& Party, FJRPGPartyMember& M)
+	{
+		M.HP = FMath::Min(M.HP, Party.GetMaxHP(M.Key));
+		M.MP = FMath::Min(M.MP, Party.GetMaxMP(M.Key));
+	}
+
 	/** defense_pct mexe nas DUAS defesas — por isso fica fora da tabela acima. */
 	bool EhDefesa(FName Stat)
 	{
@@ -185,21 +205,55 @@ bool UStatusSubsystem::CanEquip(FName Character, FName ItemID) const
 	return true;
 }
 
+bool UStatusSubsystem::IsAccessorySlot(EJRPGEquipSlot Slot)
+{
+	return Slot == EJRPGEquipSlot::Accessory
+		|| Slot == EJRPGEquipSlot::Accessory2
+		|| Slot == EJRPGEquipSlot::Accessory3;
+}
+
 bool UStatusSubsystem::EquipItem(FName Character, FName ItemID)
+{
+	EJRPGEquipSlot Slot;
+	if (!GetSlotForItem(ItemID, Slot))
+	{
+		UE_LOG(LogTemp, Warning, TEXT("StatusSubsystem: %s não é equipável."), *ItemID.ToString());
+		return false;
+	}
+
+	// Acessório: o primeiro dos três que estiver vazio (cheios, fica o primeiro)
+	if (IsAccessorySlot(Slot))
+	{
+		for (const EJRPGEquipSlot Candidato :
+			{ EJRPGEquipSlot::Accessory, EJRPGEquipSlot::Accessory2, EJRPGEquipSlot::Accessory3 })
+		{
+			if (GetEquipped(Character, Candidato).IsNone())
+			{
+				Slot = Candidato;
+				break;
+			}
+		}
+	}
+	return EquipItemInSlot(Character, ItemID, Slot);
+}
+
+bool UStatusSubsystem::EquipItemInSlot(FName Character, FName ItemID, EJRPGEquipSlot Slot)
 {
 	UGameInstance* GI = GetGameInstance();
 	UInventorySubsystem* Inv = GI ? GI->GetSubsystem<UInventorySubsystem>() : nullptr;
 	UPartySubsystem* Party = GI ? GI->GetSubsystem<UPartySubsystem>() : nullptr;
-	if (!Inv || !Party)
+	if (!Inv || !Party || Slot == EJRPGEquipSlot::MAX)
 	{
 		return false;
 	}
 
-	EJRPGEquipSlot Slot;
-	if (!GetSlotForItem(ItemID, Slot) || !CanEquip(Character, ItemID))
+	EJRPGEquipSlot Natural;
+	const bool bCabe = GetSlotForItem(ItemID, Natural)
+		&& (Natural == Slot || (IsAccessorySlot(Natural) && IsAccessorySlot(Slot)));
+	if (!bCabe || !CanEquip(Character, ItemID))
 	{
-		UE_LOG(LogTemp, Warning, TEXT("StatusSubsystem: %s não pode equipar %s."),
-			*Character.ToString(), *ItemID.ToString());
+		UE_LOG(LogTemp, Warning, TEXT("StatusSubsystem: %s não pode equipar %s em %s."),
+			*Character.ToString(), *ItemID.ToString(), *UEnum::GetValueAsString(Slot));
 		return false;
 	}
 
@@ -231,6 +285,7 @@ bool UStatusSubsystem::EquipItem(FName Character, FName ItemID)
 	{
 		Inv->AddItem(Antigo, 1);
 	}
+	LimitaAoMaximo(*Party, *M);
 
 	Party->NotifyMemberChanged();
 	OnEquipmentChanged.Broadcast(Character);
@@ -263,6 +318,7 @@ bool UStatusSubsystem::UnequipItem(FName Character, EJRPGEquipSlot Slot)
 
 	M->Equipment[Idx] = NAME_None;
 	Inv->AddItem(Atual, 1);
+	LimitaAoMaximo(*Party, *M);
 
 	Party->NotifyMemberChanged();
 	OnEquipmentChanged.Broadcast(Character);
@@ -328,9 +384,7 @@ int32 UStatusSubsystem::GetEquipmentBonus(FName Character, FName Stat) const
 			continue;
 		}
 
-		if (Stat == TEXT("ATK")) { Soma += Item.AttackBonus; }
-		if (Stat == TEXT("UDF")) { Soma += Item.UDF; }
-		if (Stat == TEXT("LDF")) { Soma += Item.LDF; }
+		Soma += Item.GetStatBonus(Stat);
 	}
 	return Soma;
 }
@@ -350,7 +404,7 @@ int32 UStatusSubsystem::GetEffectiveStat(FName Character, FName Stat) const
 	// base + bônus fixo do equipamento + o que o Ra-Seru concede
 	int64 Valor = GetBaseStat(Character, Stat)
 	            + GetEquipmentBonus(Character, Stat)
-	            + GetSeruBonus(Character, Stat);
+	            + GetRaSeruBonus(Character, Stat);
 
 	// Percentuais de acessório entram POR ÚLTIMO, sobre o total — é o que faz
 	// um anel de +20% valer mais quanto melhor for o equipamento.
@@ -415,10 +469,12 @@ void UStatusSubsystem::ApplyPermanentStatUpgrade(FName CharacterName, const FStr
 		Campo = FMath::Min(Campo + EffectValue, Core->GetStatCap(FName(Stat)));
 	};
 
-	if      (EffectClass.Equals(TEXT("hp_max"),  ESearchCase::IgnoreCase)) { Sobe(M->MaxHP, TEXT("HP"));  M->HP += EffectValue; M->HP = FMath::Min(M->HP, M->MaxHP); }
-	else if (EffectClass.Equals(TEXT("mp_max"),  ESearchCase::IgnoreCase)) { Sobe(M->MaxMP, TEXT("MP"));  M->MP += EffectValue; M->MP = FMath::Min(M->MP, M->MaxMP); }
+	if      (EffectClass.Equals(TEXT("hp_max"),  ESearchCase::IgnoreCase)) { Sobe(M->MaxHP, TEXT("HP"));  M->HP = FMath::Min(M->HP + EffectValue, Party->GetMaxHP(CharacterName)); }
+	else if (EffectClass.Equals(TEXT("mp_max"),  ESearchCase::IgnoreCase)) { Sobe(M->MaxMP, TEXT("MP"));  M->MP = FMath::Min(M->MP + EffectValue, Party->GetMaxMP(CharacterName)); }
 	else if (EffectClass.Equals(TEXT("attack"),  ESearchCase::IgnoreCase)) { Sobe(M->ATK, TEXT("ATK")); }
 	else if (EffectClass.Equals(TEXT("defense"), ESearchCase::IgnoreCase)) { Sobe(M->UDF, TEXT("UDF")); Sobe(M->LDF, TEXT("LDF")); }
+	else if (EffectClass.Equals(TEXT("udf"),     ESearchCase::IgnoreCase)) { Sobe(M->UDF, TEXT("UDF")); }
+	else if (EffectClass.Equals(TEXT("ldf"),     ESearchCase::IgnoreCase)) { Sobe(M->LDF, TEXT("LDF")); }
 	else if (EffectClass.Equals(TEXT("speed"),   ESearchCase::IgnoreCase)) { Sobe(M->SPD, TEXT("SPD")); }
 	else if (EffectClass.Equals(TEXT("agility"), ESearchCase::IgnoreCase)) { Sobe(M->AGL, TEXT("AGL")); }
 	else if (EffectClass.Equals(TEXT("intelligence"), ESearchCase::IgnoreCase)) { Sobe(M->INT, TEXT("INT")); }
@@ -444,6 +500,24 @@ void UStatusSubsystem::ApplyPermanentStatUpgrade(FName CharacterName, const FStr
 		*CharacterName.ToString(), EffectValue, *EffectClass);
 
 	Party->NotifyMemberChanged();
+}
+
+void UStatusSubsystem::ApplyPermanentItem(FName CharacterName, const FItemData& Item)
+{
+	bool bColunas = false;
+	for (const FEffeitoPercentual& Permanente : PermanentesDeAtributo)
+	{
+		if (const int32 Bonus = Item.GetStatBonus(FName(Permanente.Stat)))
+		{
+			ApplyPermanentStatUpgrade(CharacterName, Permanente.EffectClass, Bonus);
+			bColunas = true;
+		}
+	}
+	// Sem coluna nenhuma, a classe vazia também passa: é o aviso de "upgrade desconhecido" no log
+	if (!bColunas || !Item.EffectClass.IsEmpty())
+	{
+		ApplyPermanentStatUpgrade(CharacterName, Item.EffectClass, Item.EffectValue);
+	}
 }
 
 // ============================================================
@@ -539,15 +613,39 @@ void UStatusSubsystem::ClearConditions(FName Character)
 // RA-SERU
 // ============================================================
 
-int32 UStatusSubsystem::GetSeruLevel(FName Character) const
+int32 UStatusSubsystem::GetRaSeruLevel(FName Character) const
 {
 	UGameInstance* GI = GetGameInstance();
 	UPartySubsystem* Party = GI ? GI->GetSubsystem<UPartySubsystem>() : nullptr;
 	FJRPGPartyMember M;
-	return (Party && Party->GetMember(Character, M)) ? M.SeruLevel : 0;
+	return (Party && Party->GetMember(Character, M)) ? M.RaSeruLevel : 0;
 }
 
-bool UStatusSubsystem::RaiseSeruLevel(FName Character, int32 Levels)
+bool UStatusSubsystem::HasRaSeru(FName Character) const
+{
+	return GetRaSeruLevel(Character) > 0;
+}
+
+bool UStatusSubsystem::SetRaSeruLevel(FName Character, int32 Level)
+{
+	UGameInstance* GI = GetGameInstance();
+	UPartySubsystem* Party = GI ? GI->GetSubsystem<UPartySubsystem>() : nullptr;
+	FJRPGPartyMember* M = Party ? Party->FindMemberForWrite(Character) : nullptr;
+	if (!M)
+	{
+		return false;
+	}
+	const int32 Clamped = FMath::Clamp(Level, 0, RaSeruMaxLevel);
+	if (M->RaSeruLevel == Clamped)
+	{
+		return false;
+	}
+	M->RaSeruLevel = Clamped;
+	Party->NotifyMemberChanged();
+	return true;
+}
+
+bool UStatusSubsystem::RaiseRaSeruLevel(FName Character, int32 Levels)
 {
 	UGameInstance* GI = GetGameInstance();
 	UPartySubsystem* Party = GI ? GI->GetSubsystem<UPartySubsystem>() : nullptr;
@@ -557,17 +655,17 @@ bool UStatusSubsystem::RaiseSeruLevel(FName Character, int32 Levels)
 	}
 
 	FJRPGPartyMember* M = Party->FindMemberForWrite(Character);
-	if (!M || M->SeruLevel >= SeruMaxLevel)
+	if (!M || M->RaSeruLevel >= RaSeruMaxLevel)
 	{
 		return false;
 	}
 
-	M->SeruLevel = FMath::Min(M->SeruLevel + Levels, SeruMaxLevel);
+	M->RaSeruLevel = FMath::Min(M->RaSeruLevel + Levels, RaSeruMaxLevel);
 	Party->NotifyMemberChanged();
 	return true;
 }
 
-int32 UStatusSubsystem::GetSeruBonus(FName Character, FName Stat) const
+int32 UStatusSubsystem::GetRaSeruBonus(FName Character, FName Stat) const
 {
 	// NÃO VEM DO DISCO — ver o comentário da declaração.
 	//
@@ -579,7 +677,7 @@ int32 UStatusSubsystem::GetSeruBonus(FName Character, FName Stat) const
 		return 0;
 	}
 
-	const int32 Level = GetSeruLevel(Character);
+	const int32 Level = GetRaSeruLevel(Character);
 	if (Level <= 1)
 	{
 		return 0;

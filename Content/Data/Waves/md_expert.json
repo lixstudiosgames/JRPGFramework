@@ -1,0 +1,137 @@
+{
+  "name": "Muscle Dome - Expert",
+  "party": [],
+  "loop": false,
+  "startDelay": 2.0,
+  "delayBetweenWaves": 2.0,
+  "waves": [
+    {
+      "name": "Black Piura",
+      "enemiesMin": 1,
+      "enemiesMax": 1,
+      "enemies": [
+        {
+          "key": "black_piura",
+          "levelMin": 1,
+          "levelMax": 1,
+          "countMin": 1,
+          "countMax": 1,
+          "weight": 1,
+          "alwaysJoins": true
+        }
+      ]
+    },
+    {
+      "name": "High Gomboo",
+      "enemiesMin": 1,
+      "enemiesMax": 1,
+      "enemies": [
+        {
+          "key": "high_gomboo",
+          "levelMin": 1,
+          "levelMax": 1,
+          "countMin": 1,
+          "countMax": 1,
+          "weight": 1,
+          "alwaysJoins": true
+        }
+      ]
+    },
+    {
+      "name": "Dark Ogre",
+      "enemiesMin": 1,
+      "enemiesMax": 1,
+      "enemies": [
+        {
+          "key": "dark_ogre",
+          "levelMin": 1,
+          "levelMax": 1,
+          "countMin": 1,
+          "countMax": 1,
+          "weight": 1,
+          "alwaysJoins": true
+        }
+      ]
+    },
+    {
+      "name": "Gold Bison",
+      "enemiesMin": 1,
+      "enemiesMax": 1,
+      "enemies": [
+        {
+          "key": "gold_bison",
+          "levelMin": 1,
+          "levelMax": 1,
+          "countMin": 1,
+          "countMax": 1,
+          "weight": 1,
+          "alwaysJoins": true
+        }
+      ]
+    },
+    {
+      "name": "Ironman",
+      "enemiesMin": 1,
+      "enemiesMax": 1,
+      "enemies": [
+        {
+          "key": "ironman",
+          "levelMin": 1,
+          "levelMax": 1,
+          "countMin": 1,
+          "countMax": 1,
+          "weight": 1,
+          "alwaysJoins": true
+        }
+      ]
+    },
+    {
+      "name": "Caruban",
+      "enemiesMin": 1,
+      "enemiesMax": 1,
+      "enemies": [
+        {
+          "key": "caruban",
+          "levelMin": 1,
+          "levelMax": 1,
+          "countMin": 1,
+          "countMax": 1,
+          "weight": 1,
+          "alwaysJoins": true
+        }
+      ]
+    },
+    {
+      "name": "Aluru",
+      "enemiesMin": 1,
+      "enemiesMax": 1,
+      "enemies": [
+        {
+          "key": "aluru",
+          "levelMin": 1,
+          "levelMax": 1,
+          "countMin": 1,
+          "countMax": 1,
+          "weight": 1,
+          "alwaysJoins": true
+        }
+      ]
+    },
+    {
+      "name": "Xain",
+      "enemiesMin": 1,
+      "enemiesMax": 1,
+      "enemies": [
+        {
+          "key": "xain",
+          "levelMin": 1,
+          "levelMax": 1,
+          "countMin": 1,
+          "countMax": 1,
+          "weight": 1,
+          "alwaysJoins": true
+        }
+      ]
+    }
+  ]
+}

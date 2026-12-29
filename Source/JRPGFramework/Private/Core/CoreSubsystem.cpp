@@ -28,21 +28,20 @@ namespace
 	 * constante de arquivo tem que ser declarada antes do primeiro uso.
 	 */
 	constexpr int32 DefaultStatCap = 999;
+}
 
-	/** Carrega /Game/Data/<Nome> e, se não achar, /JRPGFramework/Data/<Nome>. */
-	UDataTable* ResolveDataTable(const TCHAR* Nome)
+UDataTable* UCoreSubsystem::ResolveDataTable(const TCHAR* Nome)
+{
+	const FString DoProjeto = FString::Printf(TEXT("/Game/Data/%s"), Nome);
+	if (UDataTable* Tabela = Cast<UDataTable>(
+			StaticLoadObject(UDataTable::StaticClass(), nullptr, *DoProjeto)))
 	{
-		const FString DoProjeto = FString::Printf(TEXT("/Game/Data/%s"), Nome);
-		if (UDataTable* Tabela = Cast<UDataTable>(
-				StaticLoadObject(UDataTable::StaticClass(), nullptr, *DoProjeto)))
-		{
-			return Tabela;
-		}
-
-		const FString DoPlugin = FString::Printf(TEXT("/JRPGFramework/Data/%s"), Nome);
-		return Cast<UDataTable>(
-			StaticLoadObject(UDataTable::StaticClass(), nullptr, *DoPlugin));
+		return Tabela;
 	}
+
+	const FString DoPlugin = FString::Printf(TEXT("/JRPGFramework/Data/%s"), Nome);
+	return Cast<UDataTable>(
+		StaticLoadObject(UDataTable::StaticClass(), nullptr, *DoPlugin));
 }
 
 void UCoreSubsystem::Initialize(FSubsystemCollectionBase& Collection)
@@ -447,6 +446,11 @@ void UCoreSubsystem::SetDifficulty(EJRPGDifficulty NewDifficulty)
 	OnDifficultyChanged.Broadcast(Difficulty);
 }
 
+EJRPGRuleset UCoreSubsystem::GetRuleset() const
+{
+	return GetDifficultyScaling().Ruleset;
+}
+
 FDifficultyScaling UCoreSubsystem::GetDifficultyScaling() const
 {
 	// A DataTable é opcional: sem ela o sistema funciona com os defaults abaixo,
@@ -467,9 +471,18 @@ FDifficultyScaling UCoreSubsystem::GetDifficultyScaling() const
 		}
 	}
 
+	// Uma tabela importada antes da coluna Ruleset / da linha Easy também cai aqui no Easy, e
+	// as linhas antigas leem Ruleset = USA (o default do struct) — que é o certo para elas.
 	FDifficultyScaling Out;
 	switch (Difficulty)
 	{
+	case EJRPGDifficulty::Easy:
+		// Easy = o original japonês: multiplicadores em 1.0 e as regras da versão Japan.
+		Out.DisplayName = NSLOCTEXT("JRPG", "DiffEasy", "Easy");
+		Out.Description = NSLOCTEXT("JRPG", "DiffEasyDesc", "The Japanese original: no American enemy boost, full EXP and more Gold.");
+		Out.Ruleset = EJRPGRuleset::Japan;
+		break;
+
 	case EJRPGDifficulty::Hard:
 		Out.DisplayName = NSLOCTEXT("JRPG", "DiffHard", "Hard");
 		Out.Description = NSLOCTEXT("JRPG", "DiffHardDesc", "Inimigos aguentam bem mais e batem mais forte.");
@@ -492,7 +505,7 @@ FDifficultyScaling UCoreSubsystem::GetDifficultyScaling() const
 
 	case EJRPGDifficulty::Normal:
 	default:
-		// Normal = jogo original: todos os multiplicadores em 1.0 (defaults).
+		// Normal = jogo original americano: multiplicadores em 1.0, regras USA (defaults).
 		Out.DisplayName = NSLOCTEXT("JRPG", "DiffNormal", "Normal");
 		Out.Description = NSLOCTEXT("JRPG", "DiffNormalDesc", "O balanceamento do jogo original.");
 		break;
@@ -551,6 +564,13 @@ namespace
 	constexpr int32 GrowthCurveSum = 0x24C0;   // 9408
 
 	/**
+	 * O divisor do AGL (RE level-up.md: o bloco do AGL, 0x801E98C8..0x801E9980, divide por 0x18C0 e não por 0x24C0). O AGL cresce
+	 * ~1,5 vez o intervalo dele e para no teto 0x118 (280) bem antes do level 99: o máximo de art blocks já sai pelo level 54-59,
+	 * sem Spirit. Três leituras de uma partida real (Vahn: 115 / 130 / 145 nos levels 6 / 11 / 16) batem com ele.
+	 */
+	constexpr int32 AGLGrowthDivisor = 0x18C0;   // 6336
+
+	/**
 	 * Última linha de DT_GrowthCurve. Acima do level 99 o crescimento repete
 	 * esta linha: as três curvas do original já são constantes em 64 desde o
 	 * level 50, então extrapolar não cria degrau — é a mesma taxa que já vinha
@@ -561,14 +581,21 @@ namespace
 
 int32 UCoreSubsystem::GetStatGainCore(FName Character, FName Stat, int32 FromLevel) const
 {
+	const int32 Raw = GetStatGainRaw(Character, Stat, FromLevel);
+	// O original tem piso de 1: nenhum atributo fica parado num level-up.
+	return Raw < 0 ? 0 : FMath::Max(1, Raw);
+}
+
+int32 UCoreSubsystem::GetStatGainRaw(FName Character, FName Stat, int32 FromLevel) const
+{
 	if (!StatGrowthTable || !GrowthCurveTable)
 	{
-		return 0;
+		return -1;
 	}
 	// O ganho de L->L+1 lê a curva na linha L; não há ganho a partir do teto.
 	if (FromLevel < 1 || FromLevel >= GetMaxLevel())
 	{
-		return 0;
+		return -1;
 	}
 
 	const FName GrowthRowName(*FString::Printf(TEXT("%s_%s"), *Character.ToString(), *Stat.ToString()));
@@ -576,7 +603,7 @@ int32 UCoreSubsystem::GetStatGainCore(FName Character, FName Stat, int32 FromLev
 		StatGrowthTable->FindRow<FStatGrowthRow>(GrowthRowName, TEXT("GetStatGainCore"), false);
 	if (!Growth)
 	{
-		return 0;
+		return -1;
 	}
 
 	// Acima do level 99 não há linha na tabela: repete a última (98). As três
@@ -588,14 +615,16 @@ int32 UCoreSubsystem::GetStatGainCore(FName Character, FName Stat, int32 FromLev
 		GrowthCurveTable->FindRow<FGrowthCurveRow>(CurveRowName, TEXT("GetStatGainCore"), false);
 	if (!Curve)
 	{
-		return 0;
+		return -1;
 	}
 
 	// Gate de dificuldade: abaixo do mínimo o atributo não cresce. É como a
-	// Terra fica no Normal — parada no GrowthStart, igual ao original.
-	if (static_cast<uint8>(Difficulty) < static_cast<uint8>(Growth->MinDifficulty))
+	// Terra fica no Easy e no Normal — parada no GrowthStart, igual ao original.
+	// Pela posição na escala, não pelo valor do enum (Easy é o último valor); Easy conta
+	// como Normal aqui (JRPGDifficulty::GrowthRank).
+	if (JRPGDifficulty::GrowthRank(Difficulty) < JRPGDifficulty::GrowthRank(Growth->MinDifficulty))
 	{
-		return 0;
+		return -1;
 	}
 
 	int32 CurveByte = Curve->Row0;
@@ -603,16 +632,16 @@ int32 UCoreSubsystem::GetStatGainCore(FName Character, FName Stat, int32 FromLev
 	else if (Growth->CurveRow == 2) { CurveByte = Curve->Row2; }
 
 	const int64 Span = FMath::Max(0, Growth->MaxValue - Growth->GrowthStart);
-	const int32 Gain = static_cast<int32>((Span * CurveByte) / GrowthCurveSum);
-
-	// O original tem piso de 1: nenhum atributo fica parado num level-up.
-	return FMath::Max(1, Gain);
+	const int64 Divisor = Stat == TEXT("AGL") ? AGLGrowthDivisor : GrowthCurveSum;
+	// Sem o piso (o sorteio do RollStatGain entra antes dele, como no original); -1 = o atributo não cresce
+	return static_cast<int32>((Span * CurveByte) / Divisor);
 }
 
 int32 UCoreSubsystem::RollStatGain(FName Character, FName Stat, int32 FromLevel) const
 {
-	const int32 Core = GetStatGainCore(Character, Stat, FromLevel);
-	if (Core <= 0)
+	// O original (0x801E9758..0x801E97F8): ganho = span * curva / D, mais o sorteio em [-jitter, +jitter], e só então o piso de 1
+	const int32 Core = GetStatGainRaw(Character, Stat, FromLevel);
+	if (Core < 0)
 	{
 		return 0;
 	}
@@ -629,7 +658,7 @@ int32 UCoreSubsystem::RollStatGain(FName Character, FName Stat, int32 FromLevel)
 	}
 	if (Jitter == 0)
 	{
-		return Core;
+		return FMath::Max(1, Core);
 	}
 
 	// rand() % (2*jitter + 1) - jitter: sorteio centrado em [-jitter, +jitter]
@@ -653,7 +682,7 @@ bool UCoreSubsystem::DoesCharacterGrow(FName Character) const
 		if (const FStatGrowthRow* Growth =
 				StatGrowthTable->FindRow<FStatGrowthRow>(RowName, TEXT("DoesCharacterGrow"), false))
 		{
-			if (static_cast<uint8>(Difficulty) >= static_cast<uint8>(Growth->MinDifficulty))
+			if (JRPGDifficulty::GrowthRank(Difficulty) >= JRPGDifficulty::GrowthRank(Growth->MinDifficulty))
 			{
 				return true;
 			}

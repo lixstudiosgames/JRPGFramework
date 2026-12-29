@@ -78,7 +78,7 @@ Only **what the item improves** — no "best for Vahn", that is the shop's busin
 from three places:
 
 1. **Direct healing**: `HealHP`, `HealMP`, `bHealAP`, `bRevive`, `bCureStatus`, `bTargetAll`.
-2. **Equipment**: `AttackBonus`, `UDF`, `LDF`.
+2. **Stat columns**: `AttackBonus`, `UDF`, `LDF`, `SPD`, `INT`, `AGL`, `MaxHP`, `MaxMP`.
 3. **`EffectClass` + `EffectValue`** on accessories, translated by the `EFEITOS` map in
    `85_items.js`.
 
@@ -94,7 +94,7 @@ The map covers the `EffectClass` values that exist in `DT_Items`, in four shapes
 | Stat, percentage (accessory) | `attack_pct` 20 | **ATK** +20% |
 | Stat, permanent (Water) | `attack` 4 | **ATK** +4 permanently |
 | Stat, flat value (equipment) | `AttackBonus` 98 | **ATK** +98 |
-| Non-stat | `encounter_pct` 50 | Encounters **−50%** |
+| Non-stat | `encounter_pct` 300 / −50 | Encounters **+300%** / **−50%** |
 | Switch | `revive_once` | Revive once **yes** |
 
 Note that `attack` and `attack_pct` are **different** classes: the first is the Water, which

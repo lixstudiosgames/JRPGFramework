@@ -375,7 +375,12 @@ window.JRPGShop = (function () {
             const bonuses = [
                 { key: 'atk', label: 'ATK', value: item.atk || 0 },
                 { key: 'udf', label: 'UDF', value: item.udf || 0 },
-                { key: 'ldf', label: 'LDF', value: item.ldf || 0 }
+                { key: 'ldf', label: 'LDF', value: item.ldf || 0 },
+                { key: 'spd', label: 'SPD', value: item.spd || 0 },
+                { key: 'int', label: 'INT', value: item.int || 0 },
+                { key: 'agl', label: 'AGL', value: item.agl || 0 },
+                { key: 'maxhp', label: 'HP', value: item.maxhp || 0 },
+                { key: 'maxmp', label: 'MP', value: item.maxmp || 0 }
             ].filter(b => b.value !== 0);
 
             bonuses.forEach(b => {

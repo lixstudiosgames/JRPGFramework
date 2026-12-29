@@ -21,8 +21,10 @@ ExecuteJS(...)  ──►  command queue
                        Renderer->Update()
                        Renderer->Render()
                          └─ FUltralightGPUDriverD3D11
-                              draws into a D3D11 texture
-                              created SHARED + KEYEDMUTEX
+                              draws into a private D3D11 texture
+                       AcquireSync(0, 0)
+                       copy into the texture created
+                       SHARED + KEYEDMUTEX
                        ReleaseSync(1)  ──────────────►  AcquireSync(1, 0)
                                                          blit into a UTexture2D
                                                          (UltralightBlitShader.usf)
@@ -63,7 +65,8 @@ game thread.
 
 ## The shared texture and its mutex
 
-The driver creates its render target with:
+The driver creates the main render target twice: a private texture Ultralight draws into, and
+the shared copy UE opens, with:
 
 ```cpp
 Desc.MiscFlags = D3D11_RESOURCE_MISC_SHARED_NTHANDLE
@@ -71,8 +74,14 @@ Desc.MiscFlags = D3D11_RESOURCE_MISC_SHARED_NTHANDLE
 ```
 
 Two threads with two D3D11 devices share one texture, and an `IDXGIKeyedMutex` arbitrates.
-The UL thread holds key 0 while drawing and releases to key 1; the UE render thread acquires
-key 1, blits, and releases back to 0.
+The UL thread draws into the private texture without the mutex. With a new frame, it tries
+key 0 without waiting, copies the frame into the shared texture and releases to key 1; the UE
+render thread acquires key 1, blits, and releases back to 0. If UE still holds the previous
+frame, the UL thread keeps drawing and retries 1 ms later with the newest frame.
+
+With a single texture, each frame waited for UE to copy the previous one. UE copies once per
+frame, one frame late, so the UI kept missing its turn: one frame in five or six took 33 ms
+instead of 16, on an almost empty page as much as on a full one.
 
 **Two traps are documented in the code and worth repeating:**
 

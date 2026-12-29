@@ -136,6 +136,24 @@ struct JRPGFRAMEWORK_API FItemData : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Item|Armor")
 	int32 LDF; // Lower Defense Factor
 
+	// --- Os outros atributos. Com AttackBonus, UDF e LDF fecham os oito, e valem em qualquer item: no equipamento
+	// enquanto está equipado, no PermanentStat (as Waters) subindo o atributo base para sempre ---
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Item|Stats")
+	int32 MaxHP = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Item|Stats")
+	int32 MaxMP = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Item|Stats")
+	int32 AGL = 0; // o gauge de comando
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Item|Stats")
+	int32 SPD = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Item|Stats")
+	int32 INT = 0;
+
 	// --- Accessory specific fields ---
 	
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Item|Accessory")
@@ -172,6 +190,20 @@ struct JRPGFRAMEWORK_API FItemData : public FTableRowBase
 		, EffectValue(0)
 		, Summons(NAME_None)
 	{}
+
+	/** O que o item soma num dos oito atributos: HP, MP, ATK, UDF, LDF, SPD, INT, AGL. */
+	int32 GetStatBonus(FName Stat) const
+	{
+		if (Stat == TEXT("HP"))  { return MaxHP; }
+		if (Stat == TEXT("MP"))  { return MaxMP; }
+		if (Stat == TEXT("ATK")) { return AttackBonus; }
+		if (Stat == TEXT("UDF")) { return UDF; }
+		if (Stat == TEXT("LDF")) { return LDF; }
+		if (Stat == TEXT("SPD")) { return SPD; }
+		if (Stat == TEXT("INT")) { return INT; }
+		if (Stat == TEXT("AGL")) { return AGL; }
+		return 0;
+	}
 };
 
 /**

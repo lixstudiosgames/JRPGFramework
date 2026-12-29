@@ -1,0 +1,249 @@
+{
+  "name": "Muscle Dome - Boss",
+  "party": [],
+  "loop": false,
+  "startDelay": 2.0,
+  "delayBetweenWaves": 2.0,
+  "waves": [
+    {
+      "name": "Caruban",
+      "enemiesMin": 1,
+      "enemiesMax": 1,
+      "enemies": [
+        {
+          "key": "caruban",
+          "levelMin": 1,
+          "levelMax": 1,
+          "countMin": 1,
+          "countMax": 1,
+          "weight": 1,
+          "alwaysJoins": true
+        }
+      ]
+    },
+    {
+      "name": "Songi",
+      "enemiesMin": 1,
+      "enemiesMax": 1,
+      "enemies": [
+        {
+          "key": "songi_1st",
+          "levelMin": 1,
+          "levelMax": 1,
+          "countMin": 1,
+          "countMax": 1,
+          "weight": 1,
+          "alwaysJoins": true
+        }
+      ]
+    },
+    {
+      "name": "Zeto",
+      "enemiesMin": 1,
+      "enemiesMax": 1,
+      "enemies": [
+        {
+          "key": "zeto",
+          "levelMin": 1,
+          "levelMax": 1,
+          "countMin": 1,
+          "countMax": 1,
+          "weight": 1,
+          "alwaysJoins": true
+        }
+      ]
+    },
+    {
+      "name": "Berserker",
+      "enemiesMin": 1,
+      "enemiesMax": 1,
+      "enemies": [
+        {
+          "key": "berserker",
+          "levelMin": 1,
+          "levelMax": 1,
+          "countMin": 1,
+          "countMax": 1,
+          "weight": 1,
+          "alwaysJoins": true
+        }
+      ]
+    },
+    {
+      "name": "Xain",
+      "enemiesMin": 1,
+      "enemiesMax": 1,
+      "enemies": [
+        {
+          "key": "xain",
+          "levelMin": 1,
+          "levelMax": 1,
+          "countMin": 1,
+          "countMax": 1,
+          "weight": 1,
+          "alwaysJoins": true
+        }
+      ]
+    },
+    {
+      "name": "Van Saryu",
+      "enemiesMin": 1,
+      "enemiesMax": 1,
+      "enemies": [
+        {
+          "key": "van_saryu",
+          "levelMin": 1,
+          "levelMax": 1,
+          "countMin": 1,
+          "countMax": 1,
+          "weight": 1,
+          "alwaysJoins": true
+        }
+      ]
+    },
+    {
+      "name": "Dohati",
+      "enemiesMin": 1,
+      "enemiesMax": 1,
+      "enemies": [
+        {
+          "key": "dohati",
+          "levelMin": 1,
+          "levelMax": 1,
+          "countMin": 1,
+          "countMax": 1,
+          "weight": 1,
+          "alwaysJoins": true
+        }
+      ]
+    },
+    {
+      "name": "Gaza",
+      "enemiesMin": 1,
+      "enemiesMax": 1,
+      "enemies": [
+        {
+          "key": "gaza_sim_seru",
+          "levelMin": 1,
+          "levelMax": 1,
+          "countMin": 1,
+          "countMax": 1,
+          "weight": 1,
+          "alwaysJoins": true
+        }
+      ]
+    },
+    {
+      "name": "Che Delilas",
+      "enemiesMin": 1,
+      "enemiesMax": 1,
+      "enemies": [
+        {
+          "key": "che_delilas",
+          "levelMin": 1,
+          "levelMax": 1,
+          "countMin": 1,
+          "countMax": 1,
+          "weight": 1,
+          "alwaysJoins": true
+        }
+      ]
+    },
+    {
+      "name": "Lu Delilas",
+      "enemiesMin": 1,
+      "enemiesMax": 1,
+      "enemies": [
+        {
+          "key": "lu_delilas",
+          "levelMin": 1,
+          "levelMax": 1,
+          "countMin": 1,
+          "countMax": 1,
+          "weight": 1,
+          "alwaysJoins": true
+        }
+      ]
+    },
+    {
+      "name": "Gi Delilas",
+      "enemiesMin": 1,
+      "enemiesMax": 1,
+      "enemies": [
+        {
+          "key": "gi_delilas",
+          "levelMin": 1,
+          "levelMax": 1,
+          "countMin": 1,
+          "countMax": 1,
+          "weight": 1,
+          "alwaysJoins": true
+        }
+      ]
+    },
+    {
+      "name": "Zora",
+      "enemiesMin": 1,
+      "enemiesMax": 1,
+      "enemies": [
+        {
+          "key": "zora",
+          "levelMin": 1,
+          "levelMax": 1,
+          "countMin": 1,
+          "countMax": 1,
+          "weight": 1,
+          "alwaysJoins": true
+        }
+      ]
+    },
+    {
+      "name": "Jette",
+      "enemiesMin": 1,
+      "enemiesMax": 1,
+      "enemies": [
+        {
+          "key": "jette",
+          "levelMin": 1,
+          "levelMax": 1,
+          "countMin": 1,
+          "countMax": 1,
+          "weight": 1,
+          "alwaysJoins": true
+        }
+      ]
+    },
+    {
+      "name": "Cort",
+      "enemiesMin": 1,
+      "enemiesMax": 1,
+      "enemies": [
+        {
+          "key": "cort",
+          "levelMin": 1,
+          "levelMax": 1,
+          "countMin": 1,
+          "countMax": 1,
+          "weight": 1,
+          "alwaysJoins": true
+        }
+      ]
+    },
+    {
+      "name": "Lapis",
+      "enemiesMin": 1,
+      "enemiesMax": 1,
+      "enemies": [
+        {
+          "key": "lapis",
+          "levelMin": 1,
+          "levelMax": 1,
+          "countMin": 1,
+          "countMax": 1,
+          "weight": 1,
+          "alwaysJoins": true
+        }
+      ]
+    }
+  ]
+}

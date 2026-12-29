@@ -14,6 +14,7 @@
 class UWebContainerWidget;
 class UWebUIBridge;
 class UUserWidget;
+class UTexture2D;
 class FUltralightRenderThread;
 class FRunnableThread;
 
@@ -35,7 +36,11 @@ enum class EJRPGUIState : uint8
 	MainMenuOpen   UMETA(DisplayName = "Main Menu Open"),
 	DevMenuOpen    UMETA(DisplayName = "Dev Menu Open"),
 	PartyOpen      UMETA(DisplayName = "Party Open"),
-	ItemsOpen      UMETA(DisplayName = "Items Open")
+	ItemsOpen      UMETA(DisplayName = "Items Open"),
+	/** O menu de comandos da luta (a fase de comandos de cada rodada). */
+	BattleOpen     UMETA(DisplayName = "Battle Open"),
+	/** O Muscle Dome (98_muscledome): placas, lutador, cartão do round, contagem; entre as lutas volta ao HudOnly. */
+	MuscleDomeOpen UMETA(DisplayName = "Muscle Dome Open")
 };
 
 /**
@@ -56,6 +61,20 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnJRPGUIStateChanged, EJRPGUIState
  * chegam aqui.
  */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnJRPGMainMenuAction, const FString&, Action);
+
+/**
+ * Um aperto no menu de comandos da luta, como chegou do JS (bridge.onbattleinput): Action = 'up' 'down' 'left' 'right'
+ * 'confirm' 'cancel' ou 'pick' (um clique que escolhe por posição, com A e B). Nativo, não dinâmico: o único ouvinte é o
+ * UJRPGBattleUISubsystem, que confere tudo (regra 22) — a WebUI não conhece a luta.
+ */
+DECLARE_MULTICAST_DELEGATE_ThreeParams(FOnJRPGBattleUIInput, const FString& /*Action*/, int32 /*A*/, int32 /*B*/);
+
+/**
+ * Uma ação do Muscle Dome, como chegou do JS (bridge.onmuscledome): 'menu_shown', 'start' curso lutador, 'round_done' n,
+ * 'tally_done' n, 'clear_done', 'gameover_done', 'language' código. A e B chegam como texto (índices ou o código do idioma). Nativo: o único
+ * ouvinte é o AJRPGMuscleDome, que confere tudo (regra 22).
+ */
+DECLARE_MULTICAST_DELEGATE_ThreeParams(FOnJRPGMuscleDomeAction, const FString& /*Action*/, const FString& /*A*/, const FString& /*B*/);
 
 /**
  * UWebUISubsystem — dono da WebUI (Ultralight) do jogo.
@@ -201,10 +220,13 @@ public:
 	void SetUICursorVisible(bool bVisible);
 
 	/**
-	 * Aplica a dificuldade escolhida na tela de opções. O índice vem da lista
-	 * do JS e casa com a ordem de EJRPGDifficulty.
+	 * Aplica a dificuldade escolhida na tela de opções. Recebe o VALOR de
+	 * EJRPGDifficulty (o JS traduz a posição da lista, que mostra Easy primeiro).
 	 */
 	void SetDifficultyFromUI(int32 DifficultyIndex);
+
+	/** Aplica a opção Battle Camera da tela de opções (0 Close, 1 Normal, 2 Far: EJRPGBattleCameraOption). */
+	void SetBattleCameraFromUI(int32 OptionIndex);
 
 	/** Mapa carregado por QuitToMainMenu (sem extensão). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "JRPG|WebUI")
@@ -231,6 +253,53 @@ public:
 
 	/** O jogador jogou um item fora. Quem valida é o InventorySubsystem. */
 	void HandleItemDiscard(FName ItemID, int32 Quantity);
+
+	// ============================================================
+	// MENU DE COMANDOS DA LUTA (UJRPGBattleUISubsystem)
+	// ============================================================
+
+	/**
+	 * Abre a seção da luta e foca a UI (cursor + teclado/gamepad). Só do HudOnly: falso se outra tela está aberta (o menu de pausa,
+	 * por exemplo) ou se o shell não monta. Já aberto, devolve true sem refazer nada. Quem desenha é o UpdateBattleUI.
+	 * bShowMenu falso: só o input (o estado BattleOpen e o foco), sem a seção do menu na tela — a tela de resultados da vitória, que
+	 * desenha na camada do HUD e recebe o confirmar / cancelar por ela (JRPGBattleHUD.resultsInput).
+	 */
+	bool OpenBattleUI(bool bShowMenu = true);
+
+	/** Manda a view do menu (um objeto literal JS montado pelo FJRPGBattleMenu::BuildViewJS) para JRPGBattle.render. */
+	void UpdateBattleUI(const FString& ViewJS);
+
+	/** Fecha a seção da luta e devolve o input ao jogo (a rodada vai tocar; o menu volta na próxima fase de comandos). */
+	void CloseBattleUI();
+
+	/** O JS apertou algo no menu da luta (bridge.onbattleinput). */
+	void HandleBattleInputFromJS(const FString& Action, int32 A, int32 B);
+
+	/** Os apertos do menu da luta. */
+	FOnJRPGBattleUIInput OnBattleUIInput;
+
+	/**
+	 * A camada de HUD da luta (97_battle_hud.js: os nomes da abertura, depois as janelas do fim): chama JRPGBattleHUD.<JSCall> no
+	 * shell, em qualquer estado (não pega input nem muda o estado da UI). JSCall já montado com ToJSStringLiteral, ex.
+	 * TEXT("introHide()").
+	 */
+	void CallBattleHUD(const FString& JSCall);
+
+	// ============================================================
+	// MUSCLE DOME (AJRPGMuscleDome)
+	// ============================================================
+
+	/**
+	 * Chama JRPGMuscleDome.<JSCall> no shell (JSCall já montado, ex. TEXT("roundCard(2)")). Do HudOnly toma o foco e entra em
+	 * MuscleDomeOpen (a seção se abre sozinha); em MuscleDomeOpen só chama. Em outro estado recusa e devolve false.
+	 */
+	bool CallMuscleDome(const FString& JSCall);
+
+	/** O JS mandou uma ação do Muscle Dome (bridge.onmuscledome). */
+	void HandleMuscleDomeFromJS(const FString& Action, const FString& A, const FString& B);
+
+	/** As ações do Muscle Dome. */
+	FOnJRPGMuscleDomeAction OnMuscleDomeAction;
 
 	/**
 	 * O jogador pediu para pôr/tirar alguém da formação. Quem valida é o
@@ -292,6 +361,17 @@ public:
 	/** Executa JavaScript arbitrário no shell (uso avançado/debug). */
 	UFUNCTION(BlueprintCallable, Category = "JRPG|WebUI")
 	void ExecuteJS(const FString& JSCode);
+
+	/**
+	 * A UI no mundo: com true o shell para de ser desenhado na tela e a textura dele (GetUITexture) segue recebendo os
+	 * quadros, para um material numa superfície da cena (o Muscle Dome a põe na parede). O input não muda.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "JRPG|WebUI")
+	void SetUIOnWorldSurface(bool bOnSurface);
+
+	/** A textura com a página do shell (o tamanho da view; muda quando a view é recriada). Nula antes do primeiro quadro. */
+	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "JRPG|WebUI")
+	UTexture2D* GetUITexture() const;
 
 	UFUNCTION(BlueprintCallable, Category = "JRPG|WebUI")
 	UWebUIBridge* GetBridge() const { return Bridge; }
@@ -361,6 +441,9 @@ private:
 
 	// Menu aberto: widget visível/interativo + cursor + FInputModeUIOnly + foco no browser.
 	void ApplyUIFocus();
+
+	/** Mostra / esconde o ponteiro: no PlayerController e no widget da UI, que é quem decide enquanto o foco está nela. */
+	void ShowPointer(class APlayerController* PC, bool bShow);
 
 	// HUD/popup: widget HitTestInvisible + FInputModeGameOnly + foco no viewport do jogo.
 	void ApplyGameFocus();

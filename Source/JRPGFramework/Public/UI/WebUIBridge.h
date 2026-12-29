@@ -55,10 +55,15 @@ public:
 
 	/**
 	 * O JS trocou a dificuldade na tela de opções (bridge.onsetdifficulty).
-	 * O índice casa com EJRPGDifficulty: 0 Normal, 1 Hard, 2 Juggernaut.
+	 * Chega o VALOR de EJRPGDifficulty: 0 Normal, 1 Hard, 2 Juggernaut, 3 Easy (a tela mostra
+	 * Easy primeiro e traduz a posição no JS).
 	 */
 	UFUNCTION(BlueprintCallable, Category = "JRPG|WebUI")
 	void OnSetDifficulty(int32 DifficultyIndex);
+
+	/** O JS trocou a opção Battle Camera (bridge.onsetbattlecamera): 0 Close, 1 Normal, 2 Far (EJRPGBattleCameraOption). */
+	UFUNCTION(BlueprintCallable, Category = "JRPG|WebUI")
+	void OnSetBattleCamera(int32 OptionIndex);
 
 	UFUNCTION(BlueprintCallable, Category = "JRPG|WebUI")
 	void PlaySFX(const FString& SoundName);
@@ -117,6 +122,17 @@ public:
 	/** A tela de Itens pediu para jogar um item fora. */
 	UFUNCTION(BlueprintCallable, Category = "JRPG|WebUI")
 	void OnItemDiscard(const FString& ItemID, int32 Quantity);
+
+	/**
+	 * O menu de comandos da luta (bridge.onbattleinput): Action = 'up' 'down' 'left' 'right' 'confirm' 'cancel' ou 'pick' (um
+	 * clique por posição, com A e B). UMA função para o menu todo: quem decide é o FJRPGBattleMenu, a ponte só repassa.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "JRPG|WebUI")
+	void OnBattleInput(const FString& Action, int32 A, int32 B);
+
+	/** O Muscle Dome (bridge.onmuscledome): a ação e dois argumentos como texto. Quem confere é o AJRPGMuscleDome. */
+	UFUNCTION(BlueprintCallable, Category = "JRPG|WebUI")
+	void OnMuscleDome(const FString& Action, const FString& A, const FString& B);
 
 private:
 	UPROPERTY()

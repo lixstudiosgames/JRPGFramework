@@ -1,7 +1,9 @@
 #include "Party/PartySubsystem.h"
 
+#include "Battle/JRPGBattleRules.h"
 #include "Core/CoreSubsystem.h"
 #include "Party/CharacterData.h"
+#include "Status/StatusSubsystem.h"
 #include "Engine/DataTable.h"
 #include "Engine/GameInstance.h"
 
@@ -279,6 +281,21 @@ void UPartySubsystem::SetMaxActiveMembers(int32 NewMax)
 	OnPartyChanged.Broadcast();
 }
 
+void UPartySubsystem::SetFieldLeader(FName Character)
+{
+	// Sem delegate: é estado do Field, a UI não desenha nada com ele
+	FieldLeader = Character;
+}
+
+FName UPartySubsystem::GetFieldLeader() const
+{
+	if (!FieldLeader.IsNone() && ActiveOrder.Contains(FieldLeader))
+	{
+		return FieldLeader;
+	}
+	return ActiveOrder.Num() > 0 ? ActiveOrder[0] : NAME_None;
+}
+
 void UPartySubsystem::RebuildActiveOrder()
 {
 	// Mantém a ordem de quem já estava e acrescenta os novos no fim.
@@ -308,11 +325,6 @@ void UPartySubsystem::RebuildActiveOrder()
 
 int32 UPartySubsystem::AwardBattleXP(int32 EnemyXPSum)
 {
-	if (EnemyXPSum <= 0)
-	{
-		return 0;
-	}
-
 	// Só quem está lutando E vivo entra na conta.
 	TArray<FName> Vivos;
 	for (const FName& Key : ActiveOrder)
@@ -323,24 +335,46 @@ int32 UPartySubsystem::AwardBattleXP(int32 EnemyXPSum)
 			Vivos.Add(Key);
 		}
 	}
+	return DistributeBattleXP(EnemyXPSum, Vivos);
+}
 
-	if (Vivos.Num() == 0)
+int32 UPartySubsystem::AwardBattleXPToParticipants(int32 EnemyXPSum, const TArray<FName>& Participants)
+{
+	// Quem LUTOU e está vivo: a luta pode ter usado uma party que não é a formação ativa (a Muscle Dome passa a dela),
+	// então a formação não decide quem recebe
+	TArray<FName> Vivos;
+	for (const FName& Key : Participants)
+	{
+		const FJRPGPartyMember* M = Roster.Find(Key);
+		if (M && M->bRecruited && !M->IsDead() && !Vivos.Contains(Key))
+		{
+			Vivos.Add(Key);
+		}
+	}
+	return DistributeBattleXP(EnemyXPSum, Vivos);
+}
+
+int32 UPartySubsystem::DistributeBattleXP(int32 EnemyXPSum, const TArray<FName>& Vivos)
+{
+	if (EnemyXPSum <= 0 || Vivos.Num() == 0)
 	{
 		return 0;
 	}
 
-	// FUN_8004E568: total = soma * 3/4, depois dividido entre os VIVOS.
-	int32 Total = EnemyXPSum - (EnemyXPSum >> 2);
-
+	// FUN_8004E568: a soma do EXP cru (x3/4 na versão USA), depois dividida com teto entre os
+	// VIVOS. A dificuldade multiplica o total antes da divisão.
+	const UCoreSubsystem* Core = nullptr;
 	if (const UGameInstance* GI = GetGameInstance())
 	{
-		if (const UCoreSubsystem* Core = GI->GetSubsystem<UCoreSubsystem>())
-		{
-			Total = Core->ScaleXPReward(Total);
-		}
+		Core = GI->GetSubsystem<UCoreSubsystem>();
+	}
+	int32 Total = UJRPGBattleRules::VictoryEXPPool(EnemyXPSum, Core ? Core->GetRuleset() : EJRPGRuleset::USA);
+	if (Core)
+	{
+		Total = Core->ScaleXPReward(Total);
 	}
 
-	const int32 PorMembro = Total / Vivos.Num();
+	const int32 PorMembro = UJRPGBattleRules::VictoryEXPShare(Total, Vivos.Num());
 	for (const FName& Key : Vivos)
 	{
 		GrantXP(Key, PorMembro);
@@ -397,9 +431,6 @@ void UPartySubsystem::ApplyLevelUp(FJRPGPartyMember& Member)
 		Campo = FMath::Min(Campo + Ganho, Core->GetStatCap(FName(Stat)));
 	};
 
-	const int32 HPAntes = Member.MaxHP;
-	const int32 MPAntes = Member.MaxMP;
-
 	Sobe(TEXT("HP"), Member.MaxHP);
 	Sobe(TEXT("MP"), Member.MaxMP);
 	Sobe(TEXT("AGL"), Member.AGL);
@@ -409,10 +440,10 @@ void UPartySubsystem::ApplyLevelUp(FJRPGPartyMember& Member)
 	Sobe(TEXT("SPD"), Member.SPD);
 	Sobe(TEXT("INT"), Member.INT);
 
-	// Subir de level NÃO cura no original: só o que o máximo cresceu é somado
-	// ao atual, então quem estava ferido continua ferido.
-	Member.HP = FMath::Min(Member.HP + (Member.MaxHP - HPAntes), Member.MaxHP);
-	Member.MP = FMath::Min(Member.MP + (Member.MaxMP - MPAntes), Member.MaxMP);
+	// Subir de level NÃO cura no original, nem o que o máximo cresceu: o máximo sobe e o atual fica onde a luta o deixou
+	// (RE level-up.md, captura da Noa L2 -> L3: 164/182 HP vira 164/221, 16/16 MP vira 16/21).
+	Member.HP = FMath::Min(Member.HP, GetMaxHP(Member.Key));
+	Member.MP = FMath::Min(Member.MP, GetMaxMP(Member.Key));
 
 	UE_LOG(LogTemp, Log, TEXT("PartySubsystem: %s subiu para LV%d (HP %d, ATK %d)."),
 		*Member.Key.ToString(), Member.Level, Member.MaxHP, Member.ATK);
@@ -449,7 +480,8 @@ bool UPartySubsystem::ResetMemberToBase(FJRPGPartyMember& Member)
 	Member.LDF = Base->BaseLDF;
 	Member.SPD = Base->BaseSPD;
 	Member.INT = Base->BaseINT;
-	Member.SeruLevel = 1;
+	// Sem o Ra-Seru: quem o dá é a história (UStatusSubsystem::SetRaSeruLevel)
+	Member.RaSeruLevel = 0;
 
 	// Um slot por EJRPGEquipSlot, todos vazios. O UStatusSubsystem conta com
 	// o array já dimensionado.
@@ -520,8 +552,8 @@ bool UPartySubsystem::SetMemberLevel(FName Character, int32 TargetLevel)
 	}
 
 	M->ExperienceTotal = Core->GetXPForLevelForSlot(M->Level, M->XPCurveSlot);
-	M->HP = M->MaxHP;
-	M->MP = M->MaxMP;
+	M->HP = GetMaxHP(Character);
+	M->MP = GetMaxMP(Character);
 
 	OnPartyChanged.Broadcast();
 	return true;
@@ -540,8 +572,8 @@ bool UPartySubsystem::SetMemberStat(FName Character, FName Stat, int32 Value)
 	const int32 V = FMath::Clamp(Value, 0, Core->GetStatCap(Stat));
 
 	// HP e MP escrevem o MÁXIMO; o atual é ajustado para não passar dele.
-	if (Stat == TEXT("HP"))       { M->MaxHP = V; M->HP = FMath::Min(M->HP, V); }
-	else if (Stat == TEXT("MP"))  { M->MaxMP = V; M->MP = FMath::Min(M->MP, V); }
+	if (Stat == TEXT("HP"))       { M->MaxHP = V; M->HP = FMath::Min(M->HP, GetMaxHP(Character)); }
+	else if (Stat == TEXT("MP"))  { M->MaxMP = V; M->MP = FMath::Min(M->MP, GetMaxMP(Character)); }
 	else if (Stat == TEXT("AP"))  { M->AP = FMath::Clamp(Value, 0, 100); }
 	else if (Stat == TEXT("AGL")) { M->AGL = V; }
 	else if (Stat == TEXT("ATK")) { M->ATK = V; }
@@ -588,6 +620,24 @@ int32 UPartySubsystem::GetXPToNextLevel(FName Character) const
 // HP / MP / AP
 // ============================================================
 
+int32 UPartySubsystem::GetMaxHP(FName Character) const
+{
+	const FJRPGPartyMember* M = Roster.Find(Character);
+	const UGameInstance* GI = GetGameInstance();
+	const UStatusSubsystem* Status = GI ? GI->GetSubsystem<UStatusSubsystem>() : nullptr;
+	const int32 Efetivo = M && Status ? Status->GetEffectiveStat(Character, TEXT("HP")) : 0;
+	return Efetivo > 0 ? Efetivo : (M ? M->MaxHP : 0);
+}
+
+int32 UPartySubsystem::GetMaxMP(FName Character) const
+{
+	const FJRPGPartyMember* M = Roster.Find(Character);
+	const UGameInstance* GI = GetGameInstance();
+	const UStatusSubsystem* Status = GI ? GI->GetSubsystem<UStatusSubsystem>() : nullptr;
+	const int32 Efetivo = M && Status ? Status->GetEffectiveStat(Character, TEXT("MP")) : 0;
+	return Efetivo > 0 ? Efetivo : (M ? M->MaxMP : 0);
+}
+
 void UPartySubsystem::ApplyDamage(FName Character, int32 Amount)
 {
 	FJRPGPartyMember* M = Roster.Find(Character);
@@ -610,7 +660,7 @@ void UPartySubsystem::HealHP(FName Character, int32 Amount)
 	{
 		return;
 	}
-	M->HP = FMath::Min(M->MaxHP, M->HP + Amount);
+	M->HP = FMath::Min(GetMaxHP(Character), M->HP + Amount);
 	OnPartyChanged.Broadcast();
 }
 
@@ -621,7 +671,18 @@ void UPartySubsystem::RestoreMP(FName Character, int32 Amount)
 	{
 		return;
 	}
-	M->MP = FMath::Min(M->MaxMP, M->MP + Amount);
+	M->MP = FMath::Min(GetMaxMP(Character), M->MP + Amount);
+	OnPartyChanged.Broadcast();
+}
+
+void UPartySubsystem::SpendMP(FName Character, int32 Amount)
+{
+	FJRPGPartyMember* M = Roster.Find(Character);
+	if (!M || Amount <= 0)
+	{
+		return;
+	}
+	M->MP = FMath::Max(0, M->MP - Amount);
 	OnPartyChanged.Broadcast();
 }
 
@@ -641,7 +702,7 @@ void UPartySubsystem::ReviveMember(FName Character, int32 WithHP)
 	{
 		return;
 	}
-	M->HP = FMath::Clamp(WithHP, 1, M->MaxHP);
+	M->HP = FMath::Clamp(WithHP, 1, FMath::Max(GetMaxHP(Character), 1));
 	OnPartyChanged.Broadcast();
 }
 
@@ -649,8 +710,8 @@ void UPartySubsystem::FullRestoreAll()
 {
 	for (TPair<FName, FJRPGPartyMember>& Par : Roster)
 	{
-		Par.Value.HP = Par.Value.MaxHP;
-		Par.Value.MP = Par.Value.MaxMP;
+		Par.Value.HP = GetMaxHP(Par.Key);
+		Par.Value.MP = GetMaxMP(Par.Key);
 	}
 	OnPartyChanged.Broadcast();
 }
@@ -672,7 +733,7 @@ void UPartySubsystem::ApplyConsumableEffect(FName CharacterName, const FItemData
 	if (ItemData.bRevive)
 	{
 		// Revive com metade do HP máximo, como é praxe no gênero.
-		ReviveMember(CharacterName, FMath::Max(1, M->MaxHP / 2));
+		ReviveMember(CharacterName, FMath::Max(1, GetMaxHP(CharacterName) / 2));
 	}
 
 	if (ItemData.HealHP > 0)
@@ -702,6 +763,7 @@ void UPartySubsystem::ResetParty()
 {
 	Roster.Empty();
 	ActiveOrder.Empty();
+	FieldLeader = NAME_None;
 	OnPartyChanged.Broadcast();
 }
 
@@ -709,6 +771,8 @@ void UPartySubsystem::LoadPartyState(const TArray<FJRPGPartyMember>& SavedRoster
 {
 	Roster.Empty();
 	ActiveOrder.Empty();
+	// O líder do Field não está no save: o load começa com o primeiro da formação
+	FieldLeader = NAME_None;
 
 	for (const FJRPGPartyMember& M : SavedRoster)
 	{

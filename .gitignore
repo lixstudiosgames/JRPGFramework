@@ -20,6 +20,9 @@ __pycache__/
 .vscode/
 .idea/
 .claude/settings.local.json
+.claude/unreal-mcp/
+.mcp.json
+CLAUDE.local.md
 
 # --- OS ---
 Thumbs.db
@@ -28,3 +31,6 @@ desktop.ini
 
 # --- SDK de terceiros (nao redistribuivel - ver SETUP.md) ---
 Content/ThirdParty/Ultralight/
+
+# --- LegaiaStudio: caminhos e servidor desta maquina ---
+Extras/LegaiaStudio/studio.config.json

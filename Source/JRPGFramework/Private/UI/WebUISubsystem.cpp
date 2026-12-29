@@ -11,7 +11,18 @@
 #include "World/WorldStateSubsystem.h"
 #include "Party/PartySubsystem.h"
 #include "Party/CharacterData.h"
+#include "Status/StatusSubsystem.h"
+#include "Field/JRPGFieldCharacter.h"
+#include "Field/JRPGFieldPartyComponent.h"
+#include "Field/JRPGFieldPlayerController.h"
 #include "Inventory/InventorySubsystem.h"
+#include "Arts/ArtsSubsystem.h"
+#include "Arts/ArtsData.h"
+#include "Battle/BattleSubsystem.h"
+#include "Battle/JRPGEncounterTypes.h"
+#include "Engine/DataTable.h"
+#include "Engine/World.h"
+#include "GameFramework/Pawn.h"
 #include "Blueprint/UserWidget.h"
 #include "Engine/GameInstance.h"
 #include "GameFramework/PlayerController.h"
@@ -392,11 +403,16 @@ void UWebUISubsystem::OpenOptions()
 	SetStateInternal(EJRPGUIState::OptionsOpen);
 
 	// Sincroniza a dificuldade mostrada com a do CoreSubsystem antes de a tela
-	// aparecer (a lista do JS casa com a ordem de EJRPGDifficulty).
+	// aparecer. Vai o VALOR do enum; o JS acha a posição dele na lista da tela.
 	if (const UCoreSubsystem* Core = GetGameInstance()->GetSubsystem<UCoreSubsystem>())
 	{
 		DispatchJS(FString::Printf(TEXT("JRPGOptions.setDifficulty(%d);"),
 			static_cast<int32>(Core->GetDifficulty())));
+	}
+	// E a opção Battle Camera (0 Close, 1 Normal, 2 Far)
+	if (const UBattleSubsystem* Battle = GetGameInstance()->GetSubsystem<UBattleSubsystem>())
+	{
+		DispatchJS(FString::Printf(TEXT("JRPGOptions.setBattleCamera(%d);"), static_cast<int32>(Battle->GetBattleCameraOption())));
 	}
 
 	// O JS revalida via UIState.canOpen (defesa em profundidade)
@@ -550,7 +566,7 @@ void UWebUISubsystem::SetDifficultyFromUI(int32 DifficultyIndex)
 		return;
 	}
 
-	// O índice vem da lista da tela de opções e casa com a ordem do enum.
+	// Chega o VALOR do enum (o JS traduz a posição da lista da tela, que mostra Easy primeiro).
 	const UEnum* EnumPtr = StaticEnum<EJRPGDifficulty>();
 	if (!EnumPtr || DifficultyIndex < 0 || DifficultyIndex >= EnumPtr->NumEnums() - 1)
 	{
@@ -561,8 +577,31 @@ void UWebUISubsystem::SetDifficultyFromUI(int32 DifficultyIndex)
 	Core->SetDifficulty(static_cast<EJRPGDifficulty>(DifficultyIndex));
 }
 
+void UWebUISubsystem::SetBattleCameraFromUI(int32 OptionIndex)
+{
+	UBattleSubsystem* Battle = GetGameInstance()->GetSubsystem<UBattleSubsystem>();
+	if (!Battle)
+	{
+		return;
+	}
+	if (OptionIndex < 0 || OptionIndex > static_cast<int32>(EJRPGBattleCameraOption::Far))
+	{
+		UE_LOG(LogTemp, Warning, TEXT("WebUISubsystem: opção Battle Camera %d fora do intervalo — ignorada."), OptionIndex);
+		return;
+	}
+	Battle->SetBattleCameraOption(static_cast<EJRPGBattleCameraOption>(OptionIndex));
+}
+
+/** As telas sem mouse: a luta e o Muscle Dome (o InputMode do JS trava o ponteiro nas mesmas). */
+static bool StateHidesCursor(EJRPGUIState State)
+{
+	return State == EJRPGUIState::BattleOpen || State == EJRPGUIState::MuscleDomeOpen;
+}
+
 void UWebUISubsystem::SetUICursorVisible(bool bVisible)
 {
+	bVisible = bVisible && !StateHidesCursor(CurrentState);
+
 	// Só faz sentido com a UI no ar: no jogo o cursor já fica escondido pelo
 	// ApplyGameFocus, e mexer aqui atropelaria isso.
 	if (CurrentState == EJRPGUIState::HudOnly)
@@ -572,14 +611,30 @@ void UWebUISubsystem::SetUICursorVisible(bool bVisible)
 
 	UWorld* World = GetGameInstance() ? GetGameInstance()->GetWorld() : nullptr;
 	APlayerController* PC = World ? GetGameInstance()->GetFirstLocalPlayerController(World) : nullptr;
-	if (!PC || PC->bShowMouseCursor == bVisible)
+	if (PC)
 	{
-		return;
+		// Só a visibilidade: o InputMode continua UIOnly, então o clique volta a
+		// funcionar assim que o ponteiro reaparecer.
+		ShowPointer(PC, bVisible);
 	}
+}
 
-	// Só a visibilidade: o InputMode continua UIOnly, então o clique volta a
-	// funcionar assim que o ponteiro reaparecer.
-	PC->bShowMouseCursor = bVisible;
+void UWebUISubsystem::ShowPointer(APlayerController* PC, bool bShow)
+{
+	PC->bShowMouseCursor = bShow;
+	// Com o foco na UI, o UGameViewportClient::GetCursor devolve o ponteiro padrão sem olhar o bShowMouseCursor (o viewport não
+	// tem o foco): quem esconde é o widget que está debaixo do ponteiro
+	if (WebContainerWidget)
+	{
+		if (bShow)
+		{
+			WebContainerWidget->ResetCursor();
+		}
+		else
+		{
+			WebContainerWidget->SetCursor(EMouseCursor::None);
+		}
+	}
 }
 
 void UWebUISubsystem::OpenShop(FName ShopID)
@@ -726,6 +781,8 @@ void UWebUISubsystem::RunDevCommand(const FString& Command)
 			Out += FString::Printf(TEXT("dificuldade %s — inimigo HP x%.2f ATK x%.2f DEF x%.2f | XP x%.2f\n"),
 				*UEnum::GetDisplayValueAsText(Core->GetDifficulty()).ToString(),
 				Scaling.EnemyHP, Scaling.EnemyATK, Scaling.EnemyDEF, Scaling.XPReward);
+			Out += FString::Printf(TEXT("regras da luta %s\n"),
+				*UEnum::GetDisplayValueAsText(Core->GetRuleset()).ToString());
 			// Mostra o CAMINHO resolvido: e assim que se confere se a DataTable
 			// importada e mesmo a que o subsistema pegou.
 			auto Onde = [](const UDataTable* T, const TCHAR* Nome, bool bObrigatoria) -> FString
@@ -787,12 +844,14 @@ void UWebUISubsystem::RunDevCommand(const FString& Command)
 	// --------------------------------------------------------- progressao
 	else if (Verb == TEXT("diff.set") && Core)
 	{
-		const int32 Idx = FMath::Clamp(DevArgInt(Args, 0, 0), 0, 2);
+		// O número é o VALOR do enum (0 Normal, 1 Hard, 2 Juggernaut, 3 Easy), não a ordem na tela.
+		const int32 Idx = FMath::Clamp(DevArgInt(Args, 0, 0), 0, StaticEnum<EJRPGDifficulty>()->NumEnums() - 2);
 		Core->SetDifficulty(static_cast<EJRPGDifficulty>(Idx));
 		const FDifficultyScaling Scaling = Core->GetDifficultyScaling();
-		Out = FString::Printf(TEXT("dificuldade = %s — HP x%.2f ATK x%.2f DEF x%.2f"),
+		Out = FString::Printf(TEXT("dificuldade = %s — HP x%.2f ATK x%.2f DEF x%.2f | regras %s"),
 			*UEnum::GetDisplayValueAsText(Core->GetDifficulty()).ToString(),
-			Scaling.EnemyHP, Scaling.EnemyATK, Scaling.EnemyDEF);
+			Scaling.EnemyHP, Scaling.EnemyATK, Scaling.EnemyDEF,
+			*UEnum::GetDisplayValueAsText(Scaling.Ruleset).ToString());
 	}
 	else if (Verb == TEXT("prog.stat") && Core)
 	{
@@ -897,8 +956,9 @@ void UWebUISubsystem::RunDevCommand(const FString& Command)
 	{
 		const int32 Bruto = DevArgInt(Args, 0, 1000);
 		const int32 Cada = Party->AwardBattleXP(Bruto);
-		Out = FString::Printf(TEXT("AwardBattleXP(%d): x3/4 e dividido entre os vivos = %d cada\n"),
-			Bruto, Cada);
+		const bool bUSA = !Core || Core->GetRuleset() == EJRPGRuleset::USA;
+		Out = FString::Printf(TEXT("AwardBattleXP(%d): %s e dividido entre os vivos = %d cada\n"),
+			Bruto, bUSA ? TEXT("x3/4 (USA)") : TEXT("inteiro (Japan)"), Cada);
 		for (const FJRPGPartyMember& M : Party->GetRoster())
 		{
 			Out += FString::Printf(TEXT("  %-7s LV%-3d XP %d\n"),
@@ -954,6 +1014,28 @@ void UWebUISubsystem::RunDevCommand(const FString& Command)
 			*Who.ToString(), M.HP, M.MaxHP, M.MP, M.MaxMP, M.AP,
 			M.ATK, M.UDF, M.LDF, M.SPD, M.INT, M.AGL);
 	}
+	// party.raseru <herói> [level]: lê ou põe o level do Ra-Seru (0 = sem ele). Vale da próxima luta em diante
+	else if (Verb == TEXT("party.raseru") && Party)
+	{
+		UStatusSubsystem* Status = GI ? GI->GetSubsystem<UStatusSubsystem>() : nullptr;
+		const FName Who(*DevArgStr(Args, 0, TEXT("Vahn")));
+		FJRPGPartyMember M;
+		if (!Status || !Party->GetMember(Who, M))
+		{
+			Out = FString::Printf(TEXT("party.raseru: %s não está no roster"), *Who.ToString());
+		}
+		else
+		{
+			if (Args.IsValidIndex(1))
+			{
+				Status->SetRaSeruLevel(Who, DevArgInt(Args, 1, 0));
+			}
+			const int32 Level = Status->GetRaSeruLevel(Who);
+			Out = Level > 0
+				? FString::Printf(TEXT("%s: Ra-Seru level %d (de %d)"), *Who.ToString(), Level, Status->RaSeruMaxLevel)
+				: FString::Printf(TEXT("%s: sem o Ra-Seru"), *Who.ToString());
+		}
+	}
 	else if (Verb == TEXT("party.unrecruit") && Party)
 	{
 		const FName Who(*DevArgStr(Args, 0));
@@ -974,6 +1056,44 @@ void UWebUISubsystem::RunDevCommand(const FString& Command)
 	{
 		Party->FullRestoreAll();
 		Out = TEXT("HP e MP cheios em todo o roster (mortos continuam mortos — use party.revive)");
+	}
+	// ------------------------------------------------------ party no Field
+	else if (Verb == TEXT("party.field") || Verb == TEXT("party.lead"))
+	{
+		UWorld* GameWorld = GI ? GI->GetWorld() : nullptr;
+		const AJRPGFieldPlayerController* FieldPC = GameWorld
+			? Cast<AJRPGFieldPlayerController>(GI->GetFirstLocalPlayerController(GameWorld)) : nullptr;
+		UJRPGFieldPartyComponent* FieldParty = FieldPC ? FieldPC->FieldParty.Get() : nullptr;
+		if (!FieldParty)
+		{
+			Out = TEXT("sem party no Field — o controller do mapa não é um AJRPGFieldPlayerController");
+		}
+		else
+		{
+			if (Verb == TEXT("party.lead"))
+			{
+				const FString Who = DevArgStr(Args, 0);
+				const bool bOk = Who.IsEmpty() ? FieldParty->CycleLeader() : FieldParty->SwitchLeader(FName(*Who));
+				Out = FString::Printf(TEXT("%s = %s\n"),
+					Who.IsEmpty() ? TEXT("CycleLeader()") : *FString::Printf(TEXT("SwitchLeader(%s)"), *Who),
+					bOk ? TEXT("ok") : TEXT("RECUSADO (ninguém no mapa para trocar, ou longe demais)"));
+			}
+			const AJRPGFieldCharacter* Leader = FieldParty->GetLeader();
+			Out += FString::Printf(TEXT("líder: %s | seguir: %s\n"),
+				Leader ? *Leader->PartyKey.ToString() : TEXT("(nenhum)"),
+				FieldParty->IsFollowEnabled() ? TEXT("ligado") : TEXT("desligado"));
+			for (const AJRPGFieldCharacter* Member : FieldParty->GetFollowers())
+			{
+				Out += FString::Printf(TEXT("  seguidor %-6s a %4.0f uu do líder, %3.0f uu/s\n"),
+					*Member->PartyKey.ToString(),
+					Leader ? FVector::Dist2D(Member->GetActorLocation(), Leader->GetActorLocation()) : 0.0f,
+					Member->GetGroundSpeed());
+			}
+			if (FieldParty->GetFollowers().Num() == 0)
+			{
+				Out += TEXT("  nenhum seguidor — confira a formação, o MemberClasses do controller e o bShowParty do mapa");
+			}
+		}
 	}
 	else if (Verb == TEXT("party.revive") && Party)
 	{
@@ -1030,6 +1150,142 @@ void UWebUISubsystem::RunDevCommand(const FString& Command)
 		Out = FString::Printf(TEXT("LoadGame(%d) = %s"), Slot,
 			Save->LoadGame(Slot) ? TEXT("ok") : TEXT("FALHOU"));
 	}
+	// -------------------------------------------------------------- arts
+	// arts.learnall [Vahn|Noa|Gala|all]: todas as Arts do DT_Arts que se aprendem (as Parts não; LearnArt recusa quem não está
+	// no roster)
+	else if (Verb == TEXT("arts.learnall"))
+	{
+		UArtsSubsystem* Arts = GI ? GI->GetSubsystem<UArtsSubsystem>() : nullptr;
+		const UDataTable* Table = UCoreSubsystem::ResolveDataTable(TEXT("DT_Arts"));
+		const FString Who = DevArgStr(Args, 0, TEXT("all"));
+		if (!Arts || !Table)
+		{
+			Out = TEXT("sem o UArtsSubsystem ou sem o DT_Arts");
+		}
+		else
+		{
+			int32 Learned = 0;
+			int32 Known = 0;
+			Table->ForeachRow<FJRPGArtData>(TEXT("DevLearnAll"), [&](const FName&, const FJRPGArtData& Row)
+			{
+				if (Row.Kind == EJRPGArtKind::Part || (!Who.Equals(TEXT("all"), ESearchCase::IgnoreCase)
+					&& !Row.Character.ToString().Equals(Who, ESearchCase::IgnoreCase)))
+				{
+					return;
+				}
+				if (Arts->HasLearnedArt(Row.Character, Row.Key))
+				{
+					++Known;
+				}
+				else if (Arts->LearnArt(Row.Character, Row.Key))
+				{
+					++Learned;
+				}
+			});
+			Out = FString::Printf(TEXT("arts.learnall %s: %d aprendidas agora, %d já sabidas"), *Who, Learned, Known);
+		}
+	}
+	// -------------------------------------------------------------- luta
+	// battle.enemies [filtro]: as keys do DT_Enemies (para o campo de inimigos da aba Battle)
+	else if (Verb == TEXT("battle.enemies"))
+	{
+		const FString Filter = DevArgStr(Args, 0);
+		TArray<FString> Keys;
+		for (const FString& Key : UJRPGEncounterLibrary::GetEnemyKeyOptions())
+		{
+			if (Filter.IsEmpty() || Key.Contains(Filter))
+			{
+				Keys.Add(Key);
+			}
+		}
+		Out = FString::Printf(TEXT("%d inimigo(s)%s:\n%s"), Keys.Num(), Filter.IsEmpty() ? TEXT("") : *FString::Printf(TEXT(" com '%s'"), *Filter),
+			*FString::Join(Keys, TEXT("  ")));
+	}
+	// battle.start <key[,key...]> [quantos] [level] [roll|none|back|first] [estilo]: uma key repete "quantos" vezes; várias keys, uma
+	// de cada (até o MaxEnemySlots); depois a vantagem de formação (sorteio por padrão) e a transição (auto, shatter, scatter2...)
+	else if (Verb == TEXT("battle.start"))
+	{
+		UBattleSubsystem* Battle = GI ? GI->GetSubsystem<UBattleSubsystem>() : nullptr;
+		TArray<FString> Keys;
+		DevArgStr(Args, 0, TEXT("gimard")).ParseIntoArray(Keys, TEXT(","), true);
+		const int32 Count = FMath::Clamp(DevArgInt(Args, 1, 1), 1, 8);
+		const int32 Level = FMath::Max(DevArgInt(Args, 2, 1), 1);
+		if (!Battle || Battle->IsInBattle())
+		{
+			Out = Battle ? TEXT("já há uma luta acontecendo") : TEXT("sem o UBattleSubsystem");
+		}
+		else
+		{
+			FJRPGBattleSetup Setup;
+			Setup.FormationAdvantage = UBattleSubsystem::ParseFormationAdvantage(DevArgStr(Args, 3, TEXT("roll")));
+			Setup.TransitionStyle = UBattleSubsystem::ParseTransitionStyle(DevArgStr(Args, 4, TEXT("auto")), Setup.TransitionSubStyle);
+			for (int32 k = 0; k < Keys.Num(); ++k)
+			{
+				const int32 Copies = Keys.Num() == 1 ? Count : 1;
+				for (int32 i = 0; i < Copies; ++i)
+				{
+					FJRPGEncounterCombatant& Enemy = Setup.Enemies.AddDefaulted_GetRef();
+					// O dev menu troca espaço por "_" ("gimard, vera" chega "gimard,_vera"): as keys não começam nem acabam com "_"
+					FString Key = Keys[k].TrimStartAndEnd();
+					while (Key.StartsWith(TEXT("_")))
+					{
+						Key.RightChopInline(1);
+					}
+					Enemy.EnemyKey = FName(*Key);
+					Enemy.Level = Level;
+				}
+			}
+			UWorld* GameWorld = GI->GetWorld();
+			const APlayerController* PC = GameWorld ? GameWorld->GetFirstPlayerController() : nullptr;
+			if (const APawn* PlayerPawn = PC ? PC->GetPawn() : nullptr)
+			{
+				Setup.Location = PlayerPawn->GetActorLocation();
+				Setup.FacingYaw = PlayerPawn->GetActorRotation().Yaw;
+			}
+			// O dev menu fecha antes: a luta assume a tela
+			DispatchJS(TEXT("JRPGDev.close();"));
+			SetStateInternal(EJRPGUIState::HudOnly);
+			const bool bStarted = Battle->BeginBattle(Setup);
+			UE_LOG(LogTemp, Log, TEXT("Dev battle.start %s x%d L%d: %s"), *FString::Join(Keys, TEXT(",")), Count, Level,
+				bStarted ? TEXT("ok") : TEXT("recusada"));
+			return;
+		}
+	}
+	// battle.end [victory|defeat|escape|abort]: encerra a luta (a vitória paga todos os inimigos, como o JRPG.Battle.End)
+	else if (Verb == TEXT("battle.end"))
+	{
+		UBattleSubsystem* Battle = GI ? GI->GetSubsystem<UBattleSubsystem>() : nullptr;
+		if (!Battle || !Battle->IsInBattle())
+		{
+			Out = TEXT("nenhuma luta acontecendo");
+		}
+		else
+		{
+			const FString Word = DevArgStr(Args, 0, TEXT("victory")).ToLower();
+			EJRPGBattleResult Result = EJRPGBattleResult::Victory;
+			if (Word.StartsWith(TEXT("d")))      { Result = EJRPGBattleResult::Defeat; }
+			else if (Word.StartsWith(TEXT("e"))) { Result = EJRPGBattleResult::Escaped; }
+			else if (Word.StartsWith(TEXT("a"))) { Result = EJRPGBattleResult::Aborted; }
+			Battle->EndBattleForDebug(Result, Result == EJRPGBattleResult::Victory);
+			Out = FString::Printf(TEXT("battle.end %s"), *Word);
+		}
+	}
+	// battle.ap [on|off]: o AP de todo herói fica em 100 a cada quadro (sem argumento, alterna)
+	else if (Verb == TEXT("battle.ap"))
+	{
+		UBattleSubsystem* Battle = GI ? GI->GetSubsystem<UBattleSubsystem>() : nullptr;
+		if (!Battle)
+		{
+			Out = TEXT("sem o UBattleSubsystem");
+		}
+		else
+		{
+			const FString Word = DevArgStr(Args, 0).ToLower();
+			const bool bOn = Word.IsEmpty() ? !Battle->IsDebugFullAP() : (Word == TEXT("on") || Word == TEXT("1"));
+			Battle->SetDebugFullAP(bOn);
+			Out = FString::Printf(TEXT("battle.ap %s: AP %s"), bOn ? TEXT("on") : TEXT("off"), bOn ? TEXT("sempre no máximo") : TEXT("normal"));
+		}
+	}
 	// -------------------------------------------------------------- telas
 	else if (Verb.StartsWith(TEXT("screen.")))
 	{
@@ -1082,6 +1338,10 @@ void UWebUISubsystem::SetStateInternal(EJRPGUIState NewState)
 
 	const EJRPGUIState OldState = CurrentState;
 	CurrentState = NewState;
+	if (StateHidesCursor(NewState))
+	{
+		SetUICursorVisible(false);   // o ApplyUIFocus acabou de mostrá-lo
+	}
 	OnUIStateChanged.Broadcast(OldState, NewState);
 }
 
@@ -1199,6 +1459,10 @@ void UWebUISubsystem::HandleUIStateChangedFromJS(const FString& State)
 	else if (State == TEXT("saveload_open"))
 	{
 		NewState = EJRPGUIState::SaveLoadOpen;
+	}
+	else if (State == TEXT("muscledome_open"))
+	{
+		NewState = EJRPGUIState::MuscleDomeOpen;
 	}
 	else
 	{
@@ -1416,7 +1680,7 @@ void UWebUISubsystem::ApplyUIFocus()
 	ClampFrameRateForUI();
 
 	// Configuração do mouse e do foco do input para interagir com a tela HTML
-	PC->bShowMouseCursor = true;
+	ShowPointer(PC, true);
 	FInputModeUIOnly InputMode;
 
 	TSharedPtr<SWidget> BrowserSlateWidget;
@@ -1590,6 +1854,8 @@ const TCHAR* UWebUISubsystem::UIStateToJS(EJRPGUIState State)
 	case EJRPGUIState::SaveLoadOpen:   return TEXT("saveload_open");
 	case EJRPGUIState::ShopOpen:       return TEXT("shop_open");
 	case EJRPGUIState::MainMenuOpen:   return TEXT("main_menu");
+	case EJRPGUIState::BattleOpen:     return TEXT("battle_open");
+	case EJRPGUIState::MuscleDomeOpen: return TEXT("muscledome_open");
 	case EJRPGUIState::HudOnly:
 	default:                           return TEXT("hud_only");
 	}
@@ -1700,7 +1966,7 @@ FString UWebUISubsystem::BuildMenuPartyJS() const
 			*JRPGWebUI::ToJSStringLiteral(M.Key.ToString()),
 			*JRPGWebUI::ToJSStringLiteral(Nome),
 			*JRPGWebUI::ToJSStringLiteral(Retrato),
-			M.Level, M.HP, M.MaxHP, M.MP, M.MaxMP, M.AP);
+			M.Level, M.HP, Party->GetMaxHP(M.Key), M.MP, Party->GetMaxMP(M.Key), M.AP);
 	}
 	Out += TEXT("]");
 	return Out;
@@ -1772,7 +2038,7 @@ FString UWebUISubsystem::BuildPartyPayloadJS() const
 			*JRPGWebUI::ToJSStringLiteral(Nome),
 			*JRPGWebUI::ToJSStringLiteral(Retrato),
 			M.Level,
-			M.HP, M.MaxHP, M.MP, M.MaxMP, M.AP,
+			M.HP, Party->GetMaxHP(M.Key), M.MP, Party->GetMaxMP(M.Key), M.AP,
 			M.ATK, M.UDF, M.LDF, M.SPD, M.INT, M.AGL,
 			M.bActive ? TEXT("true") : TEXT("false"),
 			M.bAvailable ? TEXT("true") : TEXT("false"),
@@ -1802,6 +2068,106 @@ void UWebUISubsystem::OpenItemsScreen()
 
 	SetStateInternal(EJRPGUIState::ItemsOpen);
 	DispatchJS(FString::Printf(TEXT("JRPGItems.open(%s);"), *BuildItemsPayloadJS()));
+}
+
+// ============================================================
+// Menu de comandos da luta
+// ============================================================
+
+bool UWebUISubsystem::OpenBattleUI(bool bShowMenu)
+{
+	if (CurrentState == EJRPGUIState::BattleOpen)
+	{
+		return true;
+	}
+	if (CurrentState != EJRPGUIState::HudOnly)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("WebUISubsystem: OpenBattleUI ignorado — estado atual '%s' não permite abrir o menu da luta."),
+			UIStateToJS(CurrentState));
+		return false;
+	}
+	if (!EnsureShellWidget())
+	{
+		return false;
+	}
+
+	ApplyUIFocus();
+	SetStateInternal(EJRPGUIState::BattleOpen);
+	// O JS revalida via UIState.canOpen (defesa em profundidade); a view chega em seguida, por UpdateBattleUI
+	DispatchJS(bShowMenu ? TEXT("JRPGBattle.open();") : TEXT("JRPGBattle.open({hidden:true});"));
+	return true;
+}
+
+void UWebUISubsystem::UpdateBattleUI(const FString& ViewJS)
+{
+	if (CurrentState != EJRPGUIState::BattleOpen)
+	{
+		return;
+	}
+	// A view é um objeto literal montado no C++ (os textos já passaram por ToJSStringLiteral)
+	DispatchJS(FString::Printf(TEXT("JRPGBattle.render(%s);"), *ViewJS));
+}
+
+void UWebUISubsystem::CloseBattleUI()
+{
+	if (CurrentState != EJRPGUIState::BattleOpen)
+	{
+		return;
+	}
+	// O C++ fecha na hora (a rodada vai tocar): o JS só esconde a seção e não chama closemenu de volta
+	DispatchJS(TEXT("JRPGBattle.close();"));
+	HandleCloseRequestFromJS();
+}
+
+bool UWebUISubsystem::CallMuscleDome(const FString& JSCall)
+{
+	if (JSCall.IsEmpty())
+	{
+		return false;
+	}
+	if (CurrentState != EJRPGUIState::MuscleDomeOpen)
+	{
+		if (CurrentState != EJRPGUIState::HudOnly)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("WebUISubsystem: Muscle Dome '%s' ignorado — estado atual '%s' não permite abrir."),
+				*JSCall, UIStateToJS(CurrentState));
+			return false;
+		}
+		if (!EnsureShellWidget())
+		{
+			return false;
+		}
+		// A seção se abre sozinha no JS (ensureOpen) com a primeira tela que chega
+		ApplyUIFocus();
+		SetStateInternal(EJRPGUIState::MuscleDomeOpen);
+	}
+	DispatchJS(FString::Printf(TEXT("if (window.JRPGMuscleDome) { JRPGMuscleDome.%s; }"), *JSCall));
+	return true;
+}
+
+void UWebUISubsystem::HandleMuscleDomeFromJS(const FString& Action, const FString& A, const FString& B)
+{
+	// Sem filtro de estado aqui: o 'round_done' chega depois do closemenu (já em hud_only). Quem confere a fase é o ator.
+	OnMuscleDomeAction.Broadcast(Action, A, B);
+}
+
+void UWebUISubsystem::CallBattleHUD(const FString& JSCall)
+{
+	if (JSCall.IsEmpty() || !EnsureShellWidget())
+	{
+		return;
+	}
+	DispatchJS(FString::Printf(TEXT("if (window.JRPGBattleHUD) { JRPGBattleHUD.%s; }"), *JSCall));
+}
+
+void UWebUISubsystem::HandleBattleInputFromJS(const FString& Action, int32 A, int32 B)
+{
+	if (CurrentState != EJRPGUIState::BattleOpen)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("WebUISubsystem: onbattleinput('%s') ignorado — o menu da luta não está aberto."), *Action);
+		return;
+	}
+	OnBattleUIInput.Broadcast(Action, A, B);
 }
 
 void UWebUISubsystem::HandleItemDiscard(FName ItemID, int32 Quantity)
@@ -1870,7 +2236,7 @@ FString UWebUISubsystem::BuildItemsPayloadJS() const
 		Lista += FString::Printf(
 			TEXT("{id:%s,name:%s,cat:%s,qty:%d,ord:%d,price:%d,desc:%s,")
 			TEXT("healhp:%d,healmp:%d,healap:%s,cure:%s,revive:%s,all:%s,")
-			TEXT("atk:%d,udf:%d,ldf:%d,")
+			TEXT("atk:%d,udf:%d,ldf:%d,spd:%d,int:%d,agl:%d,maxhp:%d,maxmp:%d,")
 			TEXT("effect:%s,effectvalue:%d,status:%s,element:%s,art:%s,summon:%s,")
 			TEXT("key:%s,candiscard:%s}"),
 			*JRPGWebUI::ToJSStringLiteral(Slot.ItemID.ToString()),
@@ -1885,12 +2251,13 @@ FString UWebUISubsystem::BuildItemsPayloadJS() const
 			Item.bCureStatus ? TEXT("true") : TEXT("false"),
 			Item.bRevive     ? TEXT("true") : TEXT("false"),
 			Item.bTargetAll  ? TEXT("true") : TEXT("false"),
-			Item.AttackBonus, Item.UDF, Item.LDF,
+			Item.AttackBonus, Item.UDF, Item.LDF, Item.SPD, Item.INT, Item.AGL, Item.MaxHP, Item.MaxMP,
 			*JRPGWebUI::ToJSStringLiteral(Item.EffectClass),
 			Item.EffectValue,
 			*JRPGWebUI::ToJSStringLiteral(Item.StatusType),
 			*JRPGWebUI::ToJSStringLiteral(Item.ElementType),
-			*JRPGWebUI::OptionalNameToJS(Item.TeachesArt),
+			// O nome da Art (DT_Arts), não a key: "Tornado Flame (Hyper)", não "vahn_tornado_flame_hyper"
+			*JRPGWebUI::ToJSStringLiteral(UArtsSubsystem::GetArtDisplayName(Item.TeachesArt).ToString()),
 			*JRPGWebUI::OptionalNameToJS(Item.Summons),
 			(Item.Category == EItemCategory::Key) ? TEXT("true") : TEXT("false"),
 			Inv->CanDiscardItem(Slot.ItemID) ? TEXT("true") : TEXT("false"));
@@ -1945,7 +2312,7 @@ FString UWebUISubsystem::BuildShopPayloadJS() const
 			// SVG e montar a barra de filtros.
 			Out += FString::Printf(
 				TEXT("{id:%s,name:%s,desc:%s,stats:%s,cat:%s,price:%d,featured:%s,owned:%d,")
-				TEXT("atk:%d,udf:%d,ldf:%d,best:%s,others:%s}"),
+				TEXT("atk:%d,udf:%d,ldf:%d,spd:%d,int:%d,agl:%d,maxhp:%d,maxmp:%d,best:%s,others:%s}"),
 				*JRPGWebUI::ToJSStringLiteral(E.ItemID.ToString()),
 				*JRPGWebUI::ToJSStringLiteral(E.DisplayName.ToString()),
 				*JRPGWebUI::ToJSStringLiteral(E.Description.ToString()),
@@ -1954,7 +2321,7 @@ FString UWebUISubsystem::BuildShopPayloadJS() const
 				E.Price,
 				E.bFeatured ? TEXT("true") : TEXT("false"),
 				E.OwnedQuantity,
-				E.AttackBonus, E.UDF, E.LDF,
+				E.AttackBonus, E.UDF, E.LDF, E.SPD, E.INT, E.AGL, E.MaxHP, E.MaxMP,
 				*JRPGWebUI::ToJSStringLiteral(E.EquipBest),
 				*OthersLiteral);
 		}
@@ -2094,6 +2461,20 @@ void UWebUISubsystem::ExecuteJS(const FString& JSCode)
 	{
 		UE_LOG(LogTemp, Warning, TEXT("WebUISubsystem: Tentativa de executar JavaScript, mas a UI não está aberta: %s"), *JSCode);
 	}
+}
+
+void UWebUISubsystem::SetUIOnWorldSurface(bool bOnSurface)
+{
+	if (UJRPGWebBrowser* Browser = WebContainerWidget ? WebContainerWidget->GetWebBrowser() : nullptr)
+	{
+		Browser->SetDrawOnScreen(!bOnSurface);
+	}
+}
+
+UTexture2D* UWebUISubsystem::GetUITexture() const
+{
+	const UJRPGWebBrowser* Browser = WebContainerWidget ? WebContainerWidget->GetWebBrowser() : nullptr;
+	return Browser ? Browser->RenderTargetTexture : nullptr;
 }
 
 FUltralightRenderThread* UWebUISubsystem::GetRenderThread() const

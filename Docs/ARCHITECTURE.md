@@ -1,6 +1,6 @@
 # Architecture
 
-**JRPGFramework — Legend of Legaia Remake | Unreal Engine 5.8 | C++ | LIX Studios**
+**JRPGFramework — Legend of Legaia Remake | Unreal Engine 5.9 | C++ | LIX Studios**
 
 A modular plugin implementing the systems of a Legend of Legaia–style JRPG. The plugin is
 independent of the game project: it defines structs, subsystems and the UI, but references no
@@ -46,8 +46,12 @@ GI_Main (BP, inherits UJRPGGameInstance)
  │                            stats, HP/MP/AP. Owns the RECORD
  ├── UStatusSubsystem      ← equipment, conditions, Ra-Seru, affinity, EFFECTIVE stats.
  │                            Owns the RULES — writes into the Party's record
- ├── UArtsSubsystem    🟡  ← stub
- └── UBattleSubsystem  🟡  ← stub
+ ├── UArtsSubsystem        ← the Arts each hero knows (writes LearnedArts in the Party record);
+ │                            preview / commit out of battle. The rules: UJRPGArtsRules
+ └── UBattleSubsystem  🟡  ← TryStartEncounter (the field enemies' door into a fight); basic combat
+                              (Phase 5, written - to build and test): the snapshot, the fixed-step clock, commands in /
+                              events out, write-back and rewards at EndBattle. The rules: FJRPGBattleResolver +
+                              UBattleFormulas
 ```
 
 ## Data flows
@@ -66,7 +70,7 @@ for Blueprints.
 (WorldState); the shop UI talks to it through WebUISubsystem/Bridge.
 
 **Party vs Status.** One record, two owners. Party stores it; Status writes `Equipment`,
-`Conditions` and `SeruLevel` through `FindMemberForWrite()`. See
+`Conditions` and `RaSeruLevel` through `FindMemberForWrite()`. See
 [`Guides/STATUS.md`](Guides/STATUS.md).
 
 ---
@@ -95,8 +99,10 @@ problem someone already paid for.
    `ExecuteOnGameThread`.
 5. Thread/Renderer/View are process singletons — do not stop and recreate them between PIE
    sessions.
-6. KeyedMutex protocol: UL acquires(0) → draws → releases(1); UE acquires(1) → blits →
-   releases(0). Never acquire or release without drawing.
+6. KeyedMutex protocol: UL draws into its private render target, then acquires(0) without
+   waiting → copies the frame into the shared texture → releases(1); UE acquires(1) → blits →
+   releases(0). Never acquire or release without a new frame, and never make the drawing wait
+   for UE.
 
 ### Shell / JS
 
@@ -149,7 +155,10 @@ problem someone already paid for.
 27. Stat growth **does not land on `MaxValue`** at L99, and that is correct — see
     [`Reference/PROGRESSION.md`](Reference/PROGRESSION.md).
 28. New `EJRPGDifficulty` values ALWAYS go at the end of the enum (serialized in BP and in the
-    save).
+    save). So the value is not the order of difficulty — Easy is the last value: compare with
+    `JRPGDifficulty::Rank` (the growth gate with `GrowthRank`, where Easy counts as Normal, so a
+    `DT_StatGrowth` imported before Easy existed still lets the heroes grow), and the UI lists
+    them in its own order (`enumValues` in the options screen) and sends the value.
 29. Difficulty does not touch Vahn's, Noa's or Gala's stats — only enemies and rewards. The
     **only** exception is `FStatGrowthRow`'s `MinDifficulty`, which unlocks growth for someone
     who does not level up in the original (Terra). Any further exception must go through that
@@ -200,9 +209,11 @@ problem someone already paid for.
     array of its own: it writes into `FJRPGPartyMember` through `FindMemberForWrite()`.
     Splitting the data would create two lists in the save to keep in sync, and one day they
     diverge.
-41. **Only `UStatusSubsystem` writes `Equipment`, `Conditions` and `SeruLevel`.** The fields
+41. **Only `UStatusSubsystem` writes `Equipment`, `Conditions` and `RaSeruLevel`.** The fields
     live in Party because there is a single save, but the rule belongs to Status. Writing them
-    directly bypasses `CanEquip` validation and the delegate the UI listens to.
+    directly bypasses `CanEquip` validation and the delegate the UI listens to. The same goes for
+    `LearnedArts` and **`UArtsSubsystem::LearnArt`** (it refuses another hero's Art or a `Part`,
+    and fires `OnArtLearned` once).
 42. **Every Status write calls `NotifyMemberChanged()`.** That is what fires `OnPartyChanged`;
     without it the UI does not redraw and the player sees a stale value.
 43. **The stat cap is always the LAST step of the calculation.** Adding the percentage after
@@ -229,6 +240,50 @@ problem someone already paid for.
     When the generator lacks the data, the right answer is to leave it blank and map it by
     hand.
 
+### PS1 assets (`Extras/ps1_glb_to_fbx.py`)
+
+Each of these cost a round trip with Gimard. The full walkthrough is
+[`Guides/PS1_ASSETS.md`](Guides/PS1_ASSETS.md).
+
+48. **Nothing extracted from the disc enters the repository** — not `extracted/`, the
+    `.glb`/`.fbx`/`.png` exports, nor the imported assets. They are Sony-derived. The
+    repository carries the scripts, the docs and the data *tables*.
+49. **No scale on the armature node, ever.** Unreal applies it to the mesh and NOT to the
+    clips. The FBX `global_scale` lands there (clips came out hundreds of times bigger than
+    the mesh), and so does the ×100 a Blender scene in metres gets (clips so small the mesh
+    vanished). The converter works in a **centimetre** scene and bakes the scale into the data.
+50. **The armature has an identity transform.** The glTF root node is rotated 180° about X;
+    left on the armature, Unreal flipped the mesh and not the clips — upside-down animations.
+51. **Weld through FBX, not glTF.** The RE exporters write one vertex per triangle corner; a
+    `.glb` cannot keep a welded vertex across a UV seam and Unreal's glTF importer never
+    welds, so the fix only survives in FBX.
+52. **Loop clips must close.** The disc's cycles end one step before frame 0 (the original
+    wraps by itself); as an Unreal clip that is a jump on every loop. The converter appends
+    the first frame after the last for Idle/Walk/Move — never for attacks or reactions.
+
+### Version rules
+
+53. **`DT_Enemies` holds the raw disc record; what a version does with it is code.** The
+    record is byte-identical on every disc; the USA executable boosts the stats when a fight
+    loads and pays EXP × 3/4 and halves the Gold twice, the Japanese and European ones do
+    neither. Those rules live in `UJRPGBattleRules`, picked by `EJRPGRuleset`, which comes from
+    the difficulty (`FDifficultyScaling::Ruleset`: Easy = Japan, the rest USA;
+    `UCoreSubsystem::GetRuleset`) — never pre-multiplied into a table, because a number with
+    one version baked in cannot serve the other, nor be turned back into the record exactly
+    (the shifts truncate per enemy). The table held the American scripted-fight numbers until
+    2026-11-04, and `AwardBattleXP` would have cut the EXP by 3/4 a second time.
+
+### Arts
+
+54. **Arts are recognised from `DT_Arts.Command` alone, with the original's overlapping
+    tokenizer — never a consuming longest match, never a table in C++.** A matched Art turns only
+    its last button into the starter, so one button can belong to two Arts (Tri-Somersault's seven
+    buttons are Somersault, Cyclone, Somersault). A Super's own Arts are what its `Command`
+    tokenizes to, not its `Sequence` (the replacement drops the last Art for the finisher).
+    `UJRPGArtsValidator` / `Extras/arts_rules.py` check every disc Super against the original's
+    chain — that is how Hyper Elbow's walkthrough command (Arms, Ra-Seru, High; the disc says
+    `← → ←`) was caught. A new Art is a row; if it needs code, the base is wrong.
+
 ---
 
 ## Data
@@ -245,8 +300,14 @@ content across once and remain for reference.
 | `Data/DT_LevelCurve.csv` | 98 | `FLevelCurveRow` (reference — runtime uses the formula) |
 | `Data/DT_StatGrowth.csv` | 32 | `FStatGrowthRow` (3 from the disc + Terra, designed) |
 | `Data/DT_GrowthCurve.csv` | 98 | `FGrowthCurveRow` (extracted from the disc) |
-| `Data/DT_Difficulty.csv` | 3 | `FDifficultyScaling` |
+| `Data/DT_Difficulty.csv` | 4 | `FDifficultyScaling` (Easy = Japanese rules) |
 | `Data/DT_CameraPresets.csv` | 13 | `FCameraPresetRow` (import as `DT_Camera`) |
+| `Data/DT_Enemies.csv` | 179 | `FJRPGEnemyData` (the disc's monster archive, raw; names and keys from enemies.toml) |
+| `Data/DT_EnemyActions.csv` | 1753 | `FJRPGEnemyActionData` (one row per monster clip: power bytes, hit frames, AGL cost, rate) |
+| `Data/DT_RaSeruTiers.csv` | 3 | `FJRPGRaSeruTierData` (the Ra-Seru's ATK per tier, one row per hero) |
+| `Data/DT_WeaponCosts.csv` | 18 | `FJRPGWeaponCostData` (the Arms button's cost per hero and weapon, when it is not 30) |
+| `Data/DT_HeroSwings.csv` | 114 | `FJRPGHeroSwingData` (the plain swing of each button per hero and equipped item: power byte(s), hit beat(s), rate, cost) |
+| `Data/DT_HeroReactions.csv` | 4 | `FJRPGHeroReactionData` (how long each hero's reactions last, in logic frames: flinch, block, knockdown, get-up, dying; read from the battle files) |
 
 `Data/_backup/` holds the copies LegaiaStudio makes on every save.
 
@@ -258,5 +319,11 @@ content across once and remain for reference.
 | `Extras/build_webui.py` | Generates `shell.html` from `src/` |
 | `Extras/build_plugin.py` | Packages the plugin |
 | `Extras/extract_growth_from_disc.py` | Reads `SCUS_942.54` → `DT_StatGrowth` + `DT_GrowthCurve` |
-| `Extras/generate_*.py` | TOML → CSV importers (one-way) |
+| `Extras/ps1_glb_to_fbx.py` | Runs in headless Blender: a PS1 battle model `.glb` (monster or party) → rigged FBX for Unreal. See [`Guides/PS1_ASSETS.md`](Guides/PS1_ASSETS.md) |
+| `Extras/generate_*.py` | TOML → CSV importers (one-way) — except `generate_enemies_csv.py`, which keeps manual columns and rows |
+| `Extras/generate_enemy_actions_csv.py`, `generate_hero_battle_csv.py`, `monster_block.py` | Disc → CSV (the monsters' action entries, the Ra-Seru tiers and the weapon costs), through the RE's `asset.exe`; `monster_block.py` reads a decoded monster block. See [`Guides/ENEMIES.md`](Guides/ENEMIES.md) |
+| `Extras/generate_art_camera_csv.py` | Disc → `DT_ArtCamera.csv` (the 20 rows of the per-Art camera table, PROT 0898), read straight from `extracted/PROT`. See [`Guides/BATTLE_STAGE.md`](Guides/BATTLE_STAGE.md) |
+| `Extras/ps1_battle_voices.py` + `ue_import_battle_voices.py` | Disc → the battle voices outside the clips (Arts shout, starter fanfare, block grunt) as WAVs outside the repo, plus `DT_BattleVoices.csv` / `DT_ArtVoices.csv` (numbers and asset paths only). See [`Guides/AUDIO.md`](Guides/AUDIO.md#4-battle-voices-and-battle-music) |
+| `Extras/ps1_battle_music.py` + `ue_import_battle_music.py` | Disc → the 9 battle-bank tracks the fights use as Intro + Loop WAVs (outside the repo), rendered by the RE engine, plus `DT_BattleMusic.csv`. See [`Guides/AUDIO.md`](Guides/AUDIO.md#battle-music) |
+| `Extras/legaia_toml.py` | What the generators share: `tomllib` (Python 3.11+) + the Unreal CSV helpers |
 | `Extras/download_fonts.py` | Verifies/downloads the WebUI's local fonts |

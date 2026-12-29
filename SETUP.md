@@ -13,13 +13,16 @@ source repository. The SDK is free and takes two minutes to download.
 
 | Item | Version |
 |---|---|
-| Unreal Engine | **5.8.1** |
-| Visual Studio | **VS 18** with MSVC **14.51** or newer |
-| Python | 3.10+ (stdlib only, no `pip install`) |
+| Unreal Engine | **5.9.0** |
+| Visual Studio | **VS 2026** (18) with the MSVC **14.50** toolset (UE 5.9 **bans** 14.51) |
+| Python | 3.10+ (stdlib only, no `pip install`); 3.11+ for `generate_enemies_csv.py` (`tomllib`) |
 
-> **Watch the compiler:** the MSVC 14.36 that ships with Visual Studio 2022 is **below UE
-> 5.8's minimum** and the build fails. Check under *Visual Studio Installer → Modify →
-> Individual components* that toolset 14.51 is installed.
+> **Watch the compiler:** UE 5.9 *prefers* 14.50 (VS 2026) or 14.44 (VS 2022 17.14). It **bans**
+> 14.51, whose optimizer generates code that corrupts memory, along with 14.39 to 14.43 and the
+> first builds of 14.50 (before 14.50.35723) and 14.44 (before 14.44.35211). The minimum is 14.38.
+> The full list is in `Engine/Config/Windows/Windows_SDK.json`.
+> Under *Visual Studio Installer → Modify → Individual components*, install the **MSVC v14.50**
+> build tools; they sit beside newer ones and UBT picks the preferred one by itself.
 
 ---
 
@@ -82,16 +85,15 @@ python Extras/download_fonts.py
 python Extras/build_plugin.py
 ```
 
-The script runs `RunUAT BuildPlugin` with the `-Rocket` flag (without it UE 5.8's UBT crashes
-with `ArgumentNullException`), isolates the source into a sibling working folder, and copies
-the result into the destination project's `Plugins/` folder.
+The script isolates the source into a sibling working folder, runs `RunUAT BuildPlugin` on it, and
+copies the result into the destination project's `Plugins/` folder.
 
 Two paths at the top of the script come from the original machine and will likely need
 adjusting in your clone:
 
 ```python
-ENGINE_DIR          = r"D:\JOGOS\UE_5.8"
-PROJECT_PLUGINS_DIR = r"D:\JOGOS\PROJETOS UNREAL\5.8\Legaia\Plugins\JRPGFramework"
+ENGINE_DIR          = r"D:\JOGOS\UE_5.9"
+PROJECT_PLUGINS_DIR = r"D:\JOGOS\PROJETOS UNREAL\5.9\Legaia\Plugins\JRPGFramework"
 ```
 
 Details and the equivalent manual command are in
@@ -101,7 +103,7 @@ Details and the equivalent manual command are in
 
 ## 5. Wire it into a project
 
-1. Copy the packaged plugin into your UE 5.8 project's `Plugins/JRPGFramework`.
+1. Copy the packaged plugin into your UE 5.9 project's `Plugins/JRPGFramework`.
 2. Make the project's GameInstance inherit from `UJRPGGameInstance` — the 12 subsystems
    register themselves.
 3. Import the CSVs from `Docs/Data/` as DataTables under `/Game/Data/`, keeping the file name

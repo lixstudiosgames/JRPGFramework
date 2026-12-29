@@ -147,9 +147,19 @@ window.JRPGOptions = (function () {
                     title: 'Game Settings',
                     rows: [
                         {
-                            id: 'difficulty', type: 'cycler', label: 'Difficulty', index: 0,
-                            values: ['Normal', 'Hard', 'Juggernaut'],
-                            desc: 'Normal segue o balanceamento do jogo original. Hard e Juggernaut deixam os INIMIGOS mais fortes (1.5x e 2.5x em HP, ataque e defesa) e dão um pouco mais de XP e gold. Seus personagens crescem igual em qualquer dificuldade.'
+                            // Ordem da tela (fácil → difícil). enumValues é o VALOR de
+                            // EJRPGDifficulty de cada posição: Easy entrou por último no enum.
+                            id: 'difficulty', type: 'cycler', label: 'Difficulty', index: 1,
+                            values: ['Easy', 'Normal', 'Hard', 'Juggernaut'],
+                            enumValues: [3, 0, 1, 2],
+                            desc: 'Easy plays by the Japanese original\'s rules: enemies without the American version\'s boost, full EXP and more Gold. Normal is the American original. Hard and Juggernaut make the ENEMIES tougher (more HP, attack and defense) and give a little more EXP and Gold. Your characters grow the same on every difficulty.'
+                        },
+                        {
+                            // A opção do original: não é distância, é o quanto as tomadas da ação se mexem. Vai a posição
+                            // (0 Close, 1 Normal, 2 Far = EJRPGBattleCameraOption)
+                            id: 'battlecamera', type: 'cycler', label: 'Battle Camera', index: 1,
+                            values: ['Close', 'Normal', 'Far'],
+                            desc: 'How much the camera moves during attacks. Normal is the original\'s default: it follows each action and gives the Arts their own shots. Close also moves in on the blows and follows a defeated enemy as it falls. Far keeps the camera calm: no slow turn and no special shots for the Arts.'
                         },
                         {
                             id: 'language', type: 'cycler', label: 'Language', index: 0,
@@ -501,15 +511,27 @@ window.JRPGOptions = (function () {
 
         playSound('Next');
 
-        // A dificuldade é a primeira opção que aplica de verdade: o índice
-        // casa com EJRPGDifficulty (0 Normal, 1 Hard, 2 Juggernaut).
+        // A dificuldade é a primeira opção que aplica de verdade. Vai o VALOR de
+        // EJRPGDifficulty (0 Normal, 1 Hard, 2 Juggernaut, 3 Easy), não a posição na tela.
         if (def.id === 'difficulty') {
             const bridge = getBridge();
             if (bridge && typeof bridge.onsetdifficulty === 'function') {
-                bridge.onsetdifficulty(def.index);
+                bridge.onsetdifficulty(def.enumValues[def.index]);
                 log(`Options: dificuldade = ${def.values[def.index]}.`);
             } else {
                 log(`Options: dificuldade = ${def.values[def.index]} (ponte offline).`);
+            }
+            return;
+        }
+
+        // A câmera da luta: vai a posição (= EJRPGBattleCameraOption)
+        if (def.id === 'battlecamera') {
+            const bridge = getBridge();
+            if (bridge && typeof bridge.onsetbattlecamera === 'function') {
+                bridge.onsetbattlecamera(def.index);
+                log(`Options: battle camera = ${def.values[def.index]}.`);
+            } else {
+                log(`Options: battle camera = ${def.values[def.index]} (ponte offline).`);
             }
             return;
         }
@@ -688,13 +710,28 @@ window.JRPGOptions = (function () {
 
         /**
          * C++: sincroniza a dificuldade mostrada com a do CoreSubsystem.
-         * Chamado no OpenOptions, antes de a tela aparecer.
+         * Chamado no OpenOptions, antes de a tela aparecer. Recebe o VALOR de
+         * EJRPGDifficulty; um valor desconhecido mostra Normal.
          */
-        setDifficulty(index) {
+        setDifficulty(value) {
             const def = findRowDef('difficulty');
             if (!def) return;
-            def.index = Math.max(0, Math.min(def.values.length - 1, index | 0));
+            const pos = def.enumValues.indexOf(value | 0);
+            def.index = pos >= 0 ? pos : def.enumValues.indexOf(0);
 
+            const entry = findRowEntry(def);
+            if (entry) {
+                const valueEl = entry.el.querySelector('.opt-value');
+                if (valueEl) valueEl.textContent = def.values[def.index];
+            }
+        },
+
+        /** C++: sincroniza a opção Battle Camera mostrada (0 Close, 1 Normal, 2 Far). Chamado no OpenOptions. */
+        setBattleCamera(value) {
+            const def = findRowDef('battlecamera');
+            if (!def) return;
+            const v = value | 0;
+            def.index = v >= 0 && v < def.values.length ? v : 1;
             const entry = findRowEntry(def);
             if (entry) {
                 const valueEl = entry.el.querySelector('.opt-value');

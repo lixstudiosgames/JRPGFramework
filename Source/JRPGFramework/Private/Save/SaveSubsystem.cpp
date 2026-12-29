@@ -115,9 +115,9 @@ bool USaveSubsystem::SaveGame(int32 SlotIndex)
 			D.CharacterID = M.Key;
 			D.Level = M.Level;
 			D.HP = M.HP;
-			D.MaxHP = M.MaxHP;
+			D.MaxHP = Party->GetMaxHP(M.Key);
 			D.MP = M.MP;
-			D.MaxMP = M.MaxMP;
+			D.MaxMP = Party->GetMaxMP(M.Key);
 			D.AP = M.AP;
 			D.MaxAP = 100;
 			Save->PartyDisplay.Add(D);

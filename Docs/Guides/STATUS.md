@@ -25,7 +25,7 @@ That is exactly the split between the two subsystems:
 | Roster, level, XP | ✅ | — |
 | **Base** stats | ✅ | reads |
 | `Equipment` / `Conditions` fields | stores | **writes** |
-| `SeruLevel` | stores | **writes** |
+| `RaSeruLevel` | stores | **writes** |
 | **Effective** stats | — | ✅ computes |
 | Equip / unequip | — | ✅ |
 | Conditions, elemental affinity | — | ✅ |
@@ -36,30 +36,36 @@ That is exactly the split between the two subsystems:
 lists to keep in sync — and one day they would diverge.
 
 > Rule of thumb: **ask Status, save Party.** Nothing other than `UStatusSubsystem` should
-> write to `Equipment`, `Conditions` or `SeruLevel`.
+> write to `Equipment`, `Conditions` or `RaSeruLevel`.
 
 ---
 
 ## Equipment
 
-Five slots, one per `EJRPGEquipSlot`. The record's `Equipment` array always has
-`EJRPGEquipSlot::MAX` entries; `NAME_None` means empty.
+Seven slots, one per `EJRPGEquipSlot`. The record's `Equipment` array always has
+`EJRPGEquipSlot::MAX` entries; `NAME_None` means empty. A save from before the accessory slots
+(v4, 5 entries) still loads: the array is completed on the next write.
 
 | Slot | Comes from `DT_Items` | Contributes |
 |---|---|---|
 | `Weapon` | `Category = Weapon` | `AttackBonus` → ATK |
 | `Armor` | `Category = Armor`, `ArmorSlot = Armor` | `UDF` / `LDF` |
-| `Helmet` | `Category = Armor`, `ArmorSlot = Helmet` | `UDF` / `LDF` |
-| `Shoes` | `Category = Armor`, `ArmorSlot = Shoes` | `UDF` / `LDF` |
-| `Accessory` | `Category = Accessory` | `EffectClass` / `EffectValue` (percentage) |
+| `Helmet` | `Category = Armor`, `ArmorSlot = Helmet` | `UDF` / `INT` |
+| `Shoes` | `Category = Armor`, `ArmorSlot = Shoes` | `AttackBonus` (kicks) / `LDF` / `SPD` |
+| `Accessory`, `Accessory2`, `Accessory3` | `Category = Accessory` (any of the three) | `EffectClass` / `EffectValue` (percentage) |
+
+What each slot looks like in battle is in [BATTLE_STAGE.md](BATTLE_STAGE.md) › Equipment on the
+model.
 
 ### API
 
 | Function | Behavior |
 |---|---|
-| `GetSlotForItem(ItemID, OutSlot)` | Which slot the item goes into. `false` if not equippable |
+| `GetSlotForItem(ItemID, OutSlot)` | Which slot the item goes into (`Accessory` for any accessory). `false` if not equippable |
+| `IsAccessorySlot(Slot)` | `Accessory`, `Accessory2` or `Accessory3` |
 | `CanEquip(Key, ItemID)` | Whether this character may use this item |
-| `EquipItem(Key, ItemID)` | Removes the item from the inventory, fills the slot, **returns whatever was there to the inventory** |
+| `EquipItem(Key, ItemID)` | Removes the item from the inventory, fills the slot, **returns whatever was there to the inventory**. An accessory takes the first empty accessory slot (all full: the first) |
+| `EquipItemInSlot(Key, ItemID, Slot)` | Same, into a chosen slot — the equip screen picking one of the three accessory slots. The slot must take the item |
 | `UnequipItem(Key, Slot)` | Returns it to the inventory and empties the slot |
 | `GetEquipped(Key, Slot)` | What is in the slot |
 
@@ -79,8 +85,8 @@ comparison **tolerates plurals** — the two tables do not speak the same langua
 (`WeaponType` is `"Sword"`, `WeaponClasses` came out of the extractor as `"Swords"`), and
 normalizing in code was cheaper than rewriting the extraction.
 
-**Armor** — only its `EquipCharacter`. Empty **or the literal `"None"`** means anyone: the
-extractor wrote `None` where there was no owner (the `war_god_plate` case).
+**Armor** — only its `EquipCharacter`. Empty **or the literal `"None"`** means anyone. Every
+armor in `DT_Items` names its wearer.
 
 **Accessory** — anyone in the roster.
 
@@ -109,14 +115,22 @@ effective = ( base + flat equipment bonus + Ra-Seru bonus )
             clamped by the cap
 ```
 
+The flat bonus is the item's stat columns, and any piece can fill any of the eight: `AttackBonus` (ATK),
+`UDF`, `LDF`, `SPD`, `INT`, `AGL`, `MaxHP`, `MaxMP` (`FItemData::GetStatBonus`). The record's `MaxHP` / `MaxMP`
+are the base; the maximum in play is `UPartySubsystem::GetMaxHP` / `GetMaxMP` (healing, battle, menus, save card).
+Taking a piece off brings the current HP / MP down to the new maximum.
+
+> In the original the helmet's INT is only shown in the menu: the battle loader folds UDF, LDF and SPD, never INT.
+> Here the battle snapshot takes the effective INT; no battle rule reads it yet.
+
 The percentage comes **last, over the total** — which is what makes a +20% ring worth more
 the better your equipment is. A level 99 Vahn with the Ra-Seru kit and the Power Ring:
 
 | | base | effective |
 |---|---|---|
-| ATK | 200 | **357** |
-| UDF | 180 | **411** |
-| LDF | 175 | **403** |
+| ATK | 200 | **460** |
+| UDF | 180 | **325** |
+| LDF | 175 | **319** |
 
 The accessory `EffectClass` values that touch a stat are just these nine: `hp_max_pct`,
 `mp_max_pct`, `attack_pct`, `udf_pct`, `ldf_pct`, `speed_pct`, `agility_pct`,
@@ -143,6 +157,9 @@ value. `InventorySubsystem` calls it when a `PermanentStat` item is used. The ei
 | Wisdom Water | `intelligence` | +4 |
 | Miracle Water / Honey | `all_stats` | +4 |
 
+A Water can also use the item's stat columns instead of (or together with) the `EffectClass`: `SPD = 4` and `INT = 2`
+on one `PermanentStat` item raise both for good (`ApplyPermanentItem`). `udf`, `ldf` and `agility` are classes too.
+
 `all_stats` means the **five combat stats** (ATK, UDF, LDF, SPD, INT). AGL is deliberately
 excluded — it comes from Art blocks, see the AGL cap rule in
 [`../Reference/PROGRESSION.md`](../Reference/PROGRESSION.md). HP and MP have their own Waters.
@@ -167,11 +184,22 @@ the UI redraws.
 
 | Function | Behavior |
 |---|---|
-| `GetSeruLevel(Key)` | 1..9 |
-| `RaiseSeruLevel(Key, N)` | Raises it, clamped to `SeruMaxLevel` (9, as in the original) |
-| `GetSeruBonus(Key, Stat)` | What that level **grants** in stats |
+| `GetRaSeruLevel(Key)` | 0..10 — **0 = the hero does not have the Ra-Seru yet** (the start of the game) |
+| `HasRaSeru(Key)` | `GetRaSeruLevel > 0` |
+| `SetRaSeruLevel(Key, N)` | Sets it (0 takes it away, 1 = the story gives it), clamped to `RaSeruMaxLevel` |
+| `RaiseRaSeruLevel(Key, N)` | Raises it, clamped to `RaSeruMaxLevel`; from 0, raising is receiving it |
+| `GetRaSeruBonus(Key, Stat)` | What that level **grants** in stats |
 
-> **`GetSeruBonus` does not come from the disc.** In the original, Seru level feeds magic
+`RaSeruMaxLevel` is **10 for the three**. The original stops at Meta 9, Terra 8, Ozma 7; the remake goes to 10, ready to be
+expanded. Above a hero's original top, the fight repeats his last tier (the arm piece, the swing and the tier's ATK).
+
+Named `RaSeru*` (it was `Seru*`) so it is not mixed up with the Serus of the magic (Phase 8). In a fight
+the level picks the arm piece (`<Hero>_RaSeru_Lv<N>`, the arm grows with it; 0 = the `Default` arm), the
+tier's ATK (`DT_RaSeruTiers`, 0 without it), the Ra-Seru button's swing (`seru_N`, the `default` row
+without it), the hero's element (none without it) and whether Hyper and Miracle Arts unlock. The
+attack screen calls that arm `Ra-Seru` only with it, otherwise by its side (`Left` / `Right`).
+
+> **`GetRaSeruBonus` does not come from the disc.** In the original, Seru level feeds magic
 > power (`FUN_801dd864`), not the character's stats. Today's bonus — **+2% INT per level
 > above the first, and nothing on the other seven** — is our decision, kept small and in
 > **one place** so it is easy to change or remove.

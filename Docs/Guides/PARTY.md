@@ -44,6 +44,15 @@ Formation   the subset that fights (1 to MaxActiveMembers)
 | `GetRoster()` / `GetMember(Key, Out)` | Everyone / one |
 | `MaxActiveMembers` / `SetMaxActiveMembers(N)` | 3 matches the original. The party is **not fixed** — you can open more slots |
 
+### Field leader
+
+| Function | Behavior |
+|---|---|
+| `SetFieldLeader(Key)` | Who the player controls in the field (the R3 switch), so the next map starts with them. **Memory only**: not saved, and `LoadPartyState` / `ResetParty` clear it |
+| `GetFieldLeader()` | The stored one if still in the formation, otherwise the first of the formation |
+
+The party walking on the map is in [PLAYER.md](PLAYER.md#party-in-the-field).
+
 ### XP and levels
 
 | Function | Behavior |
@@ -67,9 +76,15 @@ Formation   the subset that fights (1 to MaxActiveMembers)
 Faithful to the original (`FUN_8004E568`):
 
 ```
-total    = sum of enemy XP × 3/4
-per head = total / (how many are ALIVE in the formation)
+total    = sum of the enemies' raw EXP (DT_Enemies), × 3/4 under the USA rules
+per head = total / (how many are ALIVE in the formation), rounded up
 ```
+
+`EnemyXPSum` is the **raw** record's EXP. The × 3/4 is the American executable's cut — the
+Japanese and European ones pay the whole sum — so it comes from the version rules
+(`UCoreSubsystem::GetRuleset`, which the difficulty picks — Easy is `Japan`, the rest `USA` —
+and `UJRPGBattleRules::VictoryEXPPool`), not from the table. See
+[ENEMIES.md › Version rules](ENEMIES.md#version-rules-usa--japan).
 
 Three consequences, all verified:
 
@@ -79,15 +94,16 @@ Three consequences, all verified:
 - **A lone survivor takes the whole total** — 3× what they would take in a formation of
   three. This is why you can focus a character by benching the others.
 
-The difficulty's XP multiplier applies to the total before the division.
+The difficulty's XP multiplier applies to the total after the version's cut, before the
+division.
 
-Real example (enemies summing 10000):
+Real example (enemies summing 10000 raw):
 
-| Formation | Each receives |
-|---|---|
-| 3 alive | 2500 |
-| 2 alive (one died) | 3750 |
-| 1 alive | 7500 |
+| Formation | Each receives (Normal — USA) | Each receives (Easy — Japan) |
+|---|---|---|
+| 3 alive | 2500 | 3334 |
+| 2 alive (one died) | 3750 | 5000 |
+| 1 alive | 7500 | 10000 |
 
 ---
 
@@ -115,7 +131,7 @@ nothing added. The number the player sees in battle is the **effective** one, co
 |---|---|---|
 | **Owns** | the RECORD | the RULES |
 | Roster, level, XP, base stats, vitals | ✅ | reads |
-| `Equipment` / `Conditions` / `SeruLevel` | stores | **writes** |
+| `Equipment` / `Conditions` / `RaSeruLevel` | stores | **writes** |
 | Equipping, conditions, Ra-Seru, affinity, effective stats | — | ✅ |
 | Goes into the save | ✅ (a single array) | nothing |
 
@@ -140,8 +156,10 @@ bypasses `CanEquip` validation and the delegate the UI listens to.
   when the story calls `RecruitCharacter`.
 - **Save**: the whole roster goes into `UJRPGSaveGame::Party`. `PartyDisplay` (what the
   Save/Load screen reads) is a projection of the formation only.
-  **`SaveVersion` is at 4** (v2 added the roster, v3 the inventory's `AcquiredOrder`, v4
-  `SeruLevel` and the 5 `Equipment` slots). Older saves are treated as empty.
+  **`SaveVersion` is at 7** (v2 added the roster, v3 the inventory's `AcquiredOrder`, v4
+  `SeruLevel` and the 5 `Equipment` slots, v5 seven slots, v6 `LearnedArts`, v7 `SeruLevel` renamed
+  `RaSeruLevel` with 0 = no Ra-Seru, the new-game default: a v6 save loads with nobody holding it).
+  Saves older than v2 are treated as empty.
 - **Items**: `ApplyConsumableEffect` really applies `HealHP` / `HealMP` / `bHealAP` /
   `bCureStatus` / `bRevive`.
 - **DataTable**: `DT_Characters` resolves itself (`/Game/Data/DT_Characters`, falling back to
@@ -174,6 +192,8 @@ A script that exercises the whole design:
 5. `party.active Noa 0` → Noa is benched
 6. `party.xp 10000` → only Vahn gets paid, **7500**
 7. `party` → Noa is still at her previous level, untouched
+8. `diff.set 3` (Easy, the Japanese rules), then `party.xp 10000` → Vahn alone gets the whole
+   **10000** (Japan pays the full sum); `diff.set 0` goes back to Normal
 
 ---
 

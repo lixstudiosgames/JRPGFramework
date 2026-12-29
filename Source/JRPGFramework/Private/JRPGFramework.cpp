@@ -2,6 +2,7 @@
 #include "Misc/CommandLine.h"
 #include "Interfaces/IPluginManager.h"
 #include "ShaderCore.h"
+#include "Input/JRPGGamepadSDL.h"
 
 #define LOCTEXT_NAMESPACE "FJRPGFrameworkModule"
 
@@ -21,10 +22,14 @@ void FJRPGFrameworkModule::StartupModule()
 
 	// Força o navegador CEF a rodar puramente por CPU (Software Rendering) para teste de performance
 	FCommandLine::Append(TEXT(" -disable-gpu -disable-gpu-compositing"));
+
+	// DualShock, DualSense, Switch Pro: a engine sozinha só lê XInput
+	JRPGGamepadSDL::Register();
 }
 
 void FJRPGFrameworkModule::ShutdownModule()
 {
+	JRPGGamepadSDL::Unregister();
 	// Esta função pode ser chamada durante o desligamento para limpar o módulo.
 }
 
