@@ -10,11 +10,23 @@ itself.
 python Extras/build_plugin.py
 ```
 
+It asks what to compile (`--target` skips the menu):
+
+| Option | `--target` | Compiles | Use it to |
+|---|---|---|---|
+| 1 (Enter) | `editor` | Editor | Test in the editor or in standalone, and before `package_game.py` |
+| 2 | `dev` | Game, Development | Check that the code compiles; produces nothing to install |
+| 3 | `shipping` | Game, Shipping | Same, for Shipping |
+| 4 | `all` | All three | Check everything, or hand the packaged plugin to someone else |
+
+Option 1 is enough before packaging the game: `package_game.py` compiles the plugin again, from the
+`Source/` installed in the project. `--non-interactive` asks nothing, does not install, and defaults to `all`.
+
 The script:
 
 1. Isolates the source into a working folder next to the plugin (`CODE/5.9/Build/TempSource`),
    so `Binaries/` and `Intermediate/` from your dev tree do not poison the package.
-2. Runs `RunUAT BuildPlugin` with the required flags.
+2. Runs `RunUAT BuildPlugin` (options 2 and 3 call `Build.bat` instead, and stop here).
 3. Cleans the generated `HostProject` out of the result.
 4. Copies the packaged plugin into the target project's `Plugins/JRPGFramework`. The project's
    `Source/` is wiped first (a file deleted from the repo would stay and break the game build), and
