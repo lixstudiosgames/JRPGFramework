@@ -44,7 +44,7 @@
 <rect class="ok" x="395.4" y="56" width="69.7" height="22" rx="3"/>
 <rect class="ok" x="395.4" y="56" width="4" height="22"/>
 <text class="badge-t" x="367.5" y="71" font-size="12" text-anchor="middle">engine</text>
-<text class="badge-t" x="430.2" y="71" font-size="12" font-weight="600" text-anchor="middle">UE 5.8.1</text>
+<text class="badge-t" x="430.2" y="71" font-size="12" font-weight="600" text-anchor="middle">UE 5.9.0</text>
 <text class="t1" x="16" y="102" font-size="14">API Blueprint*: 420 prontas · 1 stubs · 0 planejadas</text>
 <rect class="panel" x="16" y="112" width="424" height="270"/>
 <text class="t2" x="17.5" y="123.0" font-size="10">Core + progressão <tspan class="t2" fill-opacity=".8">(38)</tspan></text>

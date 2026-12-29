@@ -62,7 +62,7 @@ GAMEDATA_DIR = os.path.join(CSV_DIR, "gamedata")
 FONTS_DIR = os.path.join(PLUGIN_DIR, "Content", "UI", "WebUI", "fonts")
 EXTRAS_DIR = os.path.join(PLUGIN_DIR, "Extras")
 
-DEFAULT_UNREAL_PROJECT = r"D:\JOGOS\PROJETOS UNREAL\5.8\Legaia"
+DEFAULT_UNREAL_PROJECT = r"D:\JOGOS\PROJETOS UNREAL\5.9\Legaia"
 
 # Tabelas conhecidas: DT <-> struct C++. Tabela nova entra aqui DEPOIS de o
 # struct existir no plugin (a Unreal precisa de onde importar).

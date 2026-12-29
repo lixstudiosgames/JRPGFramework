@@ -11,18 +11,18 @@ for _stream in (sys.stdout, sys.stderr):
     except (AttributeError, ValueError):
         pass
 
-# --- Configuracao da Engine / caminhos (UE 5.8.1) ---
-ENGINE_DIR = r"D:\JOGOS\UE_5.8"
+# --- Configuracao da Engine / caminhos (UE 5.9.0) ---
+ENGINE_DIR = r"D:\JOGOS\UE_5.9"
 
 # Raiz do plugin = pasta acima de Extras/, para o script acompanhar a pasta em
-# que ele estiver (CODE\5.8\JRPGFramework) sem depender de caminho fixo.
+# que ele estiver (CODE\5.9\JRPGFramework-public) sem depender de caminho fixo.
 PLUGIN_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-# Pasta de trabalho do build, irma da pasta do plugin (CODE\5.8\Build)
+# Pasta de trabalho do build, irma da pasta do plugin (CODE\5.9\Build)
 BUILD_ROOT = os.path.join(os.path.dirname(PLUGIN_DIR), "Build")
 
 # Projeto de destino para a copia final do plugin compilado
-PROJECT_PLUGINS_DIR = r"D:\JOGOS\PROJETOS UNREAL\5.8\Legaia\Plugins\JRPGFramework"
+PROJECT_PLUGINS_DIR = r"D:\JOGOS\PROJETOS UNREAL\5.9\Legaia\Plugins\JRPGFramework"
 
 
 def run_build(non_interactive):

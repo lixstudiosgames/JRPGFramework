@@ -11,8 +11,8 @@ import os
 import subprocess
 import sys
 
-ENGINE_DIR = r"D:\JOGOS\UE_5.8"
-PROJECT = r"D:\JOGOS\PROJETOS UNREAL\5.8\Legaia\Legaia.uproject"
+ENGINE_DIR = r"D:\JOGOS\UE_5.9"
+PROJECT = r"D:\JOGOS\PROJETOS UNREAL\5.9\Legaia\Legaia.uproject"
 DEFAULT_MAP = "/Game/Legaia/Maps/MuscleDome/MuscleDome"
 
 
@@ -34,7 +34,7 @@ def main():
     code = subprocess.call(cmd)
     print(f"\n{'OK' if code == 0 else 'FALHOU'} (codigo {code}). Pacote em {os.path.join(a.out, 'Windows')}")
     if code != 0:
-        print("Log completo: " + os.path.join(os.environ.get("APPDATA", ""), "Unreal Engine", "AutomationTool", "Logs", "D+JOGOS+UE_5.8", "Log.txt"))
+        print("Log completo: " + os.path.join(os.environ.get("APPDATA", ""), "Unreal Engine", "AutomationTool", "Logs", "D+JOGOS+UE_5.9", "Log.txt"))
     elif a.config == "Shipping":
         print("Para distribuir: renomeie a pasta e abra o Extras/zip_release.py e arraste ela (zipa e confere se nada corrompeu)")
     return code
