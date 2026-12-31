@@ -2179,8 +2179,62 @@ void AJRPGBattlePawn::StopArtAuraVFX(bool bImmediate)
 	ArtAuraVFX = FJRPGVFXHandle();
 }
 
+const FName AJRPGBattlePawn::BlockShieldHitsParameter(TEXT("Golpes"));
+const FName AJRPGBattlePawn::BlockShieldBreakParameter(TEXT("Quebrar"));
+
+void AJRPGBattlePawn::NoteBlock(bool bLastHit)
+{
+	++BlockShieldHits;
+	bBlockShieldEnding = bLastHit;
+	// No primeiro golpe o escudo ainda não abriu (o notify do clip vem logo depois): quem sincroniza é o RaiseBlockShield
+	SyncBlockShield();
+}
+
+void AJRPGBattlePawn::RaiseBlockShield(const UJRPGVFXRecipe* Recipe, const FJRPGVFXContext& Context)
+{
+	UJRPGVFXSubsystem* VFX = UJRPGVFXSubsystem::Get(this);
+	if (!VFX || BlockShieldHits == 0 || VFX->IsEffectPlaying(BlockShieldVFX))
+	{
+		return;
+	}
+	BlockShieldVFX = VFX->PlayEffect(Recipe, Context);
+	// O valor de partida: sem ele o SetEffectFloat com Delay entraria na hora
+	VFX->SetEffectFloat(BlockShieldVFX, BlockShieldBreakParameter, 0.0f);
+	SyncBlockShield();
+}
+
+void AJRPGBattlePawn::SyncBlockShield()
+{
+	UJRPGVFXSubsystem* VFX = UJRPGVFXSubsystem::Get(this);
+	if (!VFX || !VFX->IsEffectPlaying(BlockShieldVFX))
+	{
+		return;
+	}
+	VFX->SetEffectFloat(BlockShieldVFX, BlockShieldHitsParameter, static_cast<float>(BlockShieldHits));
+	if (bBlockShieldEnding)
+	{
+		BreakBlockShield(BlockShieldBreakDelay);
+	}
+}
+
+void AJRPGBattlePawn::BreakBlockShield(float Delay)
+{
+	if (UJRPGVFXSubsystem* VFX = UJRPGVFXSubsystem::Get(this))
+	{
+		// Os cacos terminam sozinhos com a receita; um block seguinte já abre outro escudo
+		VFX->SetEffectFloat(BlockShieldVFX, BlockShieldBreakParameter, 1.0f, Delay);
+	}
+	BlockShieldVFX = FJRPGVFXHandle();
+	BlockShieldHits = 0;
+	bBlockShieldEnding = false;
+}
+
 void AJRPGBattlePawn::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	if (UJRPGVFXSubsystem* VFX = UJRPGVFXSubsystem::Get(this))
+	{
+		VFX->StopEffect(BlockShieldVFX, true);
+	}
 	StopSpiritVFX(true);
 	StopArtAuraVFX(true);
 	Super::EndPlay(EndPlayReason);

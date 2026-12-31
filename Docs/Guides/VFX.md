@@ -14,6 +14,7 @@ effect fires (see [What comes from the original](#what-comes-from-the-original))
 | `FJRPGVFXLayer` and friends | `Public/VFX/JRPGVFXTypes.h` | The layer, its animated tracks, the firing context, the `DT_VFX` row |
 | `UJRPGVFXSubsystem` | `Public/VFX/JRPGVFXSubsystem.h` | Plays recipes: spawns, anchors, animates and pools the layers |
 | `UJRPGAnimNotify_VFX` | `Public/VFX/JRPGAnimNotify_VFX.h` | Fires a recipe from a frame of a clip |
+| `UJRPGAnimNotify_BlockShield` | `Public/VFX/JRPGAnimNotify_BlockShield.h` | Opens the block shield from the block clip (the fight counts the hits and breaks it) |
 | `JRPG.VFX.Tracks`, `JRPG.VFX.RecipeLength` | `Private/Tests/JRPGVFXTests.cpp` | Tests of the pure-data part (eases, tracks, keys, recipe length) |
 
 The plugin ships **no** effect assets. Recipes, materials, meshes and Niagara systems live in the project.
@@ -464,6 +465,15 @@ Lab scene `TornadoFlame` (a fire tornado built from the Spirit) → `/Game/Legai
 the Lab's time piecewise: the rise 0–1.4 s → 0–0.5 s, the full tornado 1.4–3.9 s → 0.5–1.5 s, the dissipation
 3.9–6.5 s → 1.5–2.8 s. Keys, emitter delays and stops, the cone `Open` the particles follow and the `Dissipar` start
 (1.625 s) are remapped; lifetimes and speeds stay. Its systems are `NS_TornadoFlameArt` and `NS_TornadoDissipateArt`.
+That fast cut is now kept in `VFX_TornadoFlameArt_Antigo`; what the Art plays is described next.
+
+**`NS_TornadoFlameHyper`, the tornado the Art plays.** `VFX_TornadoFlameArt` has a single Niagara layer (2.8 s): it rises,
+burns, tears apart and dies by itself. User parameters: `Duracao`, `Subida`, `Sumir`, `Luz`, `ColorCore`, `ColorMain`,
+`ColorEdge`. The flames are camera-facing sprites on three helix arms, so no angle breaks, and one third of them fill the
+funnel, in the same emitter so that one depth sort hides the flames behind. The volume comes from `M_TornadoFlame_Chama`:
+each pixel reads the flame texture (`T_TornadoFlame_Chama`) in the tornado's own space (angle, height, radius), so
+neighbours join into one fire. Embers use `M_TornadoFlame_Brasa`. Cost on a GTX 1660 Super: about 1 ms, 2.4 ms with the
+camera at 2.5 m. Built by `.claude/unreal-mcp/tornado/`.
 The notifies were added by editor Python (`vfxport/tornado_notify.py`); a re-import of those clips drops them.
 
 | Lab layer | Unreal | Notes |
@@ -499,6 +509,30 @@ sparks lean along the spiral. A continuous layer's `stop` closes the spawn windo
 
 **`M_SpiritGround`** was behind the Lab: the effect gained `RingGlow` (the inner ring's brightness). It was added
 with default 1, so the Spirit charge looks the same.
+
+### The block shield
+
+`/Game/Legaia/VFX/Block/`: a cracked crystal (`SM_Block_Vahn` / `Noa` / `Gala` / `Monstro`, the original's four outlines) with one
+material, `M_Block_Escudo`, and one Niagara system, `NS_Block`. Recipes `VFX_Block_<who>` pick the outline (`Forma`) and the colours.
+As in the original, the colour only tells who defends.
+
+The notify's `Location` and `Rotation` are in mesh space, and the Legaia meshes face **-Y** (the pawn turns them by
+`MeshYawOffset`, 90): a shield in front of the body has a negative Y and a yaw of -90.
+
+**One shield per attack, not per hit.** The block clip has a **Block Shield** notify (track `VFX`) that says where the shield opens
+and how big it is (`Location` in mesh space, `Scale`). The clip plays again on every blocked hit, so the pawn keeps a single
+shield: `AJRPGBattlePawn::NoteBlock` (from the scene, on every `Block`) counts the hits into the user parameter `Golpes`, and each
+one adds sparks and cracks. It shatters (`Quebrar` = 1) on the last hit of the action (`BlockShieldBreakDelay` after it), when a hit
+gets through (`Damage`), or when the action ends. Outside a fight (animation preview) the notify opens and breaks it by itself.
+
+- The recipes sit in `Location` and follow the mesh through `FJRPGVFXContext::AttachTo`; the 13.5 s recipe length only bounds the
+  effect, the system ends itself 1 s after breaking (`Maximo`, 12 s, is the safety).
+- **Eleven monsters dodge instead**: their block clip on the disc carries no shield code, so they get no notify and show no
+  shield. Frog, Gel Frog, King Frog; Hornet, Killer Bee, Queen Bee; Nighto (Lv1-3); Rogue; Jette.
+- Built by `.claude/unreal-mcp/defesa/`: `malha.py`, `material.py`, `niagara.py jogo`, `animacoes.py receitas` / `por`.
+  **Re-importing a block clip drops the notify**: run `animacoes.py por` again.
+- Niagara mesh renderers pass only 4 UV channels (a 5th reads as a copy of the 4th): the shard data lives in UV0-UV3.
+- Cost (GTX 1660 Super): 0.25-0.35 ms for one, under 0.5 ms for four.
 
 ---
 

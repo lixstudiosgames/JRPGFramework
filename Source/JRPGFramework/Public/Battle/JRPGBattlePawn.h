@@ -260,6 +260,27 @@ public:
 	 */
 	void ReactToHit(const AJRPGBattlePawn* Attacker, int32 LogicFrame, bool bKnockdown, bool bBlocked);
 
+	// --- O escudo da defesa -------------------------------------------------------------------
+
+	/**
+	 * Um escudo só para a sequência inteira de golpes bloqueados: o notify Block Shield do clip de block o abre, cada Block soma
+	 * uma pancada (mais trincas) e ele estoura no último golpe da ação, quando um golpe passa (Damage) ou quando a ação acaba.
+	 * Chame em todo Block, depois do ShowEvent. bLastHit: a ação não tem mais golpes.
+	 */
+	void NoteBlock(bool bLastHit);
+	/** O notify do clip: abre o escudo, se este pawn está defendendo e ainda não tem um de pé. */
+	void RaiseBlockShield(const UJRPGVFXRecipe* Recipe, const FJRPGVFXContext& Context);
+	/** Quebra o escudo, se há um. */
+	void BreakBlockShield(float Delay = 0.0f);
+
+	/** Os user parameters do sistema do escudo: quantos golpes levou, e 1 = quebrar. */
+	static const FName BlockShieldHitsParameter;
+	static const FName BlockShieldBreakParameter;
+
+	/** Do último golpe bloqueado até o escudo quebrar, em segundos (dá tempo de ver o escudo num bloqueio de um golpe só). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Battle Pawn|VFX", meta = (ClampMin = "0.0"))
+	float BlockShieldBreakDelay = 0.3f;
+
 	/** Onde ele vai parar: o fim do deslize em curso (recuo, acompanhar o alvo), senão onde está. */
 	FVector GetSettledLocation() const { return bSliding ? SlideTo : GetActorLocation(); }
 
@@ -689,6 +710,13 @@ private:
 	void StartSpiritVFX();
 	void StopSpiritVFX(bool bImmediate);
 	FJRPGVFXHandle SpiritVFX;
+
+	/** Passa ao escudo de pé os golpes contados e, se o último já veio, manda quebrar. */
+	void SyncBlockShield();
+	FJRPGVFXHandle BlockShieldVFX;
+	/** Os golpes bloqueados desde que o escudo abriu (0 = não está defendendo: o clip de block tocado fora da luta não abre escudo). */
+	int32 BlockShieldHits = 0;
+	bool bBlockShieldEnding = false;
 
 	/**
 	 * A aura da Art: cumulativa, do primeiro starter até o fim da ação. Linhas do DT_VFX por herói (<Key> = Vahn, Noa, Gala):

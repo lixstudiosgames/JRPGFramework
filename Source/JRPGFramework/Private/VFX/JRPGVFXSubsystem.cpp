@@ -636,6 +636,9 @@ UJRPGVFXSubsystem::FAnchorPoint UJRPGVFXSubsystem::ResolveAnchor(const FJRPGVFXL
 	AActor* Actor = AnchorActor(Layer, Context);
 	if (!Actor)
 	{
+		// Apoiada no Location: solta no mundo, ou presa ao componente que o disparo deu
+		Point.Rotation = Context.Rotation;
+		Point.Parent = IsValid(Context.AttachTo) ? Context.AttachTo.Get() : nullptr;
 		return Point;
 	}
 	Point.Actor = Actor;

@@ -11,6 +11,7 @@ class UMaterialInterface;
 class UNiagaraSystem;
 class UStaticMesh;
 class UJRPGVFXRecipe;
+class USceneComponent;
 
 /** O que uma camada da receita põe na cena. Valores novos SEMPRE no fim (serializado nas receitas). */
 UENUM(BlueprintType)
@@ -303,6 +304,14 @@ struct JRPGFRAMEWORK_API FJRPGVFXContext
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "VFX")
 	FVector Location = FVector::ZeroVector;
+
+	/** A rotação das camadas apoiadas em Location. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "VFX")
+	FRotator Rotation = FRotator::ZeroRotator;
+
+	/** Opcional: a quem se prendem as camadas apoiadas em Location (com bAttach). Vazio = ficam soltas no mundo. */
+	UPROPERTY(BlueprintReadWrite, Category = "VFX")
+	TObjectPtr<USceneComponent> AttachTo;
 
 	/** A cor do disparo (elemento, cor do herói): entra nas faixas com bTintWithContextColor e no user parameter "Color". */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "VFX")

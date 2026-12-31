@@ -824,6 +824,14 @@ void UJRPGBattleSceneSubsystem::HandleBattleEvent(const FJRPGBattleEvent& Event)
 		{
 			Actor->EndAction(Event.Frame);
 		}
+		// O escudo de quem defendeu não passa do fim do ataque (a ação cortada antes do último golpe)
+		for (AJRPGBattlePawn* Pawn : Current->GetBattlePawns())
+		{
+			if (IsValid(Pawn))
+			{
+				Pawn->BreakBlockShield();
+			}
+		}
 		break;
 	case EJRPGBattleEventType::Damage:
 		// O resultado do golpe vai a quem bateu: o som de impacto que esperava por ele toca (ou não, no Miss)
@@ -836,6 +844,8 @@ void UJRPGBattleSceneSubsystem::HandleBattleEvent(const FJRPGBattleEvent& Event)
 			Target->ShowEvent(Event, (Event.Flags & FJRPGBattleEventFlag::ArtHit) ? FString::Printf(TEXT("%d!"), Event.Value) : FString::FromInt(Event.Value), true);
 			// O defensor vira para quem bateu e recua um pouco (a reação do golpe: o knockback, limitado pela arena)
 			Target->ReactToHit(PawnOf(Event.SlotIndex), Event.Frame, (Event.Flags & FJRPGBattleEventFlag::Knockdown) != 0, false);
+			// O golpe passou: o escudo que estava de pé estoura
+			Target->BreakBlockShield();
 		}
 		break;
 	case EJRPGBattleEventType::Miss:
@@ -864,6 +874,8 @@ void UJRPGBattleSceneSubsystem::HandleBattleEvent(const FJRPGBattleEvent& Event)
 		{
 			Target->ShowEvent(Event, TEXT("Block"), true);
 			Target->ReactToHit(PawnOf(Event.SlotIndex), Event.Frame, false, true);
+			const FJRPGActionTimeline* Timeline = Battle->FindTimeline(Event.ActionIndex);
+			Target->NoteBlock(Timeline && Event.HitIndex >= Timeline->Hits.Num() - 1);
 		}
 		break;
 	case EJRPGBattleEventType::Death:

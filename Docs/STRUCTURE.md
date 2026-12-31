@@ -59,7 +59,8 @@ JRPGFramework/
 │   │   │   ├── JRPGVFXRecipe.h ✅               ← UJRPGVFXRecipe: one effect = a timeline of layers
 │   │   │   ├── JRPGVFXSubsystem.h ✅            ← plays recipes: spawns, anchors, animates and pools the
 │   │   │   │                                       layers; JRPG.VFX.Play / JRPG.VFX.StopAll
-│   │   │   └── JRPGAnimNotify_VFX.h 🟡          ← fires a recipe from a clip frame
+│   │   │   ├── JRPGAnimNotify_VFX.h 🟡          ← fires a recipe from a clip frame
+│   │   │   └── JRPGAnimNotify_BlockShield.h 🟡  ← opens the block shield from the block clip
 │   │   │
 │   │   ├── Field/ ✅                            ← THE CHARACTER WALKING THE MAP (no battle)
 │   │   │   ├── JRPGFieldCharacter.h ✅          ← top-down camera with a stack of camera zones,
@@ -244,7 +245,7 @@ JRPGFramework/
 │       ├── Inventory/ ✅   (InventorySubsystem.cpp ✅)
 │       ├── World/ ✅       (WorldStateSubsystem.cpp ✅, JRPGMistVolume.cpp ✅, JRPGMistBlocker.cpp ✅,
 │       │                    JRPGMistDisturberComponent.cpp ✅, JRPGMistSubsystem.cpp ✅)
-│       ├── VFX/ ✅         (JRPGVFXRecipe.cpp ✅, JRPGVFXSubsystem.cpp ✅, JRPGAnimNotify_VFX.cpp 🟡)
+│       ├── VFX/ ✅         (JRPGVFXRecipe.cpp ✅, JRPGVFXSubsystem.cpp ✅, JRPGAnimNotify_VFX.cpp 🟡, JRPGAnimNotify_BlockShield.cpp 🟡)
 │       ├── Field/ ✅       (JRPGFieldCharacter.cpp ✅, JRPGFieldPlayerController.cpp ✅,
 │       │                    JRPGFieldPartyComponent.cpp ✅, JRPGPartyFollowerController.cpp ✅,
 │       │                    JRPGFieldMapSettings.cpp ✅, JRPGFieldTypes.cpp ✅,
