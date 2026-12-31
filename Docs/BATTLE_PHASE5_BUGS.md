@@ -1060,7 +1060,11 @@ The entries above keep the text of the day they were written. What the user conf
 - **Closed:** 89 (user, 2026-11-12: the end of the fight now frames the three heroes together, the split-screen victory).
 - **Done:** the level-up sound on the results screen (`AJRPGBattleArena::VictoryResultsLevelUpSound`).
 - **Still open, for the next fix pass:** 85 (the light floor on night maps). 86 and 87: fixed 2026-11-12, see pass 23.
-- **To do, a feature:** 88 (the dev menu's equipment tab).
+- **Done, a feature:** 88 (the dev menu's equipment, 2026-12-31): each hero card is a tab with the slots, see
+  [DEV_MENU.md](Guides/DEV_MENU.md).
+- **Fixed, the heroes' pieces (2026-12-31):** Noa's robe also recolours her legs and arms and Vahn's boots his hips; Noa no longer
+  shows both hands at once (`DT_HeroClipTracks` says which one, per clip frame); the three have the original's eyes and mouth. See
+  [PS1_ASSETS.md](Guides/PS1_ASSETS.md) › Equipment pieces.
 - **Noted 2026-11-11 (pass 23):** 90-93 and 95 fixed 2026-11-12 (to re-test); 94 (the results tick sound) waits for the user's file.
 
 ## Not bugs (checked)

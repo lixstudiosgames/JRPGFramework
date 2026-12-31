@@ -385,6 +385,37 @@ assembled with that one item. They go on the same skeleton as `SK_<Name>_Battle`
 animates every piece. In battle the pieces follow the hidden `BattleMesh` (Leader Pose) —
 [BATTLE_STAGE.md](BATTLE_STAGE.md) › Equipment on the model.
 
+**Shared textures.** Some objects read the texture of **another** section, so equipping it recolours
+them too: Noa's robe paints her legs and part of both arms, Vahn's boots paint his hips (Gala has
+none; measured on every item). Those triangles leave the cutter in a second material, `Shared`,
+with their UVs on a small texture that each piece of the owner section brings
+(`T_Noa_Body_BattleRobe_Shared.png`). In battle the owner piece in use gives its material
+(`FJRPGEquipVisualRow::SharedMaterial`) to the `Shared` slot of all the others. The table is
+`SHARED` in the cutter.
+
+**The other hand.** Noa's Ra-Seru and weapon sections carry a second hand (one open, one closed)
+that **replaces** the bone's own during the frames each clip says (`FUN_8004CCD4`), never beside it.
+The cutter puts them in the materials `HandMain` and `HandVariant`; the battle pawn shows one or the
+other. Vahn's and Gala's variants are copies of the hand and are not in the files. Sections with two or
+more extra objects (three of Noa's weapons, Gala's Ozma Lv4, Lv6 and Lv7) have the loose weapon of a swing we do
+not import: those extras are left out.
+
+**The face.** Eyes and mouth are stamps, not geometry: the game copies another crop of the same
+texture over the face (`FUN_8004C7B4`), and the neutral one whenever nothing else is due. The cutter
+bakes the neutral face into the Head textures and writes where it is (`face` in `pieces.json`:
+atlas tile and size, eye and mouth rectangles). On the Head instances those go in `FaceAtlas`, `EyeRect`
+and `MouthRect` of `M_PS1Monster`; the pawn moves only `EyeShift` / `MouthShift` (texels).
+
+Which frame of which clip does what is `DT_HeroClipTracks`, one row per AnimSequence, from the disc:
+
+```bash
+python Extras/generate_hero_clip_tracks_csv.py --extracted <extracted> --tools <folder of lzs-decode.exe>
+```
+
+Import it into `/Game/Data/` as `FJRPGHeroClipTrackData`. Without it the heroes keep the neutral face
+and their usual hand. Not done: Noa's own face for the win pose of Songi's fights (its picture is in
+another file, `etim.dat`).
+
 **1. The assembled characters.** `legaia-engine export-glb --items` misses bones on ~23 records
 (Ra-Seru tiers, some weapons: it keeps only what the item's palette touches), so the source is
 the RE site's [Characters page](https://andrewaltimit.github.io/legend-of-legaia-re/characters.html),
@@ -410,7 +441,9 @@ and `pieces.json`. The section table lives in the script (`SECTIONS`), with the 
 **3. Import** each FBX into `/Game/Legaia/Battle/Party/<Name>/Pieces/` as a Skeletal Mesh on
 `SK_<Name>_Battle_Skeleton` (no materials, textures or animations), its texture with
 **Filter = Nearest**, and an `MI_` child of `M_PS1Monster` with `BaseTexture` on the mesh slot.
-The five `Default` pieces share one texture.
+The five `Default` pieces share one texture. A mesh with a `Shared` slot gets the owner's default
+there (`MI_Noa_Body_Default_Shared`, `MI_Vahn_Feet_Default_Shared`); `HandMain` and `HandVariant` get
+the piece's own.
 
 **4. The DataTable:**
 

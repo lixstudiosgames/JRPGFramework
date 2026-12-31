@@ -190,7 +190,8 @@ JRPGFramework/
 │   │       │                                       hit frames, power bytes, AGL cost, rate)
 │   │       ├── HeroBattleData.h ✅              ← FJRPGRaSeruTierData (DT_RaSeruTiers), FJRPGWeaponCostData
 │   │       │                                       (DT_WeaponCosts), FJRPGHeroSwingData (DT_HeroSwings),
-│   │       │                                       FJRPGHeroReactionData (DT_HeroReactions), FJRPGArtCameraTrackData
+│   │       │                                       FJRPGHeroReactionData (DT_HeroReactions), FJRPGHeroClipTrackData
+│   │       │                                       (DT_HeroClipTracks), FJRPGArtCameraTrackData
 │   │       │                                       (DT_ArtCamera), FJRPGBattleVoiceBankData (DT_BattleVoices),
 │   │       │                                       FJRPGArtVoiceData (DT_ArtVoices)
 │   │       ├── JRPGBattleArena.h ✅             ← where on the map a fight is assembled, and who
@@ -351,6 +352,7 @@ JRPGFramework/
     │                                               equipment pieces (one per section and item, same
     │                                               skeleton). See Guides/PS1_ASSETS.md
     ├── generate_equip_visuals_csv.py ✅         ← those pieces → DT_EquipVisuals.csv
+    ├── generate_hero_clip_tracks_csv.py ✅      ← disc → DT_HeroClipTracks.csv (eyes, mouth and hand swap per clip)
     ├── ps1_party_sounds.py ✅                   ← the party's battle clips: real names (the Art, the win
     │                                               pose…), the game's speed (RateScale) and the sounds
     │                                               and voices each one plays. See Guides/PS1_ASSETS.md

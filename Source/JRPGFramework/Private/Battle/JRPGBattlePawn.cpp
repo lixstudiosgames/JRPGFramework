@@ -252,6 +252,72 @@ void AJRPGBattlePawn::InitCombatant(const FJRPGCombatant& InCombatant, const FJR
 	OnCombatantInitialized();
 }
 
+namespace
+{
+	/** As duas mãos de uma parte (Extras/ps1_equip_pieces.py): só uma aparece por vez. */
+	const FName HandMainSlot(TEXT("HandMain"));
+	const FName HandVariantSlot(TEXT("HandVariant"));
+
+	void ShowHandVariant(USkeletalMeshComponent* Piece, bool bVariant)
+	{
+		const int32 Main = Piece->GetMaterialIndex(HandMainSlot);
+		const int32 Variant = Piece->GetMaterialIndex(HandVariantSlot);
+		for (int32 LOD = 0; LOD < Piece->GetNumLODs(); ++LOD)
+		{
+			Piece->ShowMaterialSection(Main, Main, !bVariant, LOD);
+			Piece->ShowMaterialSection(Variant, Variant, bVariant, LOD);
+		}
+	}
+}
+
+void AJRPGBattlePawn::UpdateClipTracks()
+{
+	const UJRPGFieldEnemyAnimInstance* Anim = PieceComponents.Num() > 0 ? Cast<UJRPGFieldEnemyAnimInstance>(Mesh->GetAnimInstance()) : nullptr;
+	const UAnimSequence* Clip = Anim ? Anim->GetRequestedClip() : nullptr;
+	if (!Clip)
+	{
+		return;
+	}
+	if (Clip->GetFName() != ClipTracksName)
+	{
+		ClipTracksName = Clip->GetFName();
+		const UDataTable* Table = UCoreSubsystem::ResolveDataTable(TEXT("DT_HeroClipTracks"));
+		const FJRPGHeroClipTrackData* Row = Table ? Table->FindRow<FJRPGHeroClipTrackData>(ClipTracksName, TEXT("BattlePawn"), false) : nullptr;
+		ClipTracks = Row ? *Row : FJRPGHeroClipTrackData();
+	}
+	// O quadro do disco (o clip recém-pedido ainda não tem cursor: quadro 0). A folga segura o arredondamento na virada do quadro
+	float Seconds = 0.0f;
+	int32 LoopsLeft = 0;
+	bool bHasLoopWindow = false;
+	Anim->GetCurrentClipCursor(Clip, Seconds, LoopsLeft, bHasLoopWindow);
+	const int32 Frame = FMath::FloorToInt32(Seconds * ClipTracks.FramesPerSecond + 0.01f);
+
+	// Na pose de vitória o original conta o rosto num relógio próprio, 30 por segundo, preso em 0xFE (FUN_8004C7B4)
+	const int32 FaceFrame = bVictoryPose ? FMath::Min(FMath::FloorToInt32((GetWorld()->GetTimeSeconds() - VictoryPoseStart) * 30.0), 0xFE) : Frame;
+	const FIntPoint Eyes = FJRPGHeroClipTrackData::FaceShiftAt(ClipTracks.Eyes, FaceFrame);
+	const FIntPoint Mouth = FJRPGHeroClipTrackData::FaceShiftAt(ClipTracks.Mouth, FaceFrame);
+	// Com o fantasma da câmera o material é outro, sem rosto: espera o do corpo voltar
+	if (HeadPiece && GhostMaterials.Num() == 0 && (Eyes != ShownEyes || Mouth != ShownMouth))
+	{
+		ShownEyes = Eyes;
+		ShownMouth = Mouth;
+		HeadPiece->SetVectorParameterValueOnMaterials(TEXT("EyeShift"), FVector(Eyes.X, Eyes.Y, 0.0));
+		HeadPiece->SetVectorParameterValueOnMaterials(TEXT("MouthShift"), FVector(Mouth.X, Mouth.Y, 0.0));
+	}
+
+	const auto UpdateHand = [Frame](USkeletalMeshComponent* Piece, const TArray<FIntPoint>& Windows, bool& bSwapped)
+	{
+		const bool bWanted = FJRPGHeroClipTrackData::IsHandSwapped(Windows, Frame);
+		if (Piece && bWanted != bSwapped)
+		{
+			bSwapped = bWanted;
+			ShowHandVariant(Piece, bWanted);
+		}
+	};
+	UpdateHand(RaSeruHandPiece, ClipTracks.RaSeruHand, bRaSeruHandSwapped);
+	UpdateHand(WeaponHandPiece, ClipTracks.WeaponHand, bWeaponHandSwapped);
+}
+
 void AJRPGBattlePawn::BuildPieces(const FJRPGBattleVisual& Visual)
 {
 	for (USkeletalMeshComponent* Old : PieceComponents)
@@ -270,6 +336,11 @@ void AJRPGBattlePawn::BuildPieces(const FJRPGBattleVisual& Visual)
 	}
 	PieceComponents.Reset();
 	AttachmentComponents.Reset();
+	HeadPiece = RaSeruHandPiece = WeaponHandPiece = nullptr;
+	ClipTracks = FJRPGHeroClipTrackData();
+	ClipTracksName = NAME_None;
+	ShownEyes = ShownMouth = FIntPoint::ZeroValue;
+	bRaSeruHandSwapped = bWeaponHandSwapped = false;
 
 	// Por partes, a Mesh só conduz a pose. Invisível ela pararia de atualizar os bones (por padrão
 	// só atualiza quando aparece na tela), e as partes que seguem a pose dela sumiriam junto.
@@ -280,6 +351,8 @@ void AJRPGBattlePawn::BuildPieces(const FJRPGBattleVisual& Visual)
 	Mesh->SetVisibility(!bByPieces);
 	Mesh->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
 
+	static const FName SharedSlot(TEXT("Shared"));
+	UMaterialInterface* SharedMaterial = Visual.SharedMaterial.LoadSynchronous();
 	for (const FJRPGBattlePieceMesh& Part : Visual.Pieces)
 	{
 		USkeletalMesh* PartMesh = Part.Mesh.LoadSynchronous();
@@ -295,6 +368,19 @@ void AJRPGBattlePawn::BuildPieces(const FJRPGBattleVisual& Visual)
 		Comp->SetSkeletalMeshAsset(PartMesh);
 		Comp->RegisterComponent();
 		Comp->SetLeaderPoseComponent(Mesh);
+		if (SharedMaterial && Comp->IsMaterialSlotNameValid(SharedSlot))
+		{
+			Comp->SetMaterialByName(SharedSlot, SharedMaterial);
+		}
+		if (Part.Piece == EJRPGBattlePiece::Head)
+		{
+			HeadPiece = Comp;
+		}
+		if (Comp->IsMaterialSlotNameValid(HandVariantSlot))
+		{
+			(Part.Piece == EJRPGBattlePiece::Weapon ? WeaponHandPiece : RaSeruHandPiece) = Comp;
+			ShowHandVariant(Comp, false);
+		}
 		PieceComponents.Add(Comp);
 	}
 
@@ -368,6 +454,7 @@ void AJRPGBattlePawn::PlayClipBlended(UAnimSequence* Clip, bool bLoop, float Pla
 			// deslocada, na posição nova, e o corpo aparece o passo à frente (dentro do inimigo). Delta 0: nenhum notify de som dispara
 			Mesh->TickAnimation(0.0f, false);
 			Mesh->RefreshBoneTransforms();
+			UpdateClipTracks();
 		}
 		return;
 	}
@@ -637,6 +724,7 @@ bool AJRPGBattlePawn::PlayVictoryPose(FName ClipRole)
 	bPostActionSpacing = false;
 	BeginClipMotion(FClipMotion(), LastLogicFrame, INDEX_NONE, UBattleFormulas::NormalGameSpeed, false);
 	bVictoryPose = true;
+	VictoryPoseStart = GetWorld()->GetTimeSeconds();
 	// De uma vez só: o trecho de laço do clip (255 voltas) segura a pose; a voz é o notify do clip
 	PlayClip(Clip, false, Rate);
 	UE_LOG(LogTemp, Log, TEXT("BattlePawn %s: pose de vitória %s (%s, rate %.2f) no quadro %d"),
@@ -1299,6 +1387,7 @@ void AJRPGBattlePawn::StartSlide(const FVector& To, int32 LogicFrame, int32 Fram
 void AJRPGBattlePawn::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	UpdateClipTracks();
 	if (!bSliding || !GetWorld())
 	{
 		return;

@@ -86,7 +86,9 @@ Noa is left-handed, but pieces go by role: her `Weapon` piece is her left arm.
 
 In the fight, `AJRPGBattlePawn::Mesh` still plays the clips but is hidden; each piece is a
 component that follows its pose (Leader Pose). The hidden mesh keeps refreshing its bones
-(`AlwaysTickPoseAndRefreshBones`) — otherwise the pieces would vanish with it.
+(`AlwaysTickPoseAndRefreshBones`) — otherwise the pieces would vanish with it. Each tick
+`UpdateClipTracks` reads the clip's row in `DT_HeroClipTracks` and shows the eyes, the mouth and the
+hand of that frame ([PS1_ASSETS.md](PS1_ASSETS.md) › The other hand, The face).
 
 **Accessories** have no model in the original. `DT_Characters` › `AccessoryVisuals` holds one
 generic static mesh per accessory slot (`[0]` = Accessory 1 … `[2]` = Accessory 3), each with

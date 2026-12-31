@@ -2639,6 +2639,36 @@ bool FJRPGRandomEncounterCounterTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+// O rosto e a mão trocada do quadro do clip (DT_HeroClipTracks), com números do SwingL e da Victory1 da Noa
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FJRPGHeroClipTracksTest, "JRPG.Battle.HeroClipTracks", JRPG_BATTLE_TEST_FLAGS)
+bool FJRPGHeroClipTracksTest::RunTest(const FString& Parameters)
+{
+	const auto Key = [](int32 X, int32 Y, int32 Start, int32 End)
+	{
+		FJRPGFaceKey Out;
+		Out.ShiftX = X;
+		Out.ShiftY = Y;
+		Out.Start = Start;
+		Out.End = End;
+		return Out;
+	};
+	const TArray<FJRPGFaceKey> Eyes = { Key(184, 120, 3, 37), Key(120, 152, 38, 254) };
+	TestEqual(TEXT("antes do trecho: neutro"), FJRPGHeroClipTrackData::FaceShiftAt(Eyes, 2), FIntPoint::ZeroValue);
+	TestEqual(TEXT("o primeiro quadro conta"), FJRPGHeroClipTrackData::FaceShiftAt(Eyes, 3), FIntPoint(184, 120));
+	TestEqual(TEXT("o último quadro conta"), FJRPGHeroClipTrackData::FaceShiftAt(Eyes, 37), FIntPoint(184, 120));
+	TestEqual(TEXT("o trecho seguinte"), FJRPGHeroClipTrackData::FaceShiftAt(Eyes, 38), FIntPoint(120, 152));
+	TestEqual(TEXT("dois valendo: fica o último"), FJRPGHeroClipTrackData::FaceShiftAt({ Key(1, 1, 0, 9), Key(2, 2, 5, 9) }, 5), FIntPoint(2, 2));
+	TestEqual(TEXT("sem linha: neutro"), FJRPGHeroClipTrackData::FaceShiftAt({}, 0), FIntPoint::ZeroValue);
+
+	const TArray<FIntPoint> Hand = { FIntPoint(8, 13) };
+	TestFalse(TEXT("quadro 7: a mão de sempre"), FJRPGHeroClipTrackData::IsHandSwapped(Hand, 7));
+	TestTrue(TEXT("quadro 8: a outra"), FJRPGHeroClipTrackData::IsHandSwapped(Hand, 8));
+	TestTrue(TEXT("quadro 13: a outra"), FJRPGHeroClipTrackData::IsHandSwapped(Hand, 13));
+	TestFalse(TEXT("quadro 14: volta"), FJRPGHeroClipTrackData::IsHandSwapped(Hand, 14));
+	TestFalse(TEXT("clip sem janela"), FJRPGHeroClipTrackData::IsHandSwapped({}, 0));
+	return true;
+}
+
 // Cada atributo lê a coluna dele na DT_Items (o equipamento e as Waters somam por aqui)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FJRPGItemStatBonusTest, "JRPG.Items.StatBonus", JRPG_BATTLE_TEST_FLAGS)
 bool FJRPGItemStatBonusTest::RunTest(const FString& Parameters)

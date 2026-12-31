@@ -1135,6 +1135,13 @@ struct JRPGFRAMEWORK_API FJRPGEquipVisualRow : public FTableRowBase
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "JRPG|Battle")
 	TSoftObjectPtr<USkeletalMesh> Mesh;
+
+	/**
+	 * O material que esta parte dá às OUTRAS: no original elas leem a textura dela (a roupa da Noa pinta as pernas e os braços,
+	 * as botas do Vahn o quadril). Vai no slot "Shared" das malhas. Vazio na maioria.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "JRPG|Battle")
+	TSoftObjectPtr<UMaterialInterface> SharedMaterial;
 };
 
 /**
@@ -1166,6 +1173,10 @@ struct JRPGFRAMEWORK_API FJRPGBattleVisual
 	/** O herói montado por partes (o que ele tem equipado). Vazio = a Mesh inteira aparece. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "JRPG|Battle")
 	TArray<FJRPGBattlePieceMesh> Pieces;
+
+	/** O material do slot "Shared" das partes (FJRPGEquipVisualRow::SharedMaterial da parte vestida que o dá). Vazio = o da malha. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "JRPG|Battle")
+	TSoftObjectPtr<UMaterialInterface> SharedMaterial;
 
 	/** Malhas presas a bones da Mesh (os acessórios). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "JRPG|Battle")

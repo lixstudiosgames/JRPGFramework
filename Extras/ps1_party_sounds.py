@@ -154,6 +154,8 @@ def clips_of(name, player_path, tools, scus):
         clips.append({"glb": label, "clip": new, "id": anim_id, "rate_scale": rate_scale,
                       "rate": buf[entry + 0x78], "cues": cue_track(buf, entry),
                       "beat": buf[entry + 0x10], "lock": buf[entry + 0x76],
+                      # Os olhos (+0x8C), a boca (+0x98) e as janelas da troca de mão (+0xA4): DT_HeroClipTracks
+                      "tracks": bytes(buf[entry + 0x8C:entry + 0xAC]),
                       # O trecho de laço (+0x84 voltas da janela [+0x85, +0x86]; RE battle-action.md)
                       "loop": (buf[entry + 0x84], buf[entry + 0x85], buf[entry + 0x86])})
 

@@ -674,6 +674,9 @@ private:
 	/** Cria as partes e os acessórios do visual (e apaga os de um InitCombatant anterior). */
 	void BuildPieces(const FJRPGBattleVisual& Visual);
 
+	/** Os olhos, a boca e a mão trocada do quadro que o clip mostra agora (DT_HeroClipTracks). */
+	void UpdateClipTracks();
+
 	void SetPhase(EJRPGActionPhase NewPhase);
 
 	/** Toca o clip do passo na velocidade do jogo dele. */
@@ -897,6 +900,24 @@ private:
 	UPROPERTY(VisibleInstanceOnly, Transient, Category = "Battle Pawn")
 	TArray<TObjectPtr<USkeletalMeshComponent>> PieceComponents;
 
+	/** A parte da cabeça (o material dela desenha o rosto) e as que têm a outra mão: a do Ra-Seru e a da arma. */
+	UPROPERTY(Transient)
+	TObjectPtr<USkeletalMeshComponent> HeadPiece;
+
+	UPROPERTY(Transient)
+	TObjectPtr<USkeletalMeshComponent> RaSeruHandPiece;
+
+	UPROPERTY(Transient)
+	TObjectPtr<USkeletalMeshComponent> WeaponHandPiece;
+
+	/** A linha do DT_HeroClipTracks do clip que toca (vazia se ele não tem) e o que está na tela. */
+	FJRPGHeroClipTrackData ClipTracks;
+	FName ClipTracksName;
+	FIntPoint ShownEyes = FIntPoint::ZeroValue;
+	FIntPoint ShownMouth = FIntPoint::ZeroValue;
+	bool bRaSeruHandSwapped = false;
+	bool bWeaponHandSwapped = false;
+
 	/** Os acessórios, presos aos bones da Mesh. */
 	UPROPERTY(VisibleInstanceOnly, Transient, Category = "Battle Pawn")
 	TArray<TObjectPtr<UStaticMeshComponent>> AttachmentComponents;
@@ -989,6 +1010,8 @@ private:
 	bool bDown = false;
 	/** Na pose de vitória (PlayVictoryPose): o idle não volta. */
 	bool bVictoryPose = false;
+	/** Quando a pose de vitória começou (segundos do mundo): o rosto dela conta daqui, também nas voltas do clip. */
+	double VictoryPoseStart = 0.0;
 
 	/** O último quadro lógico que o pawn viu (UpdatePlayback / BeginAction): a hora dos sons de clip e do log. */
 	int32 LastLogicFrame = 0;
