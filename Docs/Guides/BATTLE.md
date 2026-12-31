@@ -195,7 +195,7 @@ special starter) advances *S·R/32* clip frames per logic frame.
   combo up and writes `max(HP − total, 0)` once, on the last hit that connects, and only tests the wipe at the end of the
   action. So every hit resolves on the same target, HP stops at 0, the excess is lost (never sent to another enemy), the
   target falls (Death, knockdown) on the last connecting hit and, if it was the last enemy, victory comes when the action
-  ends. The battle HUD (placeholder, `UJRPGBattleUISubsystem::HandleBattleEvent` → `JRPGBattleHUD`) follows the
+  ends. The battle HUD (`UJRPGBattleUISubsystem::HandleBattleEvent` → `JRPGBattleHUD`) follows the
   original: each hit throws its number out of the target's body (`UpdateHitNumbers`, a port of `FUN_801DF6B8`: a square in the world that
   rises 24 units and widens 16 camera units a frame, projected through the camera every frame, capped at 24 of 240 rows, resting on
   row 32, gone after 37 frames, 8 at most); at the end of every combatant's action `HIT n` / `TOTAL n` slides in at the
@@ -352,7 +352,7 @@ on the Start screen. A party with no hero of this player (all AI) never sees it.
 | **Escape** | **Left** Confirm · **Right** Cancel | Confirm ends the fight as `Escaped` (13.5). Drawn with an X in a scripted fight |
 | **Tactics** | rows, not the d-pad | One row per hero of the fight: Aggressive / Standard / Defensive (left / right), up / down changes hero, Enter or the Confirm button applies and turns the auto on, Esc goes back without changing anything |
 | **Command** (a hero) | **Left** Attack · Up Item · Right Ra-Seru (Meta / Terra / Ozma) · Down Spirit | Item and Ra-Seru are drawn with an **X** and are not selectable in this phase. **Spirit** commits the hero's Spirit at once (no target) and moves to the next hero, or to the Final screen after the last. HP / MP / AP at the bottom. Esc goes back to the previous hero (from the first hero: to the Start screen) |
-| **Attack** | the four buttons: **Up** High · **Down** Low · **Left / Right** Arms and Ra-Seru *by the hero's hand* | The art block shows the buttons entered, the slots that still fit and the gauge left. Enter confirms, Esc removes the last button (empty: back). A refusal is written on the screen |
+| **Attack** | the four buttons: **Up** High · **Down** Low · **Left / Right** Arms and Ra-Seru *by the hero's hand* | The art block shows the buttons entered, the slots that still fit and the gauge left. Enter confirms, Esc removes the last button (empty: back). The window opens with the hero's last chain; the round after a Spirit keeps its own, so neither replaces the other. A refusal is written on the screen |
 | **Target** | left / right (or a click) | The enemy's name; the same species gets A / B ("Frog A", "Frog B"), fixed for the whole fight |
 | **Final** | **Left** Begin · **Right** Reselect | One row per hero: `Vahn | Attack | Frog A`. Reselect drops every choice and goes back to the first hero. Esc undoes only the last hero's choice |
 
@@ -414,7 +414,7 @@ the escape always works.
 | `FJRPGBattleMenu` (`Battle/JRPGBattleMenu.h`) | The state machine, **no UObject, no WebUI**: `Press(key)` / `Pick(a, b)` in, a request out (`Commit`, `Escape`, `AutoRound`, `AutoOff`) and `BuildViewJS()`. `FJRPGBattleCommandPlan` (the buffer) and `JRPGBattleTactics` (tactic → command) are in the same header |
 | `UJRPGBattleUISubsystem` (`Battle/JRPGBattleUISubsystem.h`) | World subsystem (nothing to place): shows / hides the menu from the fight's delegates, builds the round snapshot, sends the buffer to `SubmitCommand`, runs the auto timer and the escape. `bUIEnabled`, `LocalPlayerIndex` and `AutoStartDelay` are properties on it (defaults in the header) |
 | `UWebUISubsystem::OpenBattleUI` / `UpdateBattleUI` / `CloseBattleUI` | The only door to the screen; `bridge.onbattleinput` → `OnBattleUIInput`. Contract in [WEBUI_API.md](WEBUI_API.md#battle-command-menu) |
-| `Content/UI/WebUI/src/*/9?_battle*` | The section, the CSS and the JS. `95_battle_dpad.*` is the d-pad, a **separate piece** to replace with the 3D buttons later |
+| `Content/UI/WebUI/src/*/9?_battle*` | The section, the CSS and the JS of the menu and the HUD ([WEBUI_API.md](WEBUI_API.md)). The previous look is in `src/backup_battle_v1` |
 
 The on-screen debug prompt and the red refusal line of `UJRPGBattleSceneSubsystem` are hidden while the
 menu is up (`SetDebugPromptSuppressed`); both stay in the log, and `JRPG.Battle.Attack / Arts / Auto`
@@ -425,7 +425,7 @@ still missing).
 
 1. `JRPG.Battle.Start gimard 2` (or a field enemy): after the fade-in the Start screen appears with the
    three heroes at the bottom (a lone hero's card is narrow and centred). The mouse cursor stays hidden.
-2. Begin → Vahn's menu: Item and Ra-Seru (Meta) have an X and do nothing; Spirit commits at once (Final shows
+2. Begin → Vahn's menu: Item and Ra-Seru (Meta) are grey and do nothing; Spirit commits at once (Final shows
    `Vahn | Spirit`). Attack → the four
    buttons; check the **left-handed Noa** has Arms on the right. Enter more buttons than the gauge pays:
    the refusal appears and the button dims. Esc removes the last one.
@@ -436,8 +436,8 @@ still missing).
 5. Tactics: Vahn Aggressive, the others Standard / Defensive, Confirm: the round plays and the next one
    shows the banner; Cancel on it returns to manual.
 6. Escape → Confirm ends the fight and the field comes back; in a scripted fight (a boss) the button
-   has an X.
-7. Resolutions: the layout is the usual 1920 × 1080 canvas × `--scale-factor`; try 16:9 and ultrawide.
+   is grey.
+7. Resolutions: the layout is the usual 1920 × 1080 canvas × `--scale-factor` (as `zoom`); try 16:9 and ultrawide.
 8. In a browser (`Content/UI/WebUI/shell.html`), `JRPGBattle.preview('attack')` (and the other screen
    names) draws a screen with fake data.
 

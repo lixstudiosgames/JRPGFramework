@@ -4964,1160 +4964,401 @@ html.kbd-mode #screen-dev * {
     cursor: auto !important;
 }
 
-/* ==== 95_battle_dpad.css ==== */
-/* ============================================================
-   95_battle_dpad.css — O D-PAD DO MENU DE LUTA (peça isolada, placeholder)
-
-   Par de 95_battle_dpad.js. O contêiner (#bt-dpad) é posicionado pelo 96_battle.css; aqui fica só o desenho do d-pad em si:
-   o ícone central e os quatro botões. Trocar pelos botões 3D = apagar este arquivo e o .js.
-
-   Nada de radial-gradient(ellipse) (o Ultralight desenha um círculo) nem <use> (falha em silêncio).
-   ============================================================ */
-
-#bt-dpad {
-    position: absolute;
-    width: 900px;
-    height: 330px;
-}
-
-#bt-dpad.bdp-empty {
-    display: none;
-}
-
-/* O ícone do meio: o centro do d-pad (450, 165) */
-.bdp-center {
-    position: absolute;
-    left: 420px;
-    top: 135px;
-    width: 60px;
-    height: 60px;
-    fill: #9aa0b4;
-    stroke: #3a3f55;
-    stroke-width: 2;
-    opacity: 0.9;
-}
-
-.bdp-btn {
-    position: absolute;
-    width: 300px;
-    height: 70px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: linear-gradient(180deg, #34389a 0%, #1b1e75 100%);
-    border: 3px solid var(--border-gold);
-    border-radius: 12px;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
-    color: var(--text-primary);
-    font-family: 'Cinzel', Georgia, serif;
-    font-size: 34px;
-    font-weight: 600;
-    letter-spacing: 1px;
-    text-shadow: 0 2px 3px rgba(0, 0, 0, 0.85);
-    cursor: pointer;
-    overflow: hidden;
-}
-
-.bdp-left  { left: 98px;  top: 130px; }
-.bdp-right { left: 502px; top: 130px; }
-.bdp-up    { left: 300px; top: 20px; }
-.bdp-down  { left: 300px; top: 240px; }
-
-.bdp-btn:hover {
-    border-color: var(--gold-bright);
-    background: linear-gradient(180deg, #454ab8 0%, #272b94 100%);
-}
-
-.bdp-label {
-    position: relative;
-    z-index: 1;
-}
-
-/* O custo no gauge, no canto (tela Attack) */
-.bdp-cost {
-    position: absolute;
-    right: 12px;
-    bottom: 4px;
-    font-size: 17px;
-    letter-spacing: 0;
-    color: var(--gold-light);
-    font-variant-numeric: tabular-nums;
-}
-
-/* Apagado: sem destaque e com um X vermelho por cima. */
-.bdp-btn.disabled {
-    opacity: 0.6;
-    cursor: default;
-    border-color: var(--border-gold-dim);
-    background: linear-gradient(180deg, #25274f 0%, #15163a 100%);
-    color: var(--text-secondary);
-}
-
-.bdp-btn.disabled:hover {
-    border-color: var(--border-gold-dim);
-    background: linear-gradient(180deg, #25274f 0%, #15163a 100%);
-}
-
-.bdp-x {
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 100%;
-    height: 100%;
-    z-index: 2;
-    fill: none;
-    stroke: #e2586b;
-    stroke-width: 5;
-    stroke-linecap: round;
-    pointer-events: none;
-}
-
 /* ==== 96_battle.css ==== */
 /* ============================================================
-   96_battle.css — MENU DE COMANDOS DA LUTA (placeholder)
+   96_battle.css — A UI DA LUTA (v2): o menu de comandos (#bt-*) e o HUD (#bh-*)
 
-   Painéis simples e legíveis; o visual de verdade vem depois. Tudo dentro de #bt-stage é o canvas 1920x1080 escalado por
-   --scale-factor (mesmo padrão das outras telas). O d-pad em si é do 95_battle_dpad.css; aqui só onde ele fica.
+   Tudo fica dentro de .b2 (o palco do menu, o do HUD e a tela de resultados). O palco é um canvas de 1920x1080 escalado com
+   ZOOM, e não com transform como as outras telas: no Ultralight, texto com um scale dentro de outro sai pequeno e espalhado.
 
-   Nada de radial-gradient(ellipse) (o Ultralight desenha um círculo), nada de <use>, e nada position:fixed dentro do
-   canvas escalado (ancora no canvas, não no viewport) — o rodapé de atalhos já está fora dele.
+   As superfícies são texturas prontas (images/battle/v2). Nada de filter, blur ou radial-gradient (caros ou errados no
+   Ultralight), nada de clip-path dentro de outro clip-path (some com tudo: por isso a borda e o miolo são ::before / ::after).
+   A UI antiga está em src/backup_battle_v1.
    ============================================================ */
 
-#screen-battle {
-    display: none;
-}
-
-#screen-battle.active {
-    display: block;
-}
-
-#bt-stage {
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    width: 1920px;
-    height: 1080px;
-    transform: translate(-50%, -50%) scale(var(--scale-factor, 1));
-    transform-origin: center center;
-    z-index: 1;
-    font-family: 'Cinzel', Georgia, serif;
-    color: var(--text-primary);
-}
-
-/* O que cada tela mostra: tudo começa escondido e a tela (data-screen) liga o que é dela. */
-#bt-escape-text,
-#bt-targets,
-#bt-tactics,
-#bt-final {
-    display: none;
-}
-
-#bt-stage[data-screen="escape"] #bt-escape-text { display: block; }
-#bt-stage[data-screen="target"] #bt-targets     { display: block; }
-#bt-stage[data-screen="tactics"] #bt-tactics    { display: block; }
-#bt-stage[data-screen="final"] #bt-final        { display: block; }
-
-/* --------------------------------------------------------- botão e chip genéricos */
-.bt-btn {
-    display: inline-block;
-    padding: 8px 30px;
-    background: linear-gradient(180deg, #34389a 0%, #1b1e75 100%);
-    border: 3px solid var(--border-gold);
-    border-radius: 10px;
-    color: var(--text-primary);
-    font-size: 26px;
-    font-weight: 600;
-    text-align: center;
-    text-shadow: 0 2px 3px rgba(0, 0, 0, 0.85);
-    cursor: pointer;
-}
-
-.bt-btn:hover,
-.bt-btn.current {
-    border-color: var(--gold-bright);
-    background: linear-gradient(180deg, #454ab8 0%, #272b94 100%);
-}
-
-/* --------------------------------------------------------- migalhas (Begin > Vahn > Attack) */
-#bt-crumbs {
-    position: absolute;
-    left: 50px;
-    top: 36px;
-    display: flex;
-    gap: 8px;
-}
-
-.bt-crumb {
-    padding: 8px 28px;
-    background: linear-gradient(180deg, #7a5a30 0%, #4a3418 100%);
-    border: 3px solid #c9a35a;
-    border-radius: 10px;
-    font-size: 32px;
-    font-weight: 600;
-    text-shadow: 0 2px 3px rgba(0, 0, 0, 0.85);
-}
-
-/* --------------------------------------------------------- contagem do auto */
-#bt-auto {
-    position: absolute;
-    left: 960px;
-    top: 36px;
-    transform: translateX(-50%);
-    display: none;
-    align-items: center;
-    gap: 22px;
-}
-
-#bt-auto.active {
-    display: flex;
-}
-
-.bt-auto-text {
-    padding: 8px 26px;
-    background: rgba(8, 20, 48, 0.85);
-    border: 2px solid var(--gold);
-    border-radius: 10px;
-    font-size: 26px;
-    letter-spacing: 3px;
-    color: var(--gold-light);
-}
-
-.bt-auto-cancel {
-    font-size: 22px;
-    padding: 6px 22px;
-}
-
-/* --------------------------------------------------------- onde fica o d-pad */
-#bt-dpad[data-pos="center"] {
-    left: 510px;
-    top: 260px;
-}
-
-#bt-dpad[data-pos="right"] {
-    left: 960px;
-    top: 150px;
-}
-
-#bt-escape-text {
-    position: absolute;
-    left: 960px;
-    top: 200px;
-    transform: translateX(-50%);
-    font-size: 38px;
-    letter-spacing: 3px;
-    color: var(--gold-light);
-    text-shadow: 0 2px 4px rgba(0, 0, 0, 0.9);
-}
-
-/* --------------------------------------------------------- alvos */
-#bt-targets {
-    position: absolute;
-    left: 960px;
-    top: 330px;
-    transform: translateX(-50%);
-    text-align: center;
-}
-
-#bt-targets-title {
-    margin-bottom: 20px;
-    font-size: 34px;
-    letter-spacing: 3px;
-    color: var(--gold-light);
-    text-shadow: 0 2px 4px rgba(0, 0, 0, 0.9);
-}
-
-#bt-targets-list {
-    display: flex;
-    justify-content: center;
-    gap: 22px;
-}
-
-.bt-target {
-    min-width: 220px;
-    padding: 12px 34px;
-    background: linear-gradient(180deg, #34389a 0%, #1b1e75 100%);
-    border: 3px solid var(--border-gold-dim);
-    border-radius: 12px;
-    font-size: 34px;
-    font-weight: 600;
-    text-shadow: 0 2px 3px rgba(0, 0, 0, 0.85);
-    cursor: pointer;
-}
-
-.bt-target:hover {
-    border-color: var(--border-gold);
-}
-
-.bt-target.selected {
-    border-color: var(--gold-bright);
-    background: linear-gradient(180deg, #5560d8 0%, #2f35a8 100%);
-    box-shadow: 0 0 22px rgba(240, 208, 120, 0.55);
-}
-
-/* --------------------------------------------------------- tactics */
-#bt-tactics {
-    position: absolute;
-    left: 960px;
-    top: 150px;
-    width: 1100px;
-    transform: translateX(-50%);
-    padding: 30px 40px 34px;
-    border: 2px solid var(--border-gold-dim);
-}
-
-#bt-tactics-title {
-    text-align: center;
-    font-size: 40px;
-    letter-spacing: 8px;
-    color: var(--gold-light);
-}
-
-#bt-tactics-sub {
-    margin: 6px 0 22px;
-    text-align: center;
-    font-size: 20px;
-    color: var(--text-secondary);
-}
-
-.bt-tactic-row {
-    display: flex;
-    align-items: center;
-    gap: 30px;
-    padding: 10px 14px;
-    border-left: 4px solid transparent;
-}
-
-.bt-tactic-row.current {
-    border-left-color: var(--gold);
-    background: linear-gradient(90deg, rgba(212, 168, 67, 0.20), rgba(212, 168, 67, 0.04) 70%, transparent);
-}
-
-.bt-tactic-name {
-    flex: 0 0 200px;
-    font-size: 34px;
-    font-weight: 600;
-}
-
-.bt-tactic-opts {
-    display: flex;
-    gap: 16px;
-}
-
-.bt-opt {
-    min-width: 230px;
-    padding: 8px 20px;
-    border: 2px solid var(--border-gold-dim);
-    border-radius: 10px;
-    background: rgba(0, 0, 0, 0.3);
-    color: var(--text-secondary);
-    font-size: 28px;
-    text-align: center;
-    cursor: pointer;
-}
-
-.bt-opt:hover {
-    border-color: var(--border-gold);
-    color: var(--text-primary);
-}
-
-.bt-opt.selected {
-    border-color: var(--gold-bright);
-    background: linear-gradient(180deg, #454ab8 0%, #272b94 100%);
-    color: var(--gold-bright);
-}
-
-#bt-tactics-confirm {
-    display: block;
-    width: 300px;
-    margin: 22px auto 0;
-}
-
-/* --------------------------------------------------------- final: quem faz o quê */
-#bt-final {
-    position: absolute;
-    left: 50px;
-    top: 600px;
-}
-
-.bt-final-row {
-    display: flex;
-    gap: 8px;
-    margin-bottom: 14px;
-}
-
-.bt-final-who,
-.bt-final-what,
-.bt-final-target {
-    padding: 8px 26px;
-    background: linear-gradient(180deg, #7a5a30 0%, #4a3418 100%);
-    border: 3px solid #c9a35a;
-    border-radius: 10px;
-    font-size: 32px;
-    font-weight: 600;
-    text-shadow: 0 2px 3px rgba(0, 0, 0, 0.85);
-}
-
-.bt-final-who    { min-width: 150px; }
-.bt-final-what   { min-width: 220px; }
-.bt-final-target { min-width: 220px; }
-
-/* --------------------------------------------------------- recusa */
-#bt-refusal {
-    position: absolute;
-    left: 960px;
-    bottom: 290px;
-    transform: translateX(-50%);
-    display: none;
-    padding: 8px 26px;
-    background: rgba(40, 8, 14, 0.85);
-    border: 2px solid var(--danger);
-    border-radius: 10px;
-    font-size: 26px;
-    color: #ffb4bd;
-}
-
-#bt-refusal.active {
-    display: block;
-}
-
-/* --------------------------------------------------------- janela de entrada (o bloco de Arts) */
-#bt-art {
-    position: absolute;
-    left: 50px;
-    bottom: 160px;
-    width: 1100px;
-    display: none;
-}
-
-#bt-art.active {
-    display: block;
-}
-
-.bt-art-slots {
-    display: flex;
-    gap: 6px;
-    min-height: 66px;
-    margin-bottom: 10px;
-}
-
-.bt-chip {
-    position: relative;
-    min-width: 150px;
-    height: 62px;
-    padding: 0 10px;
-    white-space: nowrap;   /* "Ra-Seru" quebrava no hífen */
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: linear-gradient(180deg, #34389a 0%, #1b1e75 100%);
-    border: 3px solid var(--border-gold);
-    border-radius: 10px;
-    font-size: 28px;
-    font-weight: 600;
-    text-shadow: 0 2px 3px rgba(0, 0, 0, 0.85);
-}
-
-.bt-chip i {
-    position: absolute;
-    right: 8px;
-    bottom: 1px;
-    font-size: 13px;
-    font-style: normal;
-    color: var(--gold-light);
-}
-
-/* Um espaço que ainda cabe: tracejado, vazio. */
-.bt-chip.empty {
-    background: rgba(8, 20, 48, 0.45);
-    border: 3px dashed var(--border-gold-dim);
-    box-shadow: none;
-}
-
-.bt-art-gauge {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-}
-
-.bt-art-label {
-    font-size: 20px;
-    letter-spacing: 3px;
-    color: var(--text-secondary);
-}
-
-.bt-art-track {
-    width: 520px;
-    height: 20px;
-    background: rgba(0, 0, 0, 0.55);
-    border: 2px solid var(--border-gold-dim);
-    border-radius: 10px;
-    overflow: hidden;
-}
-
-.bt-art-fill {
-    height: 100%;
-    background: linear-gradient(180deg, #e8b04a 0%, #a86a1a 100%);
-}
-
-.bt-art-num {
-    font-size: 24px;
-    color: var(--gold-light);
-    font-variant-numeric: tabular-nums;
-}
-
-/* --------------------------------------------------------- painel do grupo (embaixo) */
-#bt-party {
-    position: absolute;
-    left: 40px;
-    right: 40px;
-    bottom: 56px;
-}
-
-#bt-party.all {
-    display: flex;
-    justify-content: center;
-    gap: 24px;
-}
-
-.bt-card {
-    flex: 1 1 0;
-    padding: 10px 22px 12px;
-    background: linear-gradient(180deg, #34389a 0%, #1b1e75 100%);
-    border: 3px solid var(--border-gold-dim);
-    border-radius: 10px;
-}
-
-/* Sozinho na party, o card fica no meio (como no original) e não estica pela tela */
-.bt-card:only-child {
-    max-width: 420px;
-}
-
-.bt-card.down {
-    opacity: 0.5;
-}
-
-.bt-card-top {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 4px;
-}
-
-.bt-name {
-    font-size: 32px;
-    font-weight: 600;
-    text-shadow: 0 2px 3px rgba(0, 0, 0, 0.85);
-}
-
-.bt-lv {
-    font-size: 30px;
-    font-variant-numeric: tabular-nums;
-}
-
-.bt-lv-tag {
-    margin-right: 10px;
-    font-style: normal;
-    font-size: 20px;
-    color: var(--gold-light);
-}
-
-.bt-stat {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 14px;
-    font-size: 30px;
-    font-variant-numeric: tabular-nums;
-}
-
-.bt-tag {
-    padding: 0 10px;
-    border-radius: 4px;
-    font-style: normal;
-    font-size: 19px;
-    font-weight: 700;
-    letter-spacing: 1px;
-    color: #fff;
-}
-
-.bt-tag.hp { background: #c97a10; }
-.bt-tag.mp { background: #1c8a72; }
-.bt-tag.ap { background: #b3243a; }
-
-/* O herói que está sendo comandado: uma faixa só, com a barra de AP em cima à direita. */
-.bt-focus-bar {
-    display: flex;
-    align-items: center;
-    gap: 70px;
-    padding: 10px 30px;
-    background: linear-gradient(180deg, #34389a 0%, #1b1e75 100%);
-    border: 3px solid var(--border-gold);
-    border-radius: 10px;
-}
-
-.bt-focus-bar .bt-name {
-    flex: 0 0 220px;
-}
-
-.bt-focus-bar .bt-stat {
-    flex: 0 0 360px;
-}
-
-.bt-ap {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    width: 560px;
-    margin: 0 0 10px auto;
-    padding: 6px 18px;
-    background: linear-gradient(180deg, #34389a 0%, #1b1e75 100%);
-    border: 3px solid var(--border-gold-dim);
-    border-radius: 10px;
-}
-
-.bt-ap-track {
-    flex: 1 1 auto;
-    height: 18px;
-    background: rgba(0, 0, 0, 0.55);
-    border: 2px solid var(--border-gold-dim);
-    border-radius: 9px;
-    overflow: hidden;
-}
-
-.bt-ap-fill {
-    height: 100%;
-    background: linear-gradient(180deg, #e8b04a 0%, #b3243a 100%);
-}
-
-.bt-ap-num {
-    font-size: 26px;
-    color: var(--gold-light);
-    font-variant-numeric: tabular-nums;
-}
-
-/* --------------------------------------------------------- lista de consulta das Arts (o painel do Triângulo) */
-#bt-artlist {
-    position: absolute;
-    left: 50px;
-    top: 124px;
-    display: none;
-}
-
-#bt-artlist.active {
-    display: block;
-}
-
-/* Fechada: só a aba que diz como abrir */
-.bt-al-tab {
-    display: inline-flex;
-    align-items: center;
-    gap: 12px;
-    padding: 8px 22px;
-    background: linear-gradient(180deg, #1B1E75 0%, #121558 50%, #0C0E45 100%);
-    border: 2px solid #B88A44;
-    border-radius: 10px;
-    font-size: 26px;
-    font-weight: 600;
-    text-shadow: 0 2px 3px rgba(0, 0, 0, 0.85);
-    cursor: pointer;
-}
-
-.bt-al-tab:hover {
-    border-color: var(--gold-bright);
-}
-
-/* Aberta: o painel azul com cinco Arts por página */
-.bt-al-panel {
-    width: 640px;
-    padding: 14px 22px 12px;
-    background: linear-gradient(180deg, #1B1E75 0%, #121558 50%, #0C0E45 100%);
-    border: 2px solid #B88A44;
-    border-radius: 12px;
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
-}
-
-.bt-al-row {
-    padding: 8px 0 10px;
-    border-bottom: 1px solid rgba(184, 138, 68, 0.25);
-}
-
-.bt-al-row:last-of-type {
-    border-bottom: none;
-}
-
-.bt-al-line {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 16px;
-}
-
-.bt-al-name {
-    font-size: 34px;
-    font-weight: 600;
-    text-shadow: 0 2px 3px rgba(0, 0, 0, 0.85);
-}
-
-/* O nome pela cor do tipo, como o original: Miracle vermelha, Hyper laranja, Super amarelada, Regular branca */
-.bt-al-row.miracle .bt-al-name { color: #FF4A3D; }
-.bt-al-row.hyper .bt-al-name   { color: #FF9A2E; }
-.bt-al-row.super .bt-al-name   { color: #F4D35E; }
-
-.bt-al-ap {
-    font-size: 34px;
-    font-weight: 700;
-    color: #f0a040;
-    text-shadow: 0 2px 3px rgba(0, 0, 0, 0.85);
-    font-variant-numeric: tabular-nums;
-}
-
-.bt-al-ap.cost {
-    color: #ff7a6a;
-}
-
-.bt-al-dirs {
-    display: flex;
-    justify-content: flex-end;
-    gap: 4px;
-    margin-top: 4px;
-}
-
-/* As setas SVG (95_battle.html, #ar-<dir>-p / -y): a sombra já vem no símbolo */
-.bt-al-arrow {
-    width: 34px;
-    height: 34px;
-    flex: 0 0 34px;
-}
-
-.bt-al-foot {
-    display: flex;
-    justify-content: space-between;
-    margin-top: 10px;
-    font-size: 22px;
-    color: var(--gold-light);
-}
-
-.bt-al-empty {
-    padding: 16px 0;
-    font-size: 26px;
-    opacity: 0.8;
-}
+/* Pesos fixos: a versão variável da Grenze sai com as letras amontoadas no Ultralight */
+@font-face { font-family: 'Grenze'; src: url('fonts/Grenze-Italic-600.ttf') format('truetype'); font-weight: 600; font-style: italic; }
+@font-face { font-family: 'Grenze'; src: url('fonts/Grenze-Italic-700.ttf') format('truetype'); font-weight: 700; font-style: italic; }
+@font-face { font-family: 'Fira'; src: url('fonts/FiraSansExtraCondensed-BoldItalic.ttf') format('truetype'); font-weight: 700; font-style: italic; }
+@font-face { font-family: 'Fira'; src: url('fonts/FiraSansExtraCondensed-SemiBoldItalic.ttf') format('truetype'); font-weight: 600; font-style: italic; }
+@font-face { font-family: 'Fira'; src: url('fonts/FiraSansExtraCondensed-Medium.ttf') format('truetype'); font-weight: 500; font-style: normal; }
+
+.b2 {
+    --ivory: #fbf3de;
+    --gold: #f2c766;
+    --mute: #b9bbe6;
+    --hot: #ffd08a;
+    --out: cubic-bezier(.16, 1, .3, 1);
+    font-family: Fira, sans-serif;
+    color: var(--ivory);
+}
+
+/* o palco: centrado na janela e escalado com zoom */
+.b2-window { position: fixed; left: 0; top: 0; width: 100%; height: 100%; display: grid; place-items: center; overflow: hidden; }
+#bt-stage, #bh-stage { position: relative; width: 1920px; height: 1080px; zoom: var(--scale-factor, 1); }
+#bt-stage > div, #bh-stage > div { position: absolute; }
+#bh-intro, #bh-numbers, #bh-art, #bt-fx { left: 0; top: 0; width: 1920px; height: 1080px; }
+#bt-fx { width: 0; height: 0; }
+
+/* o contorno escuro do texto solto em cima da cena (não há nada escurecendo o fundo: ele tem que ler até no céu claro) */
+#bt-crumbs, #bt-title, #bt-gauge, #bt-hints, #bt-auto, #bh-boss .who { text-shadow: 0 3px 0 #07061c, 2px 0 0 #07061c, -2px 0 0 #07061c, 0 -2px 0 #07061c, 0 0 8px #07061c; }
+
+/* ---------- onde estou */
+#bt-crumbs { left: 64px; top: 44px; display: flex; align-items: baseline; font: italic 600 34px Grenze; color: var(--mute); }
+#bt-crumbs span + span { margin-left: 18px; padding-left: 30px; position: relative; }
+#bt-crumbs span + span::before {
+    content: ''; position: absolute; left: 0; bottom: .33em; width: 16px; height: 22px;
+    background: url(images/battle/v2/t_gold.png) 0 0 / 120px; clip-path: polygon(0 0, 40% 0, 100% 50%, 40% 100%, 0 100%, 60% 50%);
+}
+#bt-crumbs span:last-child { font-size: 60px; color: var(--ivory); }
+#bt-title { left: 0; width: 1920px; top: 150px; text-align: center; font: italic 600 54px Grenze; }
+
+/* ---------- os botões em lâmina */
+#bt-pad { width: 0; height: 0; left: 960px; top: 350px; }
+#bt-stage[data-side] #bt-pad { left: 1385px; top: 355px; }
+#bt-pad .cross { position: absolute; left: -44px; top: -44px; width: 88px; }
+.b2 .blade {
+    position: absolute; width: 380px; height: 116px; left: -190px; top: -58px; border: 0; padding: 0;
+    background: url(images/battle/v2/blade_left.png) center / 100% 100%; color: var(--ivory); cursor: pointer;
+    font: italic 600 46px/104px Grenze; text-align: center; text-shadow: 0 3px 0 rgba(8, 6, 36, .85);
+    transform: translate(var(--x), var(--y));
+    animation: b2-draw .42s var(--out) backwards;
+}
+.b2 .blade::after {
+    content: ''; position: absolute; left: 0; top: 0; right: 0; bottom: 0;
+    background: url(images/battle/v2/blade_hot.png) center / 100% 100%; opacity: 0; z-index: -1;
+}
+.b2 .blade { z-index: 0; }
+.b2 .blade:hover::after { opacity: 1; }
+.b2 .hot { position: absolute; left: 0; top: 0; width: 380px; height: 116px; background: url(images/battle/v2/blade_hot.png) center / 100% 100%; font: italic 600 46px/104px Grenze; text-align: center; text-shadow: 0 3px 0 rgba(8, 6, 36, .85); }
+.b2 .float { position: absolute; left: 0; top: 0; width: 1000px; text-align: center; font: italic 600 44px Grenze; text-shadow: 0 3px 0 #07061c, 0 0 3px #07061c; white-space: nowrap; }
+.b2 .blade.blade.off { background-image: url(images/battle/v2/blade_off.png); color: #8f90a8; }
+.b2 .blade.off::after { display: none; }
+.b2 .blade .cost { position: absolute; right: 66px; top: 5px; font: italic 600 23px/104px Fira; color: var(--hot); }
+.b2 .blade.up { background-image: url(images/battle/v2/blade_up.png); }
+.b2 .blade.right { background-image: url(images/battle/v2/blade_right.png); }
+.b2 .blade.down { background-image: url(images/battle/v2/blade_down.png); }
+.b2 .blade.up { --x: 0px; --y: -104px; animation-delay: .03s; }
+.b2 .blade.left { --x: -222px; --y: 0px; }
+.b2 .blade.right { --x: 222px; --y: 0px; animation-delay: .06s; }
+.b2 .blade.down { --x: 0px; --y: 104px; animation-delay: .09s; }
+@keyframes b2-draw { from { transform: translate(0, 0) scale(.2, .7); opacity: 0; } }
+
+/* ---------- a placa do herói */
+.b2 .party { left: 0; top: 0; width: 0; height: 0; }
+.b2 .plate {
+    position: absolute; width: var(--w); height: 220px; top: 790px;
+    transition: transform .5s var(--out), opacity .3s;
+    animation: b2-rise .6s var(--out) backwards;
+}
+@keyframes b2-rise { from { transform: translateY(90px); opacity: 0; } }
+.b2 .plate .bg { position: absolute; left: 0; top: 0; width: 100%; height: 220px; }
+.b2 .plate .shard { position: absolute; left: 2px; top: -16px; width: 210px; height: 220px; }
+/* a máscara segue a lateral do estilhaço; a cabeça passa por cima dele */
+.b2 .plate .face { position: absolute; left: -10px; top: -58px; width: 246px; height: 246px;
+    clip-path: polygon(0 0, 100% 0, 100% 66%, 80% 66%, 73.4% 98%, 10% 98%, 14% 78%, 0 78%); }
+.b2 .plate .face.noa { clip-path: polygon(0 0, 100% 0, 100% 76%, 78.5% 76%, 73.4% 98%, 10% 98%, 11% 92%, 0 92%); }
+.b2 .plate .body { position: absolute; left: 234px; right: 56px; top: 14px; bottom: 26px; }
+.b2 .plate.noface .shard, .b2 .plate.noface .face { display: none; }
+.b2 .plate.noface .body { left: 70px; }
+.b2 .plate .who { display: flex; align-items: baseline; justify-content: space-between; height: 48px; }
+.b2 .plate .name { font: italic 600 50px/48px Grenze; text-shadow: 0 3px 0 #0a0930; }
+.b2 .plate .lv { font: italic 600 26px/48px Fira; color: var(--gold); text-shadow: 0 2px 0 #0a0930; }
+.b2 .plate .lv b { font-size: 40px; color: var(--ivory); margin-left: 6px; }
+.b2 .stat { position: relative; }
+.b2 .stat .n { display: flex; white-space: nowrap; align-items: baseline; text-shadow: 0 2px 0 #0a0930; }
+.b2 .stat i { font: italic 600 24px/1 Fira; margin-right: auto; }
+.b2 .stat b { font: italic 700 34px/36px Fira; }
+.b2 .stat s { font: italic 600 25px/36px Fira; color: var(--mute); text-decoration: none; margin-left: 5px; }
+.b2 .stat.hp i { color: #a5f08a; } .b2 .stat.mp i { color: #8fe0ff; } .b2 .stat.ap i { color: #ff8a6a; }
+.b2 .stat.hp b { font-size: 52px; line-height: 46px; } .b2 .stat.hp s { font-size: 31px; }
+.b2 .track { position: relative; height: 12px; background: #05041a; clip-path: polygon(4px 0, 100% 0, calc(100% - 8px) 100%, 0 100%, 0 40%); }
+.b2 .stat.hp .track { height: 18px; clip-path: polygon(8px 0, 100% 0, calc(100% - 14px) 100%, 0 100%); }
+.b2 .fill { position: absolute; left: 2px; top: 2px; bottom: 2px; width: calc((100% - 4px) * var(--v)); transition: width .6s var(--out); background-size: 260px; }
+.b2 .stat em { font: italic 700 23px/36px Fira; margin: 0 5px 0 4px; }
+.b2 .gain em { color: #ffe27a; } .b2 .spend em { color: #ff8f7a; }
+/* a prévia do AP: o pedaço que entra (laranja) ou que sai (quase branco) */
+.b2 .ghost { position: absolute; top: 2px; bottom: 2px; left: calc(2px + (100% - 4px) * var(--v)); width: calc((100% - 4px) * var(--d, 0)); animation: b2-pulse .5s ease-in-out infinite alternate; }
+.b2 .gain .ghost { background: #ffa06a; } .b2 .spend .ghost { background: #ffe6da; }
+@keyframes b2-pulse { from { opacity: .45; } }
+/* AP cheio: a barra e o número piscam em vermelho */
+.b2 .full.ap b, .b2 .full.ap i { animation: b2-hot .45s ease-in-out infinite alternate; }
+@keyframes b2-hot { to { color: #ff4a30; } }
+.b2 .full.ap .track::after { content: ''; position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: #ff7a58; animation: b2-pulse2 .45s ease-in-out infinite alternate; }
+@keyframes b2-pulse2 { from { opacity: 0; } to { opacity: .9; } }
+.b2 .guard { width: 30px; height: 35px; align-self: center; margin: 4px auto 0 14px; fill: #8fe0ff; stroke: #0a0930; stroke-width: 2; }
+/* a barra do boss: no topo, com o brasão do elemento e o nome embaixo */
+#bh-boss { left: 380px; top: 10px; width: 1160px; height: 210px; display: none; }
+#bh-boss.on { display: block; }
+#bh-boss .frame { position: absolute; left: 0; top: 0; width: 1160px; height: 94px; }
+#bh-boss .crest { position: absolute; left: 550px; top: -4px; width: 60px; }
+#bh-boss .track { position: absolute; left: 62px; top: 45px; width: 1036px; height: 21px; background: #0a0208; clip-path: polygon(0 50%, 20px 0, calc(100% - 20px) 0, 100% 50%, calc(100% - 20px) 100%, 20px 100%); }
+#bh-boss .fill { background: none; overflow: hidden; }
+#bh-boss .fill u { position: absolute; left: 0; top: 0; bottom: 0; width: 1400px; background: linear-gradient(180deg, rgba(255, 190, 120, .35), transparent 45%, rgba(10, 0, 8, .55)), url(images/battle/v2/t_boss.png) 0 0 / 340px; animation: b2-lava 14s linear infinite; animation-delay: inherit; }
+@keyframes b2-lava { to { transform: translateX(-340px); } }
+/* a vida acaba num brilho vermelho de corte seco */
+#bh-boss .fill::after { left: auto; right: 0; top: 0; bottom: 0; width: 36px; height: auto; background: linear-gradient(90deg, transparent, #ff1e10 80%); }
+/* vida baixa: só o que resta pisca */
+#bh-boss .low .fill::before { content: ''; z-index: 1; position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: #ff5a3a; animation: b2-pulse2 .6s ease-in-out infinite alternate; animation-delay: inherit; opacity: 0; }
+#bh-boss .who { position: absolute; left: 0; right: 0; top: 76px; height: 66px; display: flex; justify-content: center; align-items: baseline; }
+#bh-boss .who::before, #bh-boss .who::after { content: ''; width: 150px; height: 6px; align-self: center; margin: 8px 24px 0; background: url(images/battle/v2/t_gold.png) 0 0 / 200px; clip-path: polygon(0 50%, 100% 0, 100% 100%); }
+#bh-boss .who::after { clip-path: polygon(0 0, 100% 50%, 0 100%); }
+#bh-boss .name { font: italic 600 62px/66px Grenze; text-shadow: 0 3px 0 #12030a, 0 0 6px #12030a; }
+#bh-boss .lv { margin-left: 18px; font: italic 600 26px Fira; color: var(--gold); text-shadow: 0 2px 0 #12030a; }
+#bh-boss .lv b { font-size: 40px; line-height: 40px; color: var(--ivory); margin-left: 6px; }
+/* elemento e "dá para capturar": img/el_*.png e img/capture.png, provisórios */
+.b2 .ico { width: 44px; height: 44px; align-self: center; }
+.b2 .plate.foe .name { margin: 0 auto 0 10px; }
+.b2 .plate.foe .lv { margin-left: 14px; }
+
+/* o rastro do HP: fica vermelho escuro enquanto apanha e desce quando os golpes param */
+.b2 .trail { position: absolute; left: 2px; top: 2px; bottom: 2px; width: calc((100% - 4px) * var(--v)); background: #ffe9c4; transition: width .5s ease-in .45s; }
+.b2 .hp .trail { background: #6e0a14; }
+.b2 .stat.hp .fill { transition-duration: .12s; }
+.b2 .fill::after { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 28%; background: rgba(255, 255, 255, .32); }
+.b2 .hp .fill { background-image: url(images/battle/v2/t_jade.png); }
+.b2 .mp .fill { background-image: url(images/battle/v2/t_azure.png); }
+.b2 .ap .fill { background-image: url(images/battle/v2/t_crimson.png); }
+.b2 .low .fill { background-image: url(images/battle/v2/t_crimson.png); }
+.b2 .low.hp i, .b2 .low.hp b { color: #ffb35c; }
+.b2 .pair { display: flex; gap: 20px; margin-top: 5px; }
+.b2 .pair .stat { flex: 1; } .b2 .pair .stat.ap { flex: 1.22; }
+
+/* zoom e não scale: no Ultralight o texto dentro de um scale sai pequeno e espalhado. As medidas daqui já contam o zoom */
+.b2 .party .plate:not(.foe) { zoom: .84; top: 982px; }
+/* no canto direito: o herói da vez; com a barra na tela ele sobe, porque ela vai até o fim */
+#bt-stage[data-screen=attack] .party .plate { transform: translateY(calc((-172px - var(--lift, 0px)) / .84)); }
+.b2 .gained { position: absolute; right: 56px; bottom: 212px; font: italic 700 58px/60px Fira; color: #ff7a58; transform-origin: 100% 100%; text-shadow: 0 3px 0 #07061c, 0 0 4px #07061c; }
+/* quem apanha, no canto, com o contador fixo do lado */
+.b2 .party .plate.foe { top: 860px; }
+#bh-count { right: 626px; bottom: 70px; min-width: 268px; font: italic 600 50px/84px Grenze; white-space: nowrap; text-shadow: 0 3px 0 #07061c, 0 0 4px #07061c; }
+#bh-count div { display: flex; justify-content: space-between; align-items: center; height: 98px; }
+#bh-count i { font-style: italic; margin-right: 26px; }
+#bh-count span { transform-origin: 100% 60%; line-height: 0; }
+#bh-count img { height: 88px; margin-left: -4px; }
+#bh-count .total { height: 68px; }
+#bh-count .total img { height: 60px; margin-left: -3px; }
+.b2 .plan { position: absolute; left: 234px; bottom: 214px; white-space: nowrap; text-shadow: 0 2px 0 #07061c, 0 0 3px #07061c, 0 0 3px #07061c; }
+.b2 .plate.noface .plan { left: 70px; }
+.b2 .plan b { font: italic 600 46px/50px Grenze; color: var(--hot); }
+.b2 .plan i { margin-left: 16px; font: italic 600 32px Fira; }
+.b2 .plan p { display: flex; }
+
+/* ---------- a barra de ação: cresce com o gauge (--g), os blocos não mudam de tamanho */
+/* sobe pelo bottom, e não por transform: no Ultralight o transform redesenha a textura borrada e ela "troca" quando a subida acaba */
+#bt-action { left: 40px; bottom: 76px; display: none; animation: b2-climb .5s var(--out) backwards; }
+@keyframes b2-climb { from { bottom: -300px; } }
+#bt-stage[data-screen=attack] #bt-action { display: block; }
+#bt-gauge { padding-left: 62px; font: italic 600 28px/44px Fira; }
+#bt-gauge b { font-size: 42px; } #bt-gauge s { text-decoration: none; color: var(--mute); }
+#bt-bar { position: relative; height: 124px; width: calc(var(--g) + 116px); transition: width .9s var(--out); }
+#bt-bar > * { position: absolute; }
+#bt-frame { left: 0; top: 0; right: 0; height: 124px; border: solid transparent; border-width: 0 106px 0 70px; border-image: url(images/battle/v2/bar_frame.png) 0 212 0 140 fill stretch; pointer-events: none; }
+#bt-trough, #bt-flash, #bt-sweep-box { left: 24px; right: 58px; top: 24px; height: 76px; clip-path: polygon(0 50%, 34px 0, 100% 0, 100% 100%, 34px 100%); }
+#bt-trough::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: calc(100% + 512px); background: linear-gradient(180deg, rgba(30, 0, 12, .55), transparent 35%, transparent 70%, rgba(20, 0, 10, .5)), url(images/battle/v2/t_crimson.png) 0 0 / 512px; animation: b2-churn 26s linear infinite; }
+@keyframes b2-churn { to { transform: translateX(-512px); } }
+#bt-action.grow #bt-flash { animation: b2-charge .45s ease-in-out 4 alternate; }
+@keyframes b2-charge { to { opacity: .55; } }
+#bt-mult { right: 18px; top: 24px; width: 80px; text-align: center; font: italic 700 42px/76px Fira; text-shadow: 0 2px 0 #2a1204, 0 0 4px #2a1204, 0 0 4px #2a1204; }
+#bt-sweep-box { pointer-events: none; }
+#bt-sweep { position: absolute; top: 0; height: 76px; opacity: 0; background: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, .85) 50%, transparent 70%) no-repeat; }
+#bt-burst { left: 0; top: 0; width: 1920px; height: 1080px; opacity: 0; pointer-events: none; }
+
+/* o nome da Art, com o traço cobrindo os blocos dela */
+#bt-tags { position: relative; margin-left: 24px; transition: height .18s var(--out); }
+.b2 .tag { position: absolute; height: 38px; display: flex; justify-content: center; align-items: baseline; white-space: nowrap; font: italic 600 32px/32px Grenze; color: var(--k); text-shadow: 0 2px 0 #07061c, 0 0 2px #07061c, 2px 0 0 #07061c, -2px 0 0 #07061c; }
+.b2 .tag::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: var(--k); clip-path: polygon(0 100%, 6px 0, calc(100% - 6px) 0, 100% 100%); }
+.b2 .tag i { margin-left: 10px; font: italic 600 23px Fira; color: var(--ivory); }
+.b2 .k-Regular { --k: #86f2ff; --t: url(images/battle/v2/t_aqua.png); } .b2 .k-Hyper { --k: #ffa257; --t: url(images/battle/v2/t_ember.png); }
+.b2 .k-Super { --k: #ff8fdc; --t: url(images/battle/v2/t_rose.png); } .b2 .k-Miracle { --k: #ffe27a; --t: url(images/battle/v2/t_sun.png); }
+.b2 .k-poor { --k: #a9a6b8; } .b2 .k-poor i { color: #ffb08a; }
+#bt-flash { background: #ffe7b0; opacity: 0; }
+#bt-chain { left: 24px; top: 24px; }
+
+/* o bloco: ponta à esquerda, encaixe à direita; o próximo entra no encaixe */
+/* a borda (::before) e o miolo (o u, ou o ::after nas setas) são irmãos: no Ultralight, um clip-path dentro de outro some com tudo */
+.b2 .link { position: absolute; top: 0; height: 76px; width: var(--w); }
+.b2 .link span, .b2 .link svg { z-index: 1; }
+.b2 .link::before { content: ''; position: absolute; left: 0; right: 0; top: 0; bottom: 0; clip-path: polygon(0 50%, 34px 0, 100% 0, calc(100% - 34px) 50%, 100% 100%, 34px 100%); background: url(images/battle/v2/t_gold.png) var(--o, 0) 0 / 360px; }
+.b2 .link span { position: absolute; left: 12px; right: 30px; text-align: center; font: italic 600 40px/72px Grenze; text-shadow: 0 2px 0 rgba(8, 6, 36, .9), 0 0 5px rgba(8, 6, 36, .9); }
+/* A textura que corre (blocos, trilho, lava do boss) é uma peça larga que ANDA dentro do recorte, nunca um background-position animado:
+   com a textura redimensionada, o Ultralight erra a posição e o desenho inteiro pula a cada volta */
+.b2 .link u { position: absolute; left: 6px; right: 5px; top: 5px; bottom: 5px; clip-path: polygon(0 50%, 31px 0, 100% 0, calc(100% - 31px) 50%, 100% 100%, 31px 100%); }
+.b2 .link u::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 640px; animation: b2-stream 16s linear infinite;
+    background: linear-gradient(180deg, rgba(140, 160, 255, .35), transparent 40%, rgba(6, 4, 40, .5)), var(--t, url(images/battle/v2/t_lapis.png)) var(--o, 0) 0 / 420px; }
+@keyframes b2-stream { to { transform: translateX(-420px); } }
+#bt-fx .link { left: 0; top: 0; }
+.b2 .spark { position: absolute; width: 64px; height: 10px; background: linear-gradient(90deg, #fff6d0, #ffb84a); clip-path: polygon(0 50%, 70% 0, 100% 50%, 70% 100%); }
+
+/* ---------- alvo, táticas, resumo, lista de Arts */
+
+
+
+.b2 .plate.foe { transform: scale(1.1); transform-origin: 100% 100%; --w: 520px; left: -240px; top: 0; height: 150px; }
+.b2 .plate.foe .bg { height: 160px; }
+.b2 .plate.foe .body { left: 66px; right: 116px; }
+.b2 .foe .hp .fill { background-image: url(images/battle/v2/t_crimson.png); }
+.b2 .foe .hp i { color: #ff9d8a; }
+
+@keyframes b2-bob { to { transform: translateY(10px); } }
+#bt-rows { left: 0; width: 1920px; top: 270px; }
+.b2 .row { display: flex; align-items: center; justify-content: center; height: 100px; }
+.b2 .row .blade { position: relative; left: 0; top: 0; flex: none; margin: 0 -14px; transform: none; animation: none; }
+.b2 .row .name { width: 200px; font: italic 600 50px Grenze; text-shadow: 0 3px 0 #07061c; }
+.b2 .row .blade.sel::after { opacity: 1; }
+.b2 .row.cur .name { color: var(--hot); }
+.b2 .row .blade { opacity: .72; } .b2 .row.cur .blade, .b2 .row .blade.sel { opacity: 1; }
+#bt-list { left: 20px; top: 128px; width: 760px; height: 640px; padding: 46px 130px 0 64px; background: url(images/battle/v2/panel.png) 0 0 / 100% 100%; display: none; animation: b2-wipe .35s var(--out); transition: height .18s var(--out); }
+#bt-list.on { display: block; }
+@keyframes b2-wipe { from { clip-path: polygon(0 0, 0 0, 0 100%, 0 100%); } to { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); } }
+.b2 .art { height: 104px; }
+.b2 .art div { display: flex; justify-content: space-between; align-items: baseline; }
+.b2 .art em { font: italic 600 38px/46px Grenze; }
+.b2 .art b { font: italic 600 30px Fira; color: var(--gold); }
+.b2 .art em { color: var(--k, var(--ivory)); }
+.b2 .art.short em, .b2 .art.short b { opacity: .55; }
+.b2 .art.short b { color: #ffb08a; opacity: 1; }
+.b2 .art p .link::after, .b2 .plan p .link::after { background: linear-gradient(180deg, rgba(10, 8, 40, .2), rgba(6, 4, 40, .65)), url(images/battle/v2/t_lapis.png) var(--o, 0) 0 / 420px; }
+.b2 .art p .link.done::after { background: linear-gradient(180deg, rgba(255, 255, 255, .3), transparent 45%), var(--t) var(--o, 0) 0 / 200px; }
+.b2 .art p .done svg { fill: #fff; stroke: #0a0830; stroke-width: 2; paint-order: stroke; }
+.b2 .none { font: italic 600 34px Grenze; color: var(--mute); }
+.b2 .foot { position: absolute; left: 64px; bottom: 34px; font: 500 24px Fira; color: var(--mute); }
+.b2 .art p { display: flex; margin-top: 4px; }
+.b2 .art p .link, .b2 .plan p .link { position: relative; width: 62px; height: 34px; margin-right: -9px; }
+.b2 .art p .link::before, .b2 .plan p .link::before { background-size: 200px;
+    clip-path: polygon(0 50%, 14px 0, 100% 0, calc(100% - 14px) 50%, 100% 100%, 14px 100%); }
+.b2 .art p .link::after, .b2 .plan p .link::after { content: ''; position: absolute; left: 3px; right: 2px; top: 2px; bottom: 2px; clip-path: polygon(0 50%, 13px 0, 100% 0, calc(100% - 13px) 50%, 100% 100%, 13px 100%); }
+.b2 .art p svg, .b2 .plan p svg { position: absolute; left: 21px; top: 8px; width: 18px; height: 18px; fill: var(--ivory); }
+
+.b2 .plan p .link { width: 49px; margin-right: -9px; } .b2 .plan p svg { left: 15px; }
+
+/* ---------- abertura: os nomes dos inimigos */
+#bh-intro > div { position: absolute; }
+#bh-intro .group { top: 250px; height: 118px; padding: 0 84px 10px 56px; display: flex; align-items: center; white-space: nowrap; transform: translateX(-50%); background: url(images/battle/v2/plate.png) center / 100% 118%; animation: b2-slash .5s var(--out) backwards; }
+@keyframes b2-slash { from { transform: translateX(calc(-50% - 150px)); opacity: 0; } }
+#bh-intro .ico { width: 62px; height: 62px; }
+#bh-intro .name { margin-left: 14px; font: italic 600 66px/100px Grenze; text-shadow: 0 3px 0 #0a0930; }
+#bh-intro .lv { margin-left: 18px; font: italic 600 28px Fira; color: var(--gold); } #bh-intro .lv b { margin-left: 5px; font-size: 44px; color: var(--ivory); }
+#bh-intro .group .n { margin-left: 22px; font: italic 700 50px Fira; color: var(--hot); }
+/* a frase da formação: vermelha quando é ruim para o grupo */
+#bh-intro .line { left: 260px; width: 1400px; top: 84px; height: 96px; animation: b2-unroll .5s var(--out) backwards; }
+#bh-intro .line::before, #bh-intro .line::after { content: ''; position: absolute; left: 0; right: 0; top: 0; bottom: 0; background: url(images/battle/v2/t_gold.png) 0 0 / 420px; clip-path: polygon(0 50%, 44px 0, calc(100% - 44px) 0, 100% 50%, calc(100% - 44px) 100%, 44px 100%); }
+#bh-intro .line::after { left: 8px; right: 8px; top: 4px; bottom: 4px; background: linear-gradient(180deg, rgba(255, 255, 255, .14), transparent 45%, rgba(6, 4, 30, .5)), url(images/battle/v2/t_lapis.png) 0 0 / 512px; clip-path: polygon(0 50%, 41px 0, calc(100% - 41px) 0, 100% 50%, calc(100% - 41px) 100%, 41px 100%); }
+#bh-intro .line.bad::after { background-image: linear-gradient(180deg, rgba(255, 255, 255, .14), transparent 45%, rgba(30, 0, 10, .5)), url(images/battle/v2/t_crimson.png); }
+#bh-intro .line span { position: absolute; z-index: 1; left: 0; right: 0; text-align: center; font: italic 600 58px/92px Grenze; text-shadow: 0 3px 0 rgba(8, 4, 24, .9), 0 0 6px rgba(8, 4, 24, .8); }
+@keyframes b2-unroll { from { transform: scaleX(.1); opacity: 0; } }
+/* boss: tarjas de cinema e o nome enorme */
+/* passam do palco para os lados e, na sombra, para cima e para baixo: cobrem a janela de qualquer formato */
+#bh-intro .lid { left: -1920px; right: -1920px; bottom: 0; height: 110px; background: #04030c; box-shadow: 0 110px 0 #04030c, 0 220px 0 #04030c; animation: b2-lid .7s var(--out) backwards; }
+#bh-intro .lid.top { top: 0; bottom: auto; box-shadow: 0 -110px 0 #04030c, 0 -220px 0 #04030c; animation-name: b2-lidtop; }
+@keyframes b2-lid { from { transform: translateY(var(--far)); } } @keyframes b2-lidtop { from { transform: translateY(calc(-1 * var(--far))); } }
+#bh-intro .title { left: 0; right: 0; top: 610px; height: 330px; text-align: center; animation: b2-fade .6s .1s backwards; }
+@keyframes b2-fade { from { opacity: 0; } }
+#bh-intro .band { left: -1920px; right: -1920px; top: 610px; height: 330px; background: linear-gradient(180deg, transparent, rgba(10, 2, 12, .82) 32%, rgba(10, 2, 12, .82) 78%, transparent); animation: b2-fade .6s .1s backwards; }
+#bh-intro .title img { position: absolute; left: 900px; top: -58px; width: 120px; }
+#bh-intro .title .big { padding-top: 54px; font: italic 600 200px/200px Grenze; text-shadow: 0 6px 0 #12030a, 0 0 14px #12030a; animation: b2-loom 3.2s cubic-bezier(.1, .8, .2, 1) .1s backwards; }
+@keyframes b2-loom { from { transform: scale(1.35); opacity: 0; } 25% { opacity: 1; } }
+#bh-intro .title::before, #bh-intro .title::after { content: ''; position: absolute; top: 281px; left: 400px; width: 460px; height: 6px; background: url(images/battle/v2/t_gold.png) 0 0 / 300px; clip-path: polygon(0 50%, 100% 0, 100% 100%); transform-origin: 100% 50%; animation: b2-unroll .9s var(--out) .5s backwards; }
+#bh-intro .title::after { left: 1060px; clip-path: polygon(0 0, 100% 50%, 0 100%); transform-origin: 0 50%; }
+#bh-intro .title .lv { position: absolute; left: 0; right: 0; top: 256px; margin: 0; text-align: center; }
+
+/* ---------- resultados da vitória */
+.b2 .col { position: absolute; top: 0; width: 640px; height: 1080px; overflow: hidden; }
+.b2 .col .shade { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: linear-gradient(0deg, rgba(6, 5, 28, .92) 0, rgba(6, 5, 28, .5) 420px, transparent 700px); }
+.b2 .col::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 8px; background: url(images/battle/v2/t_gold.png) 0 0 / 300px; transform: scaleX(0); transition: transform .35s var(--out); }
+.b2 .col.now::after { transform: none; }
+.b2 .rule { position: absolute; top: 0; width: 6px; height: 1080px; background: linear-gradient(90deg, rgba(255, 255, 255, .35), transparent 40%, rgba(0, 0, 0, .5)), url(images/battle/v2/t_gold.png) 0 0 / 260px; animation: b2-fall .8s var(--out) .15s backwards; }
+@keyframes b2-fall { from { transform: scaleY(0); } }
+.b2 .plate.rs { --w: 500px; left: 78px; top: 622px; height: 320px; }
+.b2 .plate.rs .bg { height: 334px; }
+.b2 .plate.rs .body { left: 52px; right: 52px; }
+/* o level up: a placa de ouro sobe por trás dos números */
+.b2 .flood { position: absolute; left: 0; bottom: -14px; width: 500px; height: 100%; overflow: hidden; opacity: 0; }
+.b2 .plate.rs .bronze { opacity: 0; }
+.b2 .up .plate.rs .bronze { opacity: 1; transition: opacity .01s .47s; }   /* troca escondida atrás do ouro */
+.b2 .up .xp .sub, .b2 .up .stat s { color: #ead3a0; }
+.b2 .flood img { position: absolute; left: 0; bottom: 0; width: 500px; height: 334px; }
+.b2 .rs .stat.mp { margin-top: 6px; }
+.b2 .up .lv b { color: #ffe27a; font-size: 54px; line-height: 40px; }
+.b2 .xp { position: absolute; left: 40px; right: 58px; top: 184px; text-shadow: 0 2px 0 #0a0930; }
+.b2 .xp .n { display: flex; justify-content: space-between; align-items: baseline; }
+.b2 .xp i { font: italic 600 26px Fira; color: var(--gold); }
+.b2 .xp .n b { font: italic 700 50px/48px Fira; color: #ffe27a; }
+.b2 .xp .track { height: 16px; }
+.b2 .xp .fill { transition: none; background-image: linear-gradient(rgba(255, 214, 96, .35), rgba(255, 170, 40, .25)), url(images/battle/v2/t_gold.png); }
+.b2 .xp .sub { display: flex; justify-content: space-between; margin-top: 6px; font: italic 600 25px/36px Fira; color: var(--mute); }
+.b2 .xp .sub b { margin-left: 10px; font-size: 32px; font-weight: 700; color: var(--ivory); }
+.b2 .lvup { position: absolute; left: 0; right: 0; top: -104px; text-align: center; opacity: 0; font: italic 700 92px/96px Grenze; color: #ffe27a; text-shadow: 0 4px 0 #5a1a04, 0 0 8px #3a1004, 0 0 8px #3a1004; }
+.b2 .lvup b { font: italic 700 88px/96px Fira; color: var(--ivory); }
+.b2 .up .lvup { opacity: 1; }
+.b2 .gold { position: absolute; left: 610px; bottom: 22px; width: 700px; height: 92px; padding: 0 92px 0 70px; display: flex; justify-content: space-between; align-items: center; background: url(images/battle/v2/plate.png) center / 100% 118%; text-shadow: 0 2px 0 #0a0930; animation: b2-rise .6s var(--out) .6s backwards; }
+.b2 .gold i { font: italic 600 38px Grenze; color: var(--gold); } .b2 .gold b, .b2 .gold em { margin-left: 22px; font: italic 700 50px Fira; } .b2 .gold em { color: #ffe27a; }
+
+/* ---------- recado e atalhos */
+#bt-refusal { left: 0; width: 1920px; top: 640px; text-align: center; font: italic 600 40px Grenze; color: #ffc3a0; text-shadow: 0 3px 0 #1a0410; line-height: 64px; background: linear-gradient(90deg, transparent, rgba(20, 5, 34, .85) 28%, rgba(20, 5, 34, .85) 72%, transparent); opacity: 0; transition: opacity .2s; }
+#bt-stage[data-side] #bt-refusal { left: 925px; width: 920px; top: 110px; }
+#bt-refusal.on { opacity: 1; }
+#bt-hints { left: 64px; bottom: 26px; font: 500 25px/34px Fira; color: var(--mute); }
+#bt-hints span { margin-right: 34px; }
+.b2 kbd { font: 500 23px/30px Fira; display: inline-block; min-width: 34px; padding: 0 10px; margin-right: 6px; text-align: center; color: var(--ivory); background: url(images/battle/v2/t_ink.png) 0 0 / 200px; box-shadow: inset 0 0 0 2px #8d6a35; }
+
+/* ---------- só do jogo */
+.b2 .plate.down { opacity: .45; }
+.b2 .noart { visibility: hidden; }
+
+/* os alvos: uma placa por inimigo vivo, a escolhida acesa com a ponta em cima */
+#bt-targets { left: 120px; width: 1680px; top: 300px; display: flex; flex-wrap: wrap; justify-content: center; }
+.b2 .pick { position: relative; min-width: 380px; height: 116px; margin: 0 6px 44px; padding: 0 84px 10px 64px; font: italic 600 48px/104px Grenze; text-align: center; white-space: nowrap; text-shadow: 0 3px 0 #0a0930; cursor: pointer;
+    background: url(images/battle/v2/plate.png) center / 100% 118%; opacity: .7; }
+.b2 .pick.sel { opacity: 1; color: var(--hot); }
+.b2 .pick.sel::before { content: ''; position: absolute; left: 50%; top: -46px; margin-left: -17px; width: 34px; height: 44px; background: url(images/battle/v2/t_gold.png) 0 0 / 130px; clip-path: polygon(0 0, 50% 22%, 100% 0, 50% 100%); animation: b2-bob 1.1s ease-in-out infinite alternate; }
+
+#bt-auto { right: 64px; top: 52px; font: italic 600 38px Grenze; color: var(--hot); }
+#bt-auto span { cursor: pointer; margin-left: 24px; font: 500 25px Fira; color: var(--ivory); }
 
 /* ==== 97_battle_hud.css ==== */
 /* ============================================================
-   97_battle_hud.css — HUD DA LUTA (camada sem input)
-
-   Os nomes da abertura e a linha de formação. Tudo dentro de #bh-stage é o canvas 1920x1080 escalado por
-   --scale-factor, como as outras telas. A camada inteira ignora o mouse (pointer-events: none) e fica por baixo
-   das telas com input (o menu da luta, o de pausa).
-
-   O original (battle-hud.md, "The battle-intro enemy-name banner"): os rótulos na moldura da janela de mensagem,
-   em y = 48 de 228, centrados no grupo; a linha de formação em (16, 12), 288 de largura. Aqui o painel azul das
-   outras telas da luta.
+   97_battle_hud.css — HUD DA LUTA: a camada sem input, os números de golpe, o banner das Arts e a tela de resultados
+   As peças (cartão, barras, abertura, boss) são do 96_battle.css.
    ============================================================ */
 
-#battle-hud {
-    position: fixed;
-    left: 0;
-    top: 0;
-    width: 100%;
-    height: 100%;
-    pointer-events: none;
-    z-index: 0;
-}
+#battle-hud { position: fixed; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
 
-#bh-stage {
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    width: 1920px;
-    height: 1080px;
-    transform: translate(-50%, -50%) scale(var(--scale-factor, 1));
-    transform-origin: center center;
-    font-family: 'Cinzel', Georgia, serif;
-    color: var(--text-primary);
-}
+/* sem card no canto (o contador fica sozinho) */
+#bh-count.alone { right: 64px; }
+#bh-count { transition: opacity .25s; }
+#bh-count.off { opacity: 0; }
 
-/* --------------------------------------------------------- a linha de formação (topo, quase a largura toda) */
-#bh-line {
-    position: absolute;
-    left: 96px;
-    top: 48px;
-    width: 1728px;
-    padding: 14px 0;
-    text-align: center;
-    font-size: 34px;
-    font-weight: 600;
-    background: linear-gradient(180deg, #1B1E75 0%, #121558 50%, #0C0E45 100%);
-    border: 2px solid #B88A44;
-    border-radius: 10px;
-    text-shadow: 0 2px 3px rgba(0, 0, 0, 0.85);
-    display: none;
-}
-
-#bh-line.active {
-    display: block;
-    animation: bhIn 0.12s ease-out both;
-}
-
-/* --------------------------------------------------------- os nomes dos inimigos */
-#bh-names {
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 1920px;
-    height: 1080px;
-}
-
-.bh-name {
-    position: absolute;
-    top: 228px;
-    padding: 10px 26px;
-    white-space: nowrap;
-    font-size: 30px;
-    font-weight: 600;
-    color: #ffffff;
-    background: linear-gradient(180deg, #1B1E75 0%, #121558 50%, #0C0E45 100%);
-    border: 2px solid #B88A44;
-    border-radius: 10px;
-    text-shadow: 0 2px 3px rgba(0, 0, 0, 0.85);
-    animation: bhIn 0.12s ease-out both;
-}
-
-@keyframes bhIn {
-    0%   { opacity: 0; }
-    100% { opacity: 1; }
-}
-
-/* --------------------------------------------------------- a tela de resultados da vitória
-   Na janela inteira (não no canvas 1920): as colunas têm de casar com as vistas do split da engine, que dividem a janela em
-   partes iguais. Com a tela dividida (.split) só os divisores do meio têm borda, no dourado dos menus. O card, o Gold e o
-   botão de pular são desenhados em px do canvas 1920 e escalados pelo --scale-factor, como as outras telas. As barras de
-   HP / MP usam as classes do menu (bar-track, bar-fill, bar-values, hp-*-text: 10_menu.css). */
-#bh-results {
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 100%;
-    height: 100%;
-    display: none;
-    font-family: 'Cinzel', Georgia, serif;
-    color: #ffffff;
-}
-
-#bh-results.active {
-    display: block;
-}
-
-.bh-rs-cols {
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 100%;
-    height: 100%;
-    display: flex;
-}
-
-.bh-rs-col {
-    position: relative;
-    flex: 1 1 0;
-    box-sizing: border-box;
-}
-
-#bh-results.split .bh-rs-col + .bh-rs-col {
-    border-left: 3px solid #B88A44;
-}
-
-.bh-rs-card {
-    position: absolute;
-    left: 50%;
-    bottom: 15%;
-    width: 540px;
-    box-sizing: border-box;
-    padding: 18px 26px 20px;
-    background: linear-gradient(180deg, rgba(27, 30, 117, 0.94) 0%, rgba(18, 21, 88, 0.94) 50%, rgba(12, 14, 69, 0.94) 100%);
-    border: 2px solid #B88A44;
-    border-radius: 12px;
-    text-shadow: 0 2px 3px rgba(0, 0, 0, 0.85);
-    transform: translateX(-50%) scale(var(--scale-factor, 1));
-    transform-origin: bottom center;
-}
-
-.bh-rs-col.current .bh-rs-card {
-    box-shadow: 0 0 22px rgba(244, 180, 26, 0.45);
-}
-
-.bh-rs-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    margin-bottom: 12px;
-}
-
-.bh-rs-name {
-    font-size: 42px;
-    font-weight: 700;
-}
-
-.bh-rs-lv {
-    font-size: 30px;
-}
-
-.bh-rs-lv b {
-    font-size: 40px;
-}
-
-.bh-rs-col.leveled .bh-rs-lv b {
-    color: #F4B41A;
-}
-
-/* As barras do menu, em linha: rótulo | trilha | valores */
-.bh-rs-bar {
-    display: grid;
-    grid-template-columns: 64px 1fr auto;
-    align-items: center;
-    gap: 14px;
-    margin: 6px 0;
-}
-
-.bh-rs-bar .bar-values {
-    min-width: 150px;
-    font-size: 30px;
-}
-
-.bh-rs-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    font-size: 30px;
-    margin: 4px 0;
-}
-
-.bh-rs-row b {
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-}
-
-/* O EXP ganho: maior e em dourado (o amarelo do LEVEL UP e do Gold) */
-.bh-rs-gain {
-    font-size: 34px;
-}
-
-.bh-rs-gain b {
-    font-size: 44px;
-    color: #F4B41A;
-    text-shadow: 0 0 10px rgba(244, 180, 26, 0.45), 0 2px 3px rgba(0, 0, 0, 0.85);
-}
-
-.bh-rs-sep {
-    height: 2px;
-    margin: 12px 0 8px;
-    background: rgba(184, 138, 68, 0.6);
-}
-
-.bh-rs-levelup {
-    position: absolute;
-    left: 50%;
-    top: -50px;
-    transform: translateX(-50%);
-    padding: 8px 24px;
-    font-size: 36px;
-    font-weight: 700;
-    color: #F4B41A;
-    white-space: nowrap;
-    background: rgba(12, 14, 69, 0.95);
-    border: 2px solid #B88A44;
-    border-radius: 10px;
-    opacity: 0;
-    pointer-events: none;
-}
-
-.bh-rs-levelup.show {
-    animation: bhLevelUp 1.4s ease-out both;
-}
-
-.bh-rs-levelup.stay {
-    opacity: 1;
-}
-
-@keyframes bhLevelUp {
-    0%   { opacity: 0; transform: translate(-50%, 20%) scale(0.7); }
-    15%  { opacity: 1; transform: translate(-50%, 0) scale(1.12); }
-    30%  { transform: translate(-50%, 0) scale(1); }
-    100% { opacity: 1; transform: translate(-50%, 0) scale(1); }
-}
-
-/* O Gold: embaixo, no centro da tela */
-.bh-rs-gold {
-    position: absolute;
-    left: 50%;
-    bottom: 3%;
-    padding: 10px 34px;
-    font-size: 36px;
-    white-space: nowrap;
-    background: linear-gradient(180deg, #1B1E75 0%, #121558 50%, #0C0E45 100%);
-    border: 2px solid #B88A44;
-    border-radius: 12px;
-    text-shadow: 0 2px 3px rgba(0, 0, 0, 0.85);
-    transform: translateX(-50%) scale(var(--scale-factor, 1));
-    transform-origin: bottom center;
-}
-
-.bh-rs-gold b {
-    color: #F4B41A;
-}
-
-/* O "pular": um botão flutuante (clique, ou confirmar / cancelar no teclado e no controle) */
-.bh-rs-skip {
-    position: absolute;
-    right: 28px;
-    bottom: 3%;
-    padding: 10px 22px;
-    font-size: 26px;
-    background: rgba(12, 14, 69, 0.92);
-    border: 2px solid #B88A44;
-    border-radius: 24px;
-    pointer-events: auto;
-    cursor: pointer;
-    transform: scale(var(--scale-factor, 1));
-    transform-origin: bottom right;
-}
-
-.bh-rs-skip:hover {
-    background: rgba(27, 30, 117, 0.96);
-}
-
-.bh-rs-key {
-    display: inline-block;
-    padding: 0 10px;
-    margin-right: 8px;
-    font-size: 20px;
-    color: #0C0E45;
-    background: #F4B41A;
-    border-radius: 4px;
-}
-
-/* --------------------------------------------------------- a luta em curso (provisório)
-   Os movimentos são os do original (battle_value_readout.rs do RE): o C++ põe o número de cada golpe a cada quadro (ele
-   nasce no corpo do alvo, dispara para cima crescendo e para perto do topo); o resumo da ação desliza da direita em 16 quadros e sai pelo mesmo caminho. */
 /* Os dígitos são imagens (Extras/generate_battle_digits.py): o Ultralight não pinta o degradê vermelho -> amarelo em texto */
-.bh-digit {
-    height: 110px;
-    margin-right: -4px;
-    vertical-align: bottom;
-}
+.bh-digit { height: 110px; margin-right: -4px; vertical-align: bottom; }
 
-/* O JS põe o meio de cima dele no ponto (translate) e o tamanho (scale) */
-.bh-number {
-    position: absolute;
-    left: -400px;
-    top: 0;
-    width: 800px;
-    line-height: 0;
-    text-align: center;
-    white-space: nowrap;
-    transform-origin: 50% 0;
-}
+/* O JS põe o meio de cima dele no ponto (translate) e o tamanho (scale), a cada quadro */
+.bh-number { position: absolute; left: -400px; top: 0; width: 800px; line-height: 0; text-align: center; white-space: nowrap; transform-origin: 50% 0; }
 
-/* O resumo da ação: embaixo à direita, acima da barra de HP. Os rótulos à esquerda, brancos */
-#bh-summary {
-    position: absolute;
-    right: 96px;
-    bottom: 200px;
-    display: none;
-}
+/* O nome da Art de quem age, à direita, em cima do contador */
+.bh-art-name { position: absolute; left: 1120px; top: 752px; width: 1000px; text-align: center; white-space: nowrap; font: italic 600 48px Grenze; text-shadow: 0 3px 0 #07061c, 0 0 3px #07061c; }
 
-#bh-summary.active  { display: block; animation: bhSlide 0.27s linear both; }
-#bh-summary.leaving { animation: bhSlideOut 0.27s linear both; }
-
-@keyframes bhSlide {
-    0%   { transform: translateX(960px); }
-    100% { transform: translateX(0); }
-}
-
-@keyframes bhSlideOut {
-    0%   { transform: translateX(0); }
-    100% { transform: translateX(960px); }
-}
-
-.bh-sum-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    margin-top: 10px;
-    line-height: 1;
-}
-
-.bh-sum-label {
-    margin-right: 48px;
-    font-size: 56px;
-    font-weight: 700;
-    color: #ffffff;
-    text-shadow: 3px 4px 0 #000;
-}
-
-.bh-sum-value .bh-digit { height: 76px; margin-bottom: -6px; vertical-align: baseline; }   /* o contorno passa da linha de base */
-.bh-sum-value.count .bh-digit { height: 110px; margin-bottom: -8px; }
-
-/* A legenda da Art (o commit do original): o nome sem moldura (nosso: menor e mais baixo que o y = 150 dele), ou o banner (o meio dele em y = 161; aqui 20 linhas mais baixo) */
-.bh-art-name {
-    position: absolute;
-    left: 0;
-    top: 940px;
-    width: 1920px;
-    text-align: center;
-    font-size: 40px;
-    font-weight: 700;
-    line-height: 1;
-    color: #ffffff;
-    text-shadow: 2px 3px 0 #000;
-}
-
-/* As quatro camadas do banner (os três rastros e a palavra), uma em cima da outra; quem as anda é o JS */
-.bh-art-layer {
-    position: absolute;
-    left: 0;
-    top: 732px;
-    width: 1920px;
-    height: 165px;
-    display: flex;
-    justify-content: center;
-}
-
+/* O banner "... ARTS!!": as quatro camadas (os três rastros e a palavra), uma em cima da outra; quem as anda é o JS */
+.bh-art-layer { position: absolute; left: 0; top: 732px; width: 1920px; height: 165px; display: flex; justify-content: center; }
 /* A imagem traz a folga da sombra e do itálico: a margem negativa a desconta entre as palavras, e a origem da escala é a borda da
    letra, não a da imagem */
 .bh-art-layer img { flex: none; height: 165px; }
 .bh-art-layer img:first-child { margin-right: -44px; transform-origin: calc(100% - 36px) 50%; }
 .bh-art-layer img:last-child { transform-origin: 36px 50%; }
 
-/* O herói que apanha: embaixo, no centro */
-#bh-hp {
-    position: absolute;
-    left: 510px;
-    bottom: 56px;
-    width: 900px;
-    box-sizing: border-box;
-    padding: 12px 28px 20px;
-    display: none;
-    background: linear-gradient(180deg, #1B1E75 0%, #121558 50%, #0C0E45 100%);
-    border: 2px solid #B88A44;
-    border-radius: 10px;
-    text-shadow: 0 2px 3px rgba(0, 0, 0, 0.85);
-}
-
-.bh-hp-top {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    margin-bottom: 8px;
-    font-size: 40px;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-}
-
-#bh-hp.active { display: block; }
-#bh-hp .bar-track { height: 28px; }
-#bh-hp .bar-fill  { transition: none; }   /* quem anda a barra é o JS, junto com o número */
+/* Os resultados da vitória, na janela inteira (não no canvas): as colunas têm de casar com as vistas da tela dividida da engine */
+#bh-results { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: none; }
+#bh-results.active { display: block; }
+#bh-results .col { width: auto; height: 100%; }
+#bh-results .rule { height: 100%; margin-left: -3px; display: none; }
+#bh-results.split .rule { display: block; }
+#bh-results .shade { background: linear-gradient(0deg, rgba(6, 5, 28, .92) 0, rgba(6, 5, 28, .5) 39%, transparent 65%); }
+/* o ponto de baixo, no meio da coluna; dentro dele as medidas são as do canvas */
+#bh-results .foot-zoom { position: absolute; left: 50%; bottom: 0; width: 0; height: 0; zoom: var(--scale-factor, 1); }
+#bh-results .plate.rs { left: -250px; top: -458px; }
+#bh-results .gold { left: -350px; bottom: 22px; }
+#bh-results .foot-zoom.corner { left: 0; }
+#bh-results .skip { position: absolute; left: 64px; bottom: 26px; white-space: nowrap; font: 500 25px/34px Fira; color: var(--mute); pointer-events: auto; cursor: pointer; }
 
 /* ==== 98_muscledome.css ==== */
 /* 98_muscledome.css - Muscle Dome (ver 98_muscledome.js)
@@ -7905,114 +7146,54 @@ html.kbd-mode #screen-dev * {
     </div>
 </div>
 
-<!-- ============ SEÇÃO: MENU DE COMANDOS DA LUTA (placeholder) ============
-     Aparece SÓ na fase de comandos de cada rodada (o C++ abre com JRPGBattle.open() e fecha com
-     JRPGBattle.close() quando a rodada toca). O JS não decide nada: o C++ manda a view inteira a cada
-     passo (JRPGBattle.render) e este arquivo só a desenha. Contrato em Docs/Guides/WEBUI_API.md.
-
-     O d-pad (#bt-dpad) é um bloco ISOLADO: quem o desenha é 95_battle_dpad.js. Para trocar pelos botões
-     3D ao lado do personagem, é esse arquivo (e o 95_battle_dpad.css) que sai; o resto da tela não muda.
-
-     Tudo dentro de #bt-stage é o canvas 1920x1080 escalado por --scale-factor; o rodapé de atalhos fica
-     FORA dele (position:fixed dentro de transform ancora no elemento, não no viewport). -->
+<!-- ============ SEÇÃO: MENU DE COMANDOS DA LUTA ============
+     Aparece SÓ na fase de comandos de cada rodada (JRPGBattle.open / close). O C++ manda a view inteira a cada passo
+     (JRPGBattle.render) e o 96_battle.js a desenha. Contrato em Docs/Guides/WEBUI_API.md. -->
 <div id="screen-battle" class="ui-section">
-    <div id="bt-stage" data-screen="start">
-
-        <div id="bt-crumbs"></div>
-        <div id="bt-auto"></div>
-
-        <div id="bt-escape-text">Run away from this battle?</div>
-        <div id="bt-dpad" data-pos="center"></div>
-
-        <div id="bt-targets">
-            <div id="bt-targets-title">Choose a target</div>
-            <div id="bt-targets-list"></div>
-        </div>
-
-        <div id="bt-tactics" class="jrpg-card">
-            <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
-            <div id="bt-tactics-title">TACTICS</div>
-            <div id="bt-tactics-sub">Each hero fights on their own, the way you pick.</div>
-            <div id="bt-tactics-rows"></div>
-            <div id="bt-tactics-confirm" class="bt-btn">Confirm</div>
-        </div>
-
-        <div id="bt-final">
-            <div id="bt-final-rows"></div>
-        </div>
-
-        <!-- A lista de consulta das Arts (o painel do Triângulo do original): abre e fecha com Triângulo / E, L1 / R1 (Q / R)
-             trocam a página. Só desenha o que a view traz (view.artlist); o direcional continua digitando com ela aberta. -->
-        <div id="bt-artlist"></div>
-
-        <!-- As setas do painel de Arts: roxa (#8C88EC) e amarela (#F4B41A), com a sombra escura embaixo à direita, nas quatro
-             direções (a mesma seta girada em volta do centro; a sombra fica sempre do mesmo lado). Uso: <use href="#ar-up-y"/> -->
-        <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-            <defs>
-                <symbol id="ar-up-y" viewBox="0 0 20 20">
-                    <path d="M 8,0 L 16,8 L 11,8 L 11,16 L 5,16 L 5,8 L 0,8 Z" fill="#111111" transform="translate(2,2)"/>
-                    <path d="M 8,0 L 16,8 L 11,8 L 11,16 L 5,16 L 5,8 L 0,8 Z" fill="#F4B41A"/>
-                </symbol>
-                <symbol id="ar-up-p" viewBox="0 0 20 20">
-                    <path d="M 8,0 L 16,8 L 11,8 L 11,16 L 5,16 L 5,8 L 0,8 Z" fill="#111111" transform="translate(2,2)"/>
-                    <path d="M 8,0 L 16,8 L 11,8 L 11,16 L 5,16 L 5,8 L 0,8 Z" fill="#8C88EC"/>
-                </symbol>
-                <symbol id="ar-right-y" viewBox="0 0 20 20">
-                    <path d="M 8,0 L 16,8 L 11,8 L 11,16 L 5,16 L 5,8 L 0,8 Z" fill="#111111" transform="translate(2,2) rotate(90 8 8)"/>
-                    <path d="M 8,0 L 16,8 L 11,8 L 11,16 L 5,16 L 5,8 L 0,8 Z" fill="#F4B41A" transform="rotate(90 8 8)"/>
-                </symbol>
-                <symbol id="ar-right-p" viewBox="0 0 20 20">
-                    <path d="M 8,0 L 16,8 L 11,8 L 11,16 L 5,16 L 5,8 L 0,8 Z" fill="#111111" transform="translate(2,2) rotate(90 8 8)"/>
-                    <path d="M 8,0 L 16,8 L 11,8 L 11,16 L 5,16 L 5,8 L 0,8 Z" fill="#8C88EC" transform="rotate(90 8 8)"/>
-                </symbol>
-                <symbol id="ar-down-y" viewBox="0 0 20 20">
-                    <path d="M 8,0 L 16,8 L 11,8 L 11,16 L 5,16 L 5,8 L 0,8 Z" fill="#111111" transform="translate(2,2) rotate(180 8 8)"/>
-                    <path d="M 8,0 L 16,8 L 11,8 L 11,16 L 5,16 L 5,8 L 0,8 Z" fill="#F4B41A" transform="rotate(180 8 8)"/>
-                </symbol>
-                <symbol id="ar-down-p" viewBox="0 0 20 20">
-                    <path d="M 8,0 L 16,8 L 11,8 L 11,16 L 5,16 L 5,8 L 0,8 Z" fill="#111111" transform="translate(2,2) rotate(180 8 8)"/>
-                    <path d="M 8,0 L 16,8 L 11,8 L 11,16 L 5,16 L 5,8 L 0,8 Z" fill="#8C88EC" transform="rotate(180 8 8)"/>
-                </symbol>
-                <symbol id="ar-left-y" viewBox="0 0 20 20">
-                    <path d="M 8,0 L 16,8 L 11,8 L 11,16 L 5,16 L 5,8 L 0,8 Z" fill="#111111" transform="translate(2,2) rotate(270 8 8)"/>
-                    <path d="M 8,0 L 16,8 L 11,8 L 11,16 L 5,16 L 5,8 L 0,8 Z" fill="#F4B41A" transform="rotate(270 8 8)"/>
-                </symbol>
-                <symbol id="ar-left-p" viewBox="0 0 20 20">
-                    <path d="M 8,0 L 16,8 L 11,8 L 11,16 L 5,16 L 5,8 L 0,8 Z" fill="#111111" transform="translate(2,2) rotate(270 8 8)"/>
-                    <path d="M 8,0 L 16,8 L 11,8 L 11,16 L 5,16 L 5,8 L 0,8 Z" fill="#8C88EC" transform="rotate(270 8 8)"/>
-                </symbol>
-            </defs>
-        </svg>
-
-        <div id="bt-refusal"></div>
-        <div id="bt-art"></div>
-        <div id="bt-party"></div>
-    </div>
-
-    <div class="jrpg-hints">
-        <div id="bt-hints" class="jrpg-hints-row">
-            <span class="sl-hint"><span class="key-badge">&#9664;&#9650;&#9654;&#9660;</span> Choose</span>
-            <span class="sl-hint"><span class="key-badge">Enter</span> Confirm</span>
-            <span class="sl-hint"><span class="key-badge">Esc</span> Back</span>
+    <div class="b2-window">
+        <div id="bt-stage" class="b2" data-screen="start">
+            <div id="bt-burst"></div>
+            <div id="bt-crumbs"></div>
+            <div id="bt-auto"></div>
+            <div id="bt-title"></div>
+            <div id="bt-targets"></div>
+            <div id="bt-pad"></div>
+            <div id="bt-rows"></div>
+            <div id="bt-list"></div>
+            <div id="bt-hints"></div>
+            <div id="bt-action">
+                <div id="bt-gauge"></div>
+                <div id="bt-tags"></div>
+                <div id="bt-bar">
+                    <div id="bt-trough"></div>
+                    <div id="bt-chain"></div>
+                    <div id="bt-sweep-box"><div id="bt-sweep"></div></div>
+                    <div id="bt-flash"></div>
+                    <div id="bt-frame"></div>
+                    <div id="bt-mult"></div>
+                </div>
+            </div>
+            <div id="bt-party" class="party"></div>
+            <div id="bt-fx"></div>
+            <div id="bt-refusal"></div>
         </div>
     </div>
 </div>
 
 <!-- ============ SEÇÃO: HUD DA LUTA (camada sem input) ============
-     Desenha por cima da luta em qualquer estado da UI (hud_only incluso) e nunca pega input. O C++ chama
-     JRPGBattleHUD.<função> pelo UWebUISubsystem::CallBattleHUD. Por enquanto: os nomes dos inimigos e a linha de
-     formação da abertura (JRPGBattleHUD.intro / introHide). Contrato em Docs/Guides/WEBUI_API.md. -->
+     Desenha por cima da luta em qualquer estado da UI (hud_only incluso) e nunca pega input (só o "pular" dos resultados, no
+     mouse). O C++ chama JRPGBattleHUD.<função> pelo UWebUISubsystem::CallBattleHUD. Contrato em Docs/Guides/WEBUI_API.md. -->
 <div id="battle-hud">
-    <!-- A tela de resultados da vitória (JRPGBattleHUD.results), na janela inteira, fora do canvas 1920: as colunas casam com
-         as vistas da tela dividida da engine -->
-    <div id="bh-results"></div>
-    <div id="bh-stage">
-        <div id="bh-line"></div>
-        <div id="bh-names"></div>
-        <div id="bh-art"></div>
-        <div id="bh-hp"></div>
-        <div id="bh-summary"></div>
-        <div id="bh-numbers"></div>
+    <div id="bh-results" class="b2"></div>
+    <div class="b2-window">
+        <div id="bh-stage" class="b2">
+            <div id="bh-party" class="party"></div>
+            <div id="bh-boss"></div>
+            <div id="bh-count"></div>
+            <div id="bh-art"></div>
+            <div id="bh-intro"></div>
+            <div id="bh-numbers"></div>
+        </div>
     </div>
 </div>
 
@@ -14183,87 +13364,185 @@ window.JRPGDemo = (function () {
     };
 })();
 ;
-// ==== 95_battle_dpad.js ====
-// 95_battle_dpad.js — O D-PAD DO MENU DE LUTA (peça isolada, feita para ser trocada)
+// ==== 95_battle_arts.js ====
+// 95_battle_arts.js — A PRÉVIA das Arts na barra de ação: quais já saem com o que foi digitado e quais ainda dão para completar.
 //
-// Quatro botões em volta de um ícone central: esquerda / cima / direita / baixo. É a ÚNICA peça do menu de luta que
-// sabe desenhar o d-pad; o resto (96_battle.js) só chama render(container, pad) e escuta onPress. Para trocar pelos botões
-// 3D ao lado do personagem: este arquivo e o 95_battle_dpad.css saem, e quem os substitui lê o MESMO `pad` que o C++ manda
-// na view (o d-pad já chega pronto: o rótulo, se está ativo e o custo) e devolve o aperto pelo mesmo onPress(dir) —
-// ou fala direto com o FJRPGBattleMenu no C++, que é quem decide o que cada direção faz.
+// Só desenho: quem decide o que a rodada toca é o C++ (UJRPGArtsRules::BuildChain), que não lê nada daqui.
+// shortcut: é uma cópia enxuta daquela regra, porque a view ainda não traz o resultado dela. Se a regra mudar no C++, a prévia
+// mente até mudar aqui. O caminho certo é o C++ mandar as Arts da sequência em view.art, e este arquivo sair.
 //
-// pad = { left, up, right, down }, cada um { label, enabled, cost } ou null (esse lado não é desenhado).
-//   enabled:false  -> o botão é desenhado apagado, com um X por cima, e não é selecionável (o C++ recusa o aperto).
-//   cost >= 0      -> o custo no gauge, mostrado no canto do botão (os botões da tela Attack).
-//
-// Ícones são <path> inline (nunca <use>: falha em silêncio no Ultralight).
+// Uma Art = { name, kind: 'Regular'|'Hyper'|'Super'|'Miracle', cmd: ['left', ...], ap (negativo = custa), known }, na ordem da
+// view.artlist. Um botão é a direção dele. known = false: ainda não aprendida (só as Regular; saem com o nome ???).
 
-window.JRPGBattleDpad = (function () {
-    const DIRS = ['up', 'left', 'right', 'down'];
+window.BattleArts = (function () {
 
-    // O X por cima do botão apagado (um traço que atravessa o botão inteiro)
-    const X_PATH = 'M6 6 L94 94 M94 6 L6 94';
-    // A cruz do ícone central
-    const CROSS_PATH = 'M17 4h14v13h13v14H31v13H17V31H4V17h13z';
-
-    let pressHandler = null;
-
-    function esc(text) {
-        return String(text === undefined || text === null ? '' : text)
-            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    }
-
-    function buttonHtml(dir, b) {
-        if (!b) return '';
-        const cost = (b.cost !== undefined && b.cost >= 0) ? `<span class="bdp-cost">${b.cost}</span>` : '';
-        const x = b.enabled ? '' :
-            `<svg class="bdp-x" viewBox="0 0 100 100" preserveAspectRatio="none"><path d="${X_PATH}"/></svg>`;
-        return `<div class="bdp-btn bdp-${dir}${b.enabled ? '' : ' disabled'}" data-dir="${dir}">` +
-               `<span class="bdp-label">${esc(b.label)}</span>${cost}${x}</div>`;
-    }
-
-    return {
-        /** Quem recebe o aperto: fn(dir) com dir = 'left' | 'up' | 'right' | 'down'. */
-        onPress(fn) {
-            pressHandler = fn;
-        },
-
-        /** Desenha o d-pad dentro de `container` (apaga o que havia). */
-        render(container, pad) {
-            if (!container) return;
-            const any = pad && DIRS.some(d => pad[d]);
-            container.classList.toggle('bdp-empty', !any);
-            if (!any) {
-                container.innerHTML = '';
-                return;
+    function tokenize(cat, buttons, excluded) {
+        const q = buttons.map((b, i) => ({ b, i })), out = [];
+        for (let start = buttons.length - 1; start >= 0; start--) {
+            for (const art of cat) {
+                const cmd = art.cmd;
+                for (let pos = start, m = 0; pos < q.length; pos++) {
+                    if (q[pos].b !== cmd[m]) { pos -= m; m = 0; continue; }
+                    if (++m < cmd.length) continue;
+                    const at = pos - cmd.length + 1, first = q[at].i, last = q[pos].i;
+                    if (excluded.has(art.name + '@' + last)) { pos = at; m = 0; continue; }
+                    out.push({ art, first, last });
+                    if (art.kind === 'Hyper') for (let j = at; j < pos; j++) q[j] = {};
+                    q[pos] = {};                               // o starter e a Art no lugar do último botão
+                    q.splice(pos + 1, 0, {});
+                    pos = start - 1; m = 0;
+                }
             }
-
-            container.innerHTML =
-                `<svg class="bdp-center" viewBox="0 0 48 48"><path d="${CROSS_PATH}"/></svg>` +
-                DIRS.map(d => buttonHtml(d, pad[d])).join('');
-
-            container.querySelectorAll('.bdp-btn').forEach(el => {
-                // O mouse só destaca no hover (CSS) e escolhe no clique — nunca move o cursor de navegação
-                el.onmouseenter = () => { if (window.InputMode) InputMode.useMouse(); };
-                el.onclick = () => { if (pressHandler) pressHandler(el.dataset.dir); };
-            });
-        },
-
-        clear(container) {
-            if (!container) return;
-            container.classList.add('bdp-empty');
-            container.innerHTML = '';
         }
-    };
+        return out.sort((a, b) => a.last - b.last);
+    }
+
+    /**
+     * { entries: [{art, first, last, ap}], poor: [{art, first, last}], end }: o que sai, com o AP depois de cada uma; as que o AP
+     * não paga; e o AP no fim.
+     */
+    function build(arts, buttons, ap, maxap) {
+        const usable = arts.filter(a => a.cmd.length && (a.known || a.kind === 'Regular'));
+        const small = usable.filter(a => a.kind === 'Regular' || a.kind === 'Hyper');
+        const large = usable.filter(a => a.kind === 'Super' || a.kind === 'Miracle');
+        const excluded = new Set(), poorHyper = [], hits = (a, b) => !(a.last < b.first || a.first > b.last);
+        const anchor = t => t.art.kind === 'Hyper' ? t.first : t.last;
+        for (;;) {                                             // cada volta tira uma Hyper que o AP não pagou
+            const tokens = tokenize(small, buttons, excluded), spans = [];
+            large.forEach(art => {
+                for (let i = 0; i + art.cmd.length <= buttons.length; i++) {
+                    if (!art.cmd.every((b, k) => buttons[i + k] === b)) continue;
+                    const s = { art, first: i, last: i + art.cmd.length - 1 };
+                    s.inside = tokens.filter(t => t.first >= s.first && t.last <= s.last);
+                    s.at = art.kind === 'Super' && s.inside.length ? Math.min(...s.inside.map(anchor)) : i;
+                    spans.push(s);
+                }
+            });
+            spans.sort((a, b) => a.first - b.first || b.last - a.last);
+
+            let run = ap, redo = false;
+            const entries = [], poor = [], fired = [];
+            const doSpan = s => {
+                if (fired.some(f => hits(f, s))) return;
+                if (run < -s.art.ap) { poor.push(s); return; }
+                run += s.art.ap;
+                fired.push(s);
+                entries.push({ art: s.art, first: s.first, last: s.last, ap: run });
+            };
+            const doToken = t => {
+                if (fired.some(s => s.inside.includes(t))) return;
+                if (run < -t.art.ap) { poorHyper.push(t); excluded.add(t.art.name + '@' + t.last); redo = true; return; }
+                run = Math.min(maxap, run + t.art.ap);
+                entries.push({ art: t.art, first: t.first, last: t.last, ap: run });
+            };
+            for (let p = 0; p < buttons.length && !redo; p++) {
+                const t = tokens.find(k => anchor(k) === p), here = spans.filter(s => s.at === p);
+                const before = t && !here.some(s => s.inside.includes(t));   // começa antes da faixa: toca antes do especial
+                if (before) doToken(t);
+                if (redo) break;
+                here.forEach(doSpan);
+                if (t && !before) doToken(t);
+            }
+            if (!redo) return { entries, poor: [...poorHyper, ...poor], end: run };
+        }
+    }
+
+    /**
+     * [{art, done}]: as Arts que ainda dá para completar com o gauge e os botões que sobram. done = quantos botões do começo dela
+     * já são o fim do que foi digitado. Nada digitado = todas as que cabem. A ordem é a da view, com as mais adiantadas em cima.
+     */
+    function reachable(arts, buttons, left, slotsLeft, costOf) {
+        const out = [];
+        for (const art of arts) {
+            if (!art.known) continue;
+            let done = Math.min(art.cmd.length - 1, buttons.length);
+            while (done > 0 && !art.cmd.slice(0, done).every((b, i) => b === buttons[buttons.length - done + i])) done--;
+            if (buttons.length && !done) continue;
+            const rest = art.cmd.slice(done);
+            if (rest.length <= slotsLeft && rest.reduce((n, b) => n + costOf(b), 0) <= left) out.push({ art, done });
+        }
+        return out.map((r, i) => [r, i]).sort((a, b) => b[0].done - a[0].done || a[1] - b[1]).map(p => p[0]);
+    }
+
+    return { build, reachable };
+})();
+;
+// ==== 95_battle_kit.js ====
+// 95_battle_kit.js — As peças que o menu (96_battle.js) e o HUD (97_battle_hud.js) da luta dividem: o card do herói, a placa do
+// inimigo, as barras, os dígitos e o cache das imagens. Só desenho.
+
+window.BattleKit = (function () {
+    const IMG = 'images/battle/v2/';
+    /** Quem tem retrato e o estilhaço da cor dele; os outros saem com o card sem rosto. */
+    const FACES = { Vahn: 'ember', Noa: 'gale', Gala: 'storm' };
+    const IMAGES = ['bar_frame', 'blade_down', 'blade_hot', 'blade_left', 'blade_off', 'blade_right', 'blade_up', 'pad', 'panel', 'plate',
+        'plate_bronze', 'plate_gold', 'shard_ember', 'shard_gale', 'shard_storm', 'vahn', 'noa', 'gala', 't_aqua', 't_azure', 't_crimson',
+        't_ember', 't_gold', 't_ink', 't_jade', 't_lapis', 't_rose', 't_sun'];
+    const SHIELD = '<svg class="guard" viewBox="0 0 24 28"><path d="M12 1 23 5v8c0 7-5 11.5-11 14C6 24.500 1 20 1 13V5z"/></svg>';
+
+    const el = id => document.getElementById(id);
+    const esc = text => String(text === undefined || text === null ? '' : text)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+    /** Escreve só quando muda: reescrever igual recomeçaria as animações de entrada. Devolve se escreveu. */
+    function set(node, html) {
+        if (!node || node._html === html) return false;
+        node._html = html;
+        node.innerHTML = html;
+        return true;
+    }
+
+    let images = null;
+    /** Guardadas aqui, as imagens já estão decodificadas quando a tela aparece. Só a partir da primeira luta. */
+    function preload() {
+        if (images) return;
+        images = IMAGES.map(n => IMG + n + '.png').map(src => { const i = new Image(); i.src = src; return i; });
+    }
+
+    const ratio = (cur, max) => max > 0 ? Math.max(0, Math.min(1, cur / max)) : 0;
+    const low = (cur, max) => cur < max * .4 ? ' low' : '';
+    const stat = (kind, cur, max, extra) => `<div class="stat ${kind}${extra || ''}" style="--v:${ratio(cur, max)}"><div class="n"><i>${kind.toUpperCase()}</i><em></em>` +
+        `<b>${cur | 0}</b><s>/ ${max | 0}</s></div><div class="track"><div class="trail"></div><div class="fill"></div><div class="ghost"></div></div></div>`;
+    const lv = n => n === undefined ? '' : `<span class="lv">Lv<b>${n | 0}</b></span>`;
+
+    /** O card de um herói. o = { x (o canto esquerdo no canvas), delay, guard, above (html em cima do card) }. Sem mp / ap, só o HP. */
+    const ZOOM = .84, WIDTH = 620;                             // = o zoom do card no 96_battle.css
+    function heroPlate(h, o) {
+        const shard = FACES[h.name], face = h.name.toLowerCase();
+        const pair = (h.mp === undefined ? '' : stat('mp', h.mp, h.maxmp)) + (h.ap === undefined ? '' : stat('ap', h.ap, h.maxap, h.ap >= h.maxap ? ' full' : ''));
+        return `<div class="plate${shard ? '' : ' noface'}${h.alive === false ? ' down' : ''}" style="--w:${WIDTH}px;left:${o.x / ZOOM}px;animation-delay:${o.delay || 0}s">` +
+            `<img class="bg" src="${IMG}plate.png">` + (shard ? `<img class="shard" src="${IMG}shard_${shard}.png"><img class="face ${face}" src="${IMG}${face}.png">` : '') +
+            `${o.above || ''}<div class="body"><div class="who"><span class="name">${esc(h.name)}</span>${o.guard ? SHIELD : ''}${lv(h.lv)}</div>` +
+            stat('hp', h.hp, h.maxhp, low(h.hp, h.maxhp)) + (pair ? `<div class="pair">${pair}</div>` : '') + '</div></div>';
+    }
+    /** O x do card no canto direito, e o do card i de n na fila de baixo. */
+    const cornerX = () => 1920 - 36 - WIDTH * ZOOM;
+    const rowX = (i, n) => 960 + (i - (n - 1) / 2) * (WIDTH * ZOOM + 40) - WIDTH * ZOOM / 2 + 12;
+
+    const icon = e => e.el ? `<img class="ico" src="${IMG}el_${e.el}.png">` : '';
+    /** O primeiro da família não mostra level: só do 2 para cima, como no original. */
+    const foeLv = e => e.lv > 1 ? lv(e.lv) : '';
+    const foePlate = (e, x) => `<div class="plate foe" style="left:${x}px"><img class="bg" src="${IMG}plate.png"><div class="body"><div class="who">${icon(e)}` +
+        `<span class="name">${esc(e.name)}</span>${e.capture ? `<img class="ico" src="${IMG}capture.png">` : ''}${foeLv(e)}</div>${stat('hp', e.hp, e.maxhp, low(e.hp, e.maxhp))}</div></div>`;
+
+    const digits = (value, cls) => String(Math.max(value | 0, 0)).split('').map(d => `<img class="${cls || ''}" src="images/battle/digit_${d}.png">`).join('');
+
+    /** UM ponto de saída: o aperto vai ao C++, que confere tudo (regra 22). */
+    function send(action, a, b) {
+        const bridge = getBridge();
+        if (bridge && typeof bridge.onbattleinput === 'function') bridge.onbattleinput(action, a | 0, b | 0);
+        else log(`Battle: '${action}' ${a | 0},${b | 0} (ponte offline)`);
+    }
+
+    return { IMG, el, esc, set, preload, ratio, low, stat, lv, heroPlate, cornerX, rowX, icon, foeLv, foePlate, digits, send };
 })();
 ;
 // ==== 96_battle.js ====
-// 96_battle.js — MENU DE COMANDOS DA LUTA (placeholder)
+// 96_battle.js — MENU DE COMANDOS DA LUTA (v2)
 //
 // Só DESENHA e REPASSA. Quem decide cada passo do fluxo é o C++ (FJRPGBattleMenu, Battle/JRPGBattleMenu.h): a cada aperto o
-// C++ manda a view inteira e esta tela a redesenha. Nada de regra aqui (regra 39): o que cabe no gauge, qual botão é qual
-// direção para a mão do herói, quem é o alvo — tudo já chega pronto na view. Os apertos (teclado, gamepad, mouse) saem por
-// UMA função da ponte: bridge.onbattleinput(action, a, b).
+// C++ manda a view inteira e esta tela a redesenha. Nada de regra aqui (regra 39); a prévia das Arts na barra é só desenho
+// (95_battle_arts.js). Os apertos (teclado, gamepad, mouse) saem por UMA função da ponte: bridge.onbattleinput(action, a, b).
 //
 // C++ -> JS
 //   JRPGBattle.open()         abre a seção (estado 'battle_open')
@@ -14272,13 +13551,14 @@ window.JRPGBattleDpad = (function () {
 //       round, sfx,                           (sfx: o som a tocar com esta tela, '' = nenhum)
 //       crumbs: ['Begin','Vahn','Attack'],    (as migalhas, canto de cima à esquerda)
 //       party: [{name,lv,hp,maxhp,mp,maxmp,ap,maxap,alive}], focus: índice do herói comandado ou -1,
-//       dpad: {left,up,right,down},           (cada um {label,enabled,cost} ou null; ver 95_battle_dpad.js)
+//       dpad: {left,up,right,down},           (cada um {label,enabled,cost} ou null; cost < 0 = sem custo)
 //       refusal: '',                          (o motivo de uma recusa do núcleo ou do menu)
 //       art: {chips:[{label,cost}], gauge, left, slots, slotsLeft} | null,    (a janela de entrada)
 //       targets: {list:[{name}], cursor} | null,
 //       tactics: {rows:[{name,pick}], options:[...], row, confirmRow, confirm} | null,
 //       summary: [{who,what,target}],         (a tela Final)
-//       artlist: [{name,kind,ap,cost,dirs}] | null,   (só na tela Attack: o painel do Triângulo, já na ordem)
+//       artlist: [{name,kind,ap,cost,known,dirs}] | null,   (só na tela Attack, já na ordem; known:false numa Regular ainda não
+//                                              aprendida = sai na barra como ??? e não entra na lista)
 //       autobattle: {on, pending} }
 //   JRPGBattle.close()        esconde a seção (o C++ já devolveu o input ao jogo)
 // JS -> C++
@@ -14286,291 +13566,358 @@ window.JRPGBattleDpad = (function () {
 //   bridge.onbattleinput('pick', a, b)   (um clique por posição: alvo = a; tactics: a = linha, b = opção)
 
 window.JRPGBattle = (function () {
-
-    const section = () => document.getElementById('screen-battle');
-    const el = (id) => document.getElementById(id);
+    const K = BattleKit, el = K.el, esc = K.esc;
 
     let isOpen = false;
     let view = null;
 
-    // A lista de consulta das Arts: aberta ou não, e a página (cinco por página, como o painel do original). Estado só de tela:
-    // os dados (as Arts, o AP, as setas pela mão do herói) chegam prontos em view.artlist
-    const ARTS_PER_PAGE = 5;
-    let listOpen = false;
-    let listPage = 0;
+    // Estado só de tela
+    const PER_PAGE = 5;
+    let listOpen = true, listPage = 0;
+    /** A barra: os blocos na tela [{label, cost, dir, x, el, landed}] e de quem são ('' = a barra não está de pé). */
+    let chain = [], chainOf = '';
+    /** As Arts de cada herói (a view só as traz na tela Attack), a sequência que cada um digitou e o grupo da última view. */
+    let arts = {}, typed = {}, party = [];
+    let refuseTimer = null;
 
-    function esc(text) {
-        return String(text === undefined || text === null ? '' : text)
-            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    }
+    // ------------------------------------------------------------------ medidas
+    const TIP = 34;                                            // a ponta do bloco
+    const BAR = { x: 64, y: 904 };                             // o canto do miolo da barra, no palco
+    const OFF = { left: [-222, 0], right: [222, 0], up: [0, -104], down: [0, 104] };
+    const ROT = { left: 270, up: 0, right: 90, down: 180 };
+    const isSide = () => !!view && ['command', 'attack', 'target'].includes(view.screen);
+    const padAt = () => isSide() ? [1385, 355] : [960, 350];
+    const focus = () => view && view.focus >= 0 ? view.party[view.focus] : null;
+    const used = list => list.reduce((n, c) => n + c.cost, 0);
+    const FULL = 288;                                          // o maior gauge (o teto do Spirit): a barra vai até o fim da tela
+    /** gauge 0 = sem limite */
+    const gauge = () => view.art && view.art.gauge > 0 ? view.art.gauge : Math.max(FULL, used(chain));
+    /** Os blocos têm sempre o mesmo tamanho e é a barra que cresce. */
+    const px = () => Math.min(6.05, 1743 / gauge());
 
-    /** UM ponto de saída: o aperto vai ao C++, que confere tudo (regra 22). */
-    function send(action, a, b) {
-        const bridge = getBridge();
-        if (bridge && typeof bridge.onbattleinput === 'function') {
-            bridge.onbattleinput(action, a | 0, b | 0);
-        } else {
-            log(`Battle: aperto '${action}' ${a | 0},${b | 0} (ponte offline)`);
+    // Os sons do disco ficam no projeto do jogo. O tom sobe um degrau por Art na sequência (um asset por degrau)
+    const SND = '/Game/Legaia/Battle/Party/Sounds/';
+    const sound = name => playSound(`${SND}${name}.${name}`);
+    const artSound = (kind, n) => sound(`UI_Art_${kind}_${Math.min(n, 4)}`);
+
+    // ------------------------------------------------------------------ faíscas e festa
+    function sparks(x, y, n, color, reach, spread) {
+        for (let i = 0; i < n; i++) {
+            const s = document.createElement('div'), ang = -165 + 150 * (i + Math.random()) / n, d = reach * (.6 + Math.random());
+            s.className = 'spark';
+            s.style.background = `linear-gradient(90deg, #fffbe8, ${color})`;
+            el('bt-fx').append(s);
+            const ox = x + spread * (i + .5) / n, at = r => `translate(${ox + Math.cos(ang * Math.PI / 180) * r}px, ${y + Math.sin(ang * Math.PI / 180) * r}px) rotate(${ang + 180}deg)`;
+            s.animate([{ transform: at(20) + ' scale(1.3)', opacity: 1 }, { transform: at(d) + ' scale(.2)', opacity: 0 }],
+                { duration: 320 + Math.random() * 200, easing: 'cubic-bezier(.1, .7, .4, 1)' }).onfinish = () => s.remove();
         }
     }
 
-    // ------------------------------------------------------------------
-    // peças
-    // ------------------------------------------------------------------
-
-    function drawCrumbs(v) {
-        const box = el('bt-crumbs');
-        if (!box) return;
-        const list = v.crumbs || [];
-        box.innerHTML = list.map(c => `<span class="bt-crumb">${esc(c)}</span>`).join('');
-    }
-
-    function drawAuto(v) {
-        const box = el('bt-auto');
-        if (!box) return;
-        const a = v.autobattle || {};
-        if (a.pending) {
-            // A contagem do auto: a rodada sai sozinha; o Cancel (ou este botão) volta ao manual
-            box.innerHTML = '<span class="bt-auto-text">AUTO-BATTLE starting</span>' +
-                            '<span class="bt-btn bt-auto-cancel">Cancel</span>';
-            const btn = box.querySelector('.bt-auto-cancel');
-            if (btn) {
-                btn.onmouseenter = () => { if (window.InputMode) InputMode.useMouse(); };
-                btn.onclick = () => send('cancel');
-            }
-            box.classList.add('active');
-        } else if (a.on && v.screen === 'start') {
-            box.innerHTML = '<span class="bt-auto-text">AUTO-BATTLE on</span>';
-            box.classList.add('active');
-        } else {
-            box.innerHTML = '';
-            box.classList.remove('active');
+    // Quanto cada tipo comemora: faíscas, tremor da barra e clarão na tela
+    const FX = {
+        Regular: { n: 14, shake: 0, screen: 0, color: '#7df3ff' },
+        Hyper:   { n: 26, shake: 10, screen: .16, color: '#ff8a3c' },
+        Super:   { n: 36, shake: 16, screen: .28, color: '#ff6ccf' },
+        Miracle: { n: 60, shake: 24, screen: .6, color: '#ffe27a' }
+    };
+    function celebrate(a, count) {
+        const f = FX[a.art.kind], first = chain[a.first], last = chain[a.last], w = last.x + last.cost * px() - first.x;
+        artSound(a.art.kind, count);
+        el('bt-mult').animate([{ transform: 'scale(2.1)' }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2, 1.4, .4, 1)' });
+        for (let i = a.first; i <= a.last; i++)                // a onda corre pelos blocos da Art
+            chain[i].el.animate([{ transform: 'none' }, { transform: 'translateY(-14px) scale(1.06)' }, { transform: 'none' }], { duration: 260, delay: (i - a.first) * 38, easing: 'ease-out' });
+        const sweep = el('bt-sweep');
+        sweep.style.left = first.x + 'px';
+        sweep.style.width = w + 'px';
+        sweep.animate([{ backgroundPosition: `${-w}px 0`, opacity: 1 }, { backgroundPosition: `${w}px 0`, opacity: 1 }], { duration: 460, easing: 'ease-out' });
+        sparks(BAR.x + first.x, BAR.y + 20, f.n, f.color, 110 + f.n * 4, w);
+        if (f.shake) el('bt-bar').animate([1, -.7, .5, -.3, 0].map(k => ({ transform: `translate(${k * f.shake}px, ${-k * f.shake / 2}px)` })), { duration: 340 });
+        if (f.screen) {
+            el('bt-burst').style.background = f.color;
+            el('bt-burst').animate([{ opacity: f.screen }, { opacity: 0 }], { duration: 420, easing: 'ease-out' });
         }
     }
 
-    function heroCard(h) {
-        return `<div class="bt-card${h.alive ? '' : ' down'}">
-            <div class="bt-card-top"><span class="bt-name">${esc(h.name)}</span>
-                <span class="bt-lv"><i class="bt-lv-tag">LV</i>${h.lv}</span></div>
-            <div class="bt-stat"><i class="bt-tag hp">HP</i><span>${h.hp} / ${h.maxhp}</span></div>
-            <div class="bt-stat"><i class="bt-tag mp">MP</i><span>${h.mp} / ${h.maxmp}</span></div>
-        </div>`;
+    // ------------------------------------------------------------------ a barra de ação
+    function linkEl(c) {
+        const n = document.createElement('div');
+        n.className = 'link';
+        n.style.setProperty('--w', c.cost * px() + TIP - 4 + 'px');
+        n.style.setProperty('--o', -c.x * .7 + 'px');
+        n.innerHTML = `<u></u><span>${esc(c.label)}</span>`;
+        return n;
     }
 
-    function drawParty(v) {
-        const box = el('bt-party');
-        if (!box) return;
-        const party = v.party || [];
-        const focus = (v.focus !== undefined && v.focus >= 0) ? party[v.focus] : null;
+    function place(chip, x) {
+        // A view não diz a direção de cada bloco: é a do botão com o mesmo nome no d-pad desta tela
+        const dir = Object.keys(OFF).find(d => view.dpad[d] && view.dpad[d].label === chip.label) || 'up';
+        const c = { label: chip.label, cost: chip.cost, dir, x };
+        c.el = linkEl(c);
+        c.el.style.left = x + 'px';
+        el('bt-chain').append(c.el);
+        chain.push(c);
+        return c;
+    }
 
-        if (focus) {
-            // O herói que está sendo comandado: a faixa com HP/MP e, em cima, a barra de AP
-            const pct = focus.maxap > 0 ? Math.max(0, Math.min(100, Math.round(100 * focus.ap / focus.maxap))) : 0;
-            box.className = 'focus';
-            box.innerHTML = `
-                <div class="bt-ap"><i class="bt-tag ap">AP</i>
-                    <div class="bt-ap-track"><div class="bt-ap-fill" style="width:${pct}%"></div></div>
-                    <span class="bt-ap-num">${focus.ap}</span></div>
-                <div class="bt-focus-bar">
-                    <span class="bt-name">${esc(focus.name)}</span>
-                    <span class="bt-stat"><i class="bt-tag hp">HP</i><span>${focus.hp} / ${focus.maxhp}</span></span>
-                    <span class="bt-stat"><i class="bt-tag mp">MP</i><span>${focus.mp} / ${focus.maxmp}</span></span>
-                </div>`;
-        } else {
-            box.className = 'all';
-            box.innerHTML = party.map(heroCard).join('');
+    /** O bloco sai do botão, sobe um pouco e crava na barra, com três rastros. */
+    function fly(c) {
+        c.el.style.opacity = 0;
+        const w = c.cost * px() + TIP - 4, [padX, padY] = padAt();
+        const from = [padX + OFF[c.dir][0] - w / 2, padY + OFF[c.dir][1] - 38], to = [BAR.x + c.x, BAR.y];
+        const m = [(from[0] * 1.1 + to[0] * .9) / 2, Math.min(from[1], to[1]) - 70], frames = [];
+        for (let i = 0; i <= 14; i++) {
+            const t = i / 14, k = 1 - t;
+            const x = k * k * from[0] + 2 * k * t * m[0] + t * t * to[0], y = k * k * from[1] + 2 * k * t * m[1] + t * t * to[1];
+            frames.push({ transform: `translate(${x}px, ${y}px) rotate(${-13 * Math.sin(Math.PI * t)}deg) scale(${1 + .16 * Math.sin(Math.PI * t)})` });
+        }
+        for (let g = 3; g >= 0; g--) {
+            const ghost = linkEl(c);
+            ghost.style.opacity = g ? .34 - g * .08 : 1;
+            el('bt-fx').append(ghost);
+            ghost.animate(frames, { duration: 300, easing: 'cubic-bezier(.5, 0, .9, .6)', fill: 'both', delay: g * 26 }).onfinish = () => {
+                ghost.remove();
+                if (!g && chain.includes(c)) land(c);
+            };
         }
     }
 
-    function drawArt(v) {
-        const box = el('bt-art');
-        if (!box) return;
-        const art = v.art;
-        if (!art) {
-            box.innerHTML = '';
-            box.classList.remove('active');
-            return;
-        }
-        // Os botões já digitados, e os espaços que ainda cabem (tracejados)
-        const chips = (art.chips || []).map(c =>
-            `<span class="bt-chip"><span>${esc(c.label)}</span><i>${c.cost}</i></span>`).join('');
-        const empty = Array.from({ length: Math.max(0, art.slotsLeft || 0) }, () => '<span class="bt-chip empty"></span>').join('');
-        const limited = art.gauge > 0;
-        const pct = limited ? Math.max(0, Math.min(100, Math.round(100 * art.left / art.gauge))) : 100;
-        box.innerHTML = `
-            <div class="bt-art-slots">${chips}${empty}</div>
-            <div class="bt-art-gauge">
-                <span class="bt-art-label">GAUGE</span>
-                <div class="bt-art-track"><div class="bt-art-fill" style="width:${pct}%"></div></div>
-                <span class="bt-art-num">${limited ? `${art.left} / ${art.gauge}` : 'no limit'}</span>
-            </div>`;
-        box.classList.add('active');
+    function land(c) {
+        c.landed = true;
+        c.el.style.opacity = 1;
+        c.el.animate([{ transform: 'scale(1.1, 1.28)' }, { transform: 'scale(1, .94)' }, { transform: 'none' }], { duration: 200, easing: 'ease-out' });
+        el('bt-bar').animate([{ transform: 'translate(-9px, 4px)' }, { transform: 'translate(3px, -1px)' }, { transform: 'none' }], { duration: 190 });
+        el('bt-flash').animate([{ opacity: .6 }, { opacity: 0 }], { duration: 240 });
+        sound('UI_Bloco');
+        sparks(BAR.x + c.x + 10, BAR.y + 36, 9, '#ffc860', 130, 0);
+        const at = chain.indexOf(c), out = drawArts(), hit = out.filter(a => a.last === at);
+        if (hit.length) celebrate(hit.sort((a, b) => FX[b.art.kind].n - FX[a.art.kind].n)[0], out.length);
+        repaint();
     }
 
-    function drawTargets(v) {
-        const box = el('bt-targets');
-        const list = el('bt-targets-list');
-        if (!box || !list) return;
-        const t = v.targets;
-        if (!t) {
-            list.innerHTML = '';
-            return;
+    function dropLast() {
+        const n = chain.pop().el;
+        n.className = 'link';
+        n.style.opacity = 1;
+        n.animate([{ transform: 'none', opacity: 1 }, { transform: 'translate(40px, 60px) rotate(9deg)', opacity: 0 }], { duration: 220, easing: 'ease-in', fill: 'forwards' })
+            .onfinish = () => n.remove();
+    }
+
+    function clearChain() {
+        chain = [];
+        chainOf = '';
+        ['bt-chain', 'bt-mult', 'bt-fx'].forEach(id => { el(id).innerHTML = ''; });
+        K.set(el('bt-tags'), '');
+        el('bt-tags').style.height = 0;
+        el('bt-party').style.setProperty('--lift', '0px');
+    }
+
+    /** Leva a barra até os blocos da view: um a mais voa, um a menos cai, qualquer outra diferença redesenha parado. */
+    function syncChain() {
+        const h = focus();
+        if (view.screen !== 'attack' || !view.art || !h) { clearChain(); return; }
+        const chips = view.art.chips || [], same = n => chain.slice(0, n).every((c, i) => c.label === chips[i].label && c.cost === chips[i].cost);
+        el('bt-action').style.setProperty('--g', gauge() * px() + 'px');
+        if (chainOf === h.name && chips.length === chain.length + 1 && same(chain.length)) {
+            fly(place(chips[chips.length - 1], used(chain) * px()));
+        } else if (chainOf === h.name && chips.length === chain.length - 1 && same(chips.length)) {
+            dropLast();
+        } else if (chainOf !== h.name || chips.length !== chain.length || !same(chain.length)) {
+            const replaced = chainOf === h.name && chain.length > 0 && chips.length === 1;   // o primeiro botão tira a sequência repetida
+            clearChain();
+            chainOf = h.name;
+            if (replaced) fly(place(chips[0], 0));
+            else chips.forEach(c => { place(c, used(chain) * px()).landed = true; });
         }
-        list.innerHTML = (t.list || []).map((e, i) =>
-            `<div class="bt-target${i === t.cursor ? ' selected' : ''}" data-i="${i}">${esc(e.name)}</div>`).join('');
-        list.querySelectorAll('.bt-target').forEach(node => {
-            node.onmouseenter = () => { if (window.InputMode) InputMode.useMouse(); };
-            node.onclick = () => send('pick', parseInt(node.dataset.i, 10), 0);
+        typed[h.name] = chain.map(c => c.dir);
+        const limited = view.art.gauge > 0;
+        K.set(el('bt-gauge'), limited ? `<b>${view.art.left}</b> <s>/ ${view.art.gauge}</s>` : '<s>No limit</s>');
+        drawArts();
+    }
+
+    const preview = dirs => { const h = focus(); return BattleArts.build(arts[h.name] || [], dirs, h.ap, h.maxap); };
+
+    /** Pinta os blocos já na barra e escreve os nomes em cima. Devolve as Arts que saem. */
+    function drawArts() {
+        const list = chain.filter(c => c.landed), out = preview(list.map(c => c.dir)), rank = ['Regular', 'Hyper', 'Super', 'Miracle'];
+        el('bt-mult').textContent = out.entries.length ? 'x' + out.entries.length : '';
+        let under = 0;                                         // linhas de nomes que chegam embaixo do card
+        chain.forEach(c => { c.el.className = 'link'; });
+        [...out.entries].sort((a, b) => rank.indexOf(a.art.kind) - rank.indexOf(b.art.kind)).forEach(e => {
+            for (let i = e.first; i <= e.last; i++) list[i].el.className = 'link k-' + e.art.kind;
         });
+        const all = [...out.entries, ...out.poor.map(p => Object.assign({}, p, { poor: true }))].sort((a, b) => a.first - b.first || b.last - a.last), rows = [];
+        const fresh = K.set(el('bt-tags'), all.map(e => {
+            let r = 0;                                         // Arts que dividem um bloco ficam em linhas diferentes
+            while (rows[r] !== undefined && rows[r] >= e.first) r++;
+            rows[r] = e.last;
+            const x = list[e.first].x, w = list[e.last].x + list[e.last].cost * px() - x;
+            if (BAR.x + x + w > 1340) under = Math.max(under, r);
+            const note = e.poor ? 'not enough AP' : e.art.known ? apText(e.art.ap) : '';
+            return `<div class="tag ${e.poor ? 'k-poor' : 'k-' + e.art.kind}" data-last="${e.last}" style="left:${x + 14}px;width:${w - 6}px;bottom:${r * 42}px"><b>${e.art.known ? esc(e.art.label) : '???'}</b><i>${note}</i></div>`;
+        }).join(''));
+        if (!fresh) return out.entries;
+        el('bt-tags').style.height = rows.length * 42 + 'px';
+        el('bt-party').style.setProperty('--lift', under * 42 + 'px');
+        el('bt-tags').querySelectorAll(`[data-last="${list.length - 1}"]`).forEach(t =>   // só o nome que acabou de sair entra batendo
+            t.animate([{ transform: 'translateY(-26px) scale(1.35)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 200, easing: 'cubic-bezier(.2, 1.4, .4, 1)' }));
+        return out.entries;
     }
 
-    function drawTactics(v) {
-        const rowsBox = el('bt-tactics-rows');
-        const confirm = el('bt-tactics-confirm');
-        if (!rowsBox || !confirm) return;
-        const t = v.tactics;
-        if (!t) {
-            rowsBox.innerHTML = '';
-            return;
-        }
-        rowsBox.innerHTML = (t.rows || []).map((r, i) => {
-            const opts = (t.options || []).map((o, k) =>
-                `<span class="bt-opt${k === r.pick ? ' selected' : ''}" data-row="${i}" data-opt="${k}">${esc(o)}</span>`).join('');
-            return `<div class="bt-tactic-row${i === t.row ? ' current' : ''}">
-                <span class="bt-tactic-name">${esc(r.name)}</span><span class="bt-tactic-opts">${opts}</span></div>`;
-        }).join('');
-        confirm.textContent = t.confirm || 'Confirm';
-        confirm.classList.toggle('current', t.row === t.confirmRow);
+    // ------------------------------------------------------------------ o resto da tela
+    const apText = ap => `${ap > 0 ? '+' : ''}${ap} AP`;
+    const arrows = (dirs, done) => dirs.map((d, i) => `<span class="link${i < done ? ' done' : ''}" style="--o:${-i * 37}px"><svg viewBox="0 0 20 20">` +
+        `<path d="M10 0 19 10h-5v10H6V10H1z" transform="rotate(${ROT[d] || 0} 10 10)"/></svg></span>`).join('');
 
-        rowsBox.querySelectorAll('.bt-opt').forEach(node => {
-            node.onmouseenter = () => { if (window.InputMode) InputMode.useMouse(); };
-            node.onclick = () => send('pick', parseInt(node.dataset.row, 10), parseInt(node.dataset.opt, 10));
-        });
-        confirm.onmouseenter = () => { if (window.InputMode) InputMode.useMouse(); };
-        confirm.onclick = () => send('pick', t.confirmRow, 0);
+    /** As Arts da view no formato do 95_battle_arts.js. O DT_Arts distingue as linhas com "(Hyper)"; na tela não. */
+    function readArts(list) {
+        return list.map(a => ({
+            name: a.name, label: a.name.replace(/\s*\(.*$/, ''), kind: a.kind.charAt(0).toUpperCase() + a.kind.slice(1),
+            cmd: a.dirs || [], ap: a.cost ? -a.ap : a.ap, known: a.known !== false
+        }));
     }
 
-    function drawFinal(v) {
-        const rows = el('bt-final-rows');
-        if (!rows) return;
-        rows.innerHTML = (v.summary || []).map(s =>
-            `<div class="bt-final-row"><span class="bt-final-who">${esc(s.who)}</span>` +
-            `<span class="bt-final-what">${esc(s.what)}</span><span class="bt-final-target">${esc(s.target)}</span></div>`).join('');
+    function drawCrumbs() {
+        const list = view.screen === 'final' ? ['Ready'] : view.crumbs || [];
+        K.set(el('bt-crumbs'), (list.length > 1 && list[0] === 'Begin' ? list.slice(1) : list).map(c => `<span>${esc(c)}</span>`).join(''));
+        el('bt-title').textContent = view.screen === 'escape' ? 'Run away from this battle?' : '';
+        const a = view.autobattle || {};
+        // Na contagem do auto a rodada sai sozinha; o Cancel (ou este botão) volta ao manual
+        K.set(el('bt-auto'), a.pending ? 'Auto-battle starting<span data-act="cancel"><kbd>Esc</kbd>Cancel</span>' : a.on && view.screen === 'start' ? 'Auto-battle on' : '');
     }
 
-    const ARROW_DIRS = { left: 1, up: 1, right: 1, down: 1 };
-
-    /**
-     * Uma seta do painel (os símbolos #ar-<dir>-p / -y de 95_battle.html). As cores do original: roxa, a ÚLTIMA de cada Art
-     * amarela, e todas amarelas numa Hyper.
-     */
-    function arrowSvg(dir, yellow) {
-        const d = ARROW_DIRS[dir] ? dir : 'up';
-        return `<svg class="bt-al-arrow" viewBox="0 0 20 20"><use href="#ar-${d}-${yellow ? 'y' : 'p'}" xlink:href="#ar-${d}-${yellow ? 'y' : 'p'}"/></svg>`;
+    function drawPad() {
+        const p = view.dpad || {}, dirs = Object.keys(OFF).filter(d => p[d]);
+        // O apagado entra depois: reescrever os botões a cada bloco recomeçaria a entrada deles
+        K.set(el('bt-pad'), (dirs.length ? `<img class="cross" src="${K.IMG}pad.png">` : '') + dirs.map(d =>
+            `<div class="blade ${d}" data-act="${d}">${esc(p[d].label)}${p[d].cost >= 0 ? `<span class="cost">${p[d].cost}</span>` : ''}</div>`).join(''));
+        el('bt-pad').querySelectorAll('.blade').forEach(n => n.classList.toggle('off', !p[n.dataset.act].enabled));
     }
 
-    function drawArtList(v) {
-        const box = el('bt-artlist');
-        if (!box) return;
-        const list = v && v.artlist;
-        if (!list) {
-            box.innerHTML = '';
-            box.classList.remove('active');
-            return;
-        }
-        box.classList.add('active');
-        if (!listOpen) {
-            box.innerHTML = '<div class="bt-al-tab"><span class="key-badge">&#9651; / E</span> Arts</div>';
-        } else {
-            const pages = Math.max(1, Math.ceil(list.length / ARTS_PER_PAGE));
-            listPage = Math.max(0, Math.min(listPage, pages - 1));
-            const rows = list.slice(listPage * ARTS_PER_PAGE, (listPage + 1) * ARTS_PER_PAGE).map(a => {
-                // O original: a Art que tira AP leva o "-"; a que dá fica só com o número
-                const ap = a.cost ? `-${a.ap}` : `${a.ap}`;
-                const kind = ['miracle', 'hyper', 'super'].includes(a.kind) ? a.kind : 'regular';
-                const seq = a.dirs || [];
-                const dirs = seq.map((d, i) => arrowSvg(d, kind === 'hyper' || i === seq.length - 1)).join('');
-                return `<div class="bt-al-row ${kind}">
-                    <div class="bt-al-line"><span class="bt-al-name">${esc(a.name)}</span>
-                        <span class="bt-al-ap${a.cost ? ' cost' : ''}">${ap}</span></div>
-                    <div class="bt-al-dirs">${dirs}</div>
-                </div>`;
-            }).join('');
-            box.innerHTML = `<div class="bt-al-panel">
-                ${rows || '<div class="bt-al-empty">No Arts learned yet.</div>'}
-                <div class="bt-al-foot">
-                    <span><span class="key-badge">L1 / Q</span> <span class="key-badge">R1 / R</span> Page ${listPage + 1}/${pages}</span>
-                    <span><span class="key-badge">&#9651; / E</span> Close</span>
-                </div>
-            </div>`;
-        }
-        const clickable = box.querySelector('.bt-al-tab, .bt-al-foot');
-        if (clickable) {
-            clickable.onmouseenter = () => { if (window.InputMode) InputMode.useMouse(); };
-            clickable.onclick = () => toggleArtList();
-        }
+    /** Na tela final, o que cada um vai fazer, em cima do card. */
+    function planOf(s) {
+        const dirs = /^Attack/.test(s.what) && typed[s.who];
+        return `<div class="plan"><b>${esc(s.what)}</b>${s.target ? `<i>${esc(s.target)}</i>` : ''}${dirs ? `<p>${arrows(dirs, 0)}</p>` : ''}</div>`;
     }
 
+    function drawParty() {
+        const h = focus(), list = isSide() && h ? [h] : party;
+        K.set(el('bt-party'), list.map((p, i) => {
+            const s = view.screen === 'final' && (view.summary || []).find(r => r.who === p.name);
+            return K.heroPlate(p, { x: isSide() ? K.cornerX() : K.rowX(i, list.length), delay: i * .06, guard: s && s.what === 'Spirit', above: s ? planOf(s) : '' });
+        }).join(''));
+        if (h && isSide()) drawAP(h);
+    }
+
+    /** O AP do card, com a prévia do que a sequência digitada vai dar ou gastar. */
+    function drawAP(h) {
+        const n = el('bt-party').querySelector('.stat.ap');
+        if (!n) return;
+        const typing = view.screen === 'attack' || view.screen === 'target', end = typing ? preview(typed[h.name] || []).end : h.ap, d = end - h.ap;
+        n.className = `stat ap${h.ap >= h.maxap ? ' full' : ''}${d > 0 ? ' gain' : d < 0 ? ' spend' : ''}`;
+        n.style.setProperty('--v', K.ratio(Math.min(h.ap, end), h.maxap));
+        n.style.setProperty('--d', K.ratio(Math.abs(d), h.maxap));
+        n.querySelector('em').textContent = d ? (d > 0 ? '+' : '') + d : '';
+    }
+
+    function drawTargets() {
+        const t = view.targets;
+        K.set(el('bt-targets'), t ? (t.list || []).map((e, i) => `<div class="pick${i === t.cursor ? ' sel' : ''}" data-pick="${i},0">${esc(e.name)}</div>`).join('') : '');
+    }
+
+    function drawTactics() {
+        const t = view.tactics;
+        K.set(el('bt-rows'), !t ? '' : (t.rows || []).map((r, i) => `<div class="row${i === t.row ? ' cur' : ''}"><span class="name">${esc(r.name)}</span>` +
+            (t.options || []).map((o, k) => `<div class="blade ${['', 'up', 'right'][k] || ''}${k === r.pick ? ' sel' : ''}" data-pick="${i},${k}">${esc(o)}</div>`).join('') + '</div>').join('') +
+            `<div class="row${t.row === t.confirmRow ? ' cur' : ''}"><div class="blade${t.row === t.confirmRow ? ' sel' : ''}" data-pick="${t.confirmRow},0">${esc(t.confirm || 'Confirm')}</div></div>`);
+    }
+
+    /** A folha da esquerda: as Arts que ainda dá para completar. Devolve quantas páginas. */
+    function drawList() {
+        const h = focus(), on = !!view && view.screen === 'attack' && !!view.artlist && !!h && listOpen, box = el('bt-list');
+        box.classList.toggle('on', on);
+        if (!on) return 1;
+        const costOf = d => view.dpad[d] ? Math.max(0, view.dpad[d].cost) : 0;
+        const left = view.art.gauge > 0 ? view.art.left : Infinity;
+        const list = BattleArts.reachable(arts[h.name], chain.map(c => c.dir), left, view.art.slotsLeft, costOf);
+        const pages = Math.max(1, Math.ceil(list.length / PER_PAGE));
+        listPage = Math.max(0, Math.min(listPage, pages - 1));
+        box.style.height = 70 + Math.max(1, Math.min(PER_PAGE, list.length)) * 104 + (pages > 1 ? 50 : 0) + 'px';   // a altura não muda ao virar a página
+        K.set(box, list.slice(listPage * PER_PAGE, (listPage + 1) * PER_PAGE).map(({ art, done }) =>
+            `<div class="art k-${art.kind}${art.ap < -h.ap ? ' short' : ''}"><div><em>${esc(art.label)}</em><b>${apText(art.ap)}</b></div><p>${arrows(art.cmd, done)}</p></div>`).join('') +
+            (list.length ? '' : `<div class="none">${arts[h.name].some(a => a.known) ? 'No art fits from here.' : 'No arts learned yet.'}</div>`) +
+            (pages > 1 ? `<div class="foot"><kbd>Q</kbd><kbd>R</kbd>Page ${listPage + 1} / ${pages}</div>` : ''));
+        return pages;
+    }
+
+    function drawHints() {
+        const s = view.screen, hint = (k, t) => `<span><kbd>${k}</kbd>${t}</span>`;
+        K.set(el('bt-hints'), (s === 'start' ? hint('◀▲▶', 'Choose') : hint('◀▲▶▼', 'Choose')) +
+            (['attack', 'target', 'tactics'].includes(s) ? hint('Enter', 'Confirm') : '') +
+            (s === 'start' ? '' : hint('Esc', s === 'attack' && chain.length ? 'Undo' : 'Back')) + (s === 'attack' ? hint('E', 'Arts list') : ''));
+    }
+
+    function drawRefusal() {
+        const box = el('bt-refusal');
+        clearTimeout(refuseTimer);
+        if (view.refusal) box.textContent = view.refusal;
+        box.classList.toggle('on', !!view.refusal);
+        if (view.refusal) refuseTimer = setTimeout(() => { box.classList.remove('on'); repaint(); }, 1800);
+    }
+
+    function repaint() {
+        if (typeof kickUIRepaint === 'function') kickUIRepaint();
+    }
+
+    function draw() {
+        const stage = el('bt-stage'), h = focus();
+        party = view.party || [];
+        if (view.artlist && h) arts[h.name] = readArts(view.artlist);
+        if (view.screen === 'start') typed = {};
+        stage.dataset.screen = view.screen || 'start';
+        stage.toggleAttribute('data-side', isSide());
+        syncChain();
+        drawCrumbs(); drawPad(); drawTargets(); drawTactics(); drawParty(); drawList(); drawHints(); drawRefusal();
+    }
+
+    // ------------------------------------------------------------------ entrada
     function toggleArtList() {
         if (!view || !view.artlist) return;
         listOpen = !listOpen;
         listPage = 0;
-        drawArtList(view);
-        if (typeof kickUIRepaint === 'function') kickUIRepaint();
+        playSound(listOpen ? 'Open' : 'Close');
+        drawList();
+        repaint();
     }
 
     function pageArtList(delta) {
         if (!listOpen || !view || !view.artlist) return;
-        const pages = Math.max(1, Math.ceil(view.artlist.length / ARTS_PER_PAGE));
-        // Sem dar a volta: o L1 sobe e o R1 desce, e os dois param na primeira / na última página
-        const next = Math.max(0, Math.min(pages - 1, listPage + delta));
-        if (next === listPage) return;
-        listPage = next;
-        drawArtList(view);
-        if (typeof kickUIRepaint === 'function') kickUIRepaint();
+        const before = listPage, pages = drawList();
+        listPage = Math.max(0, Math.min(pages - 1, before + delta));   // sem dar a volta
+        if (listPage === before) return;
+        playSound('Next');
+        drawList();
+        repaint();
     }
 
-    function drawRefusal(v) {
-        const box = el('bt-refusal');
-        if (!box) return;
-        box.textContent = v.refusal || '';
-        box.classList.toggle('active', !!v.refusal);
-    }
-
-    // ------------------------------------------------------------------
-    // a tela
-    // ------------------------------------------------------------------
-
-    function draw(v) {
-        const stage = el('bt-stage');
-        if (stage) stage.setAttribute('data-screen', v.screen || 'start');
-
-        drawCrumbs(v);
-        drawAuto(v);
-        drawParty(v);
-        drawArt(v);
-        drawTargets(v);
-        drawTactics(v);
-        drawFinal(v);
-        drawArtList(v);
-        drawRefusal(v);
-
-        // O d-pad é a peça isolada (95_battle_dpad.js): a posição (centro ou à direita) é do CSS, pela tela
-        const dpad = el('bt-dpad');
-        if (dpad) {
-            dpad.setAttribute('data-pos', (v.screen === 'command' || v.screen === 'attack') ? 'right' : 'center');
+    /** O aperto acende uma cópia do botão: a tela já pode trocar, nada segura o próximo comando. */
+    function press(dir) {
+        const b = view && view.dpad && view.dpad[dir];
+        if (b && b.enabled) {
+            const [x, y] = padAt(), [ox, oy] = OFF[dir], hot = document.createElement('div');
+            hot.className = 'hot';
+            hot.textContent = b.label;
+            el('bt-pad').parentNode.append(hot);
+            const at = k => `translate(${x + ox * k - 190}px, ${y + oy * k - 58}px)`;
+            hot.animate([{ transform: at(.9) + ' scale(.96)', opacity: 1 }, { transform: at(1), opacity: 1, offset: .5 }, { transform: at(1), opacity: 0 }], { duration: 230 }).onfinish = () => hot.remove();
         }
-        if (window.JRPGBattleDpad) JRPGBattleDpad.render(dpad, v.dpad);
+        listPage = 0;
+        K.send(dir);
     }
 
     function hideSection() {
-        const sec = section();
+        const sec = el('screen-battle');
         if (sec) sec.classList.remove('active');
     }
-
-    // ------------------------------------------------------------------
-    // API pública
-    // ------------------------------------------------------------------
 
     const api = {
         /** opts.hidden: só o estado e o input, sem a seção do menu (a tela de resultados da vitória, que é do JRPGBattleHUD). */
@@ -14580,30 +13927,32 @@ window.JRPGBattle = (function () {
                 return;
             }
             if (typeof updateUIScaleFactor === 'function') updateUIScaleFactor();
+            K.preload();
             isOpen = true;
             view = null;
-            const sec = section();
+            const sec = el('screen-battle');
             if (sec && !(opts && opts.hidden)) sec.classList.add('active');
             UIState.set('battle_open');
-            if (typeof kickUIRepaint === 'function') kickUIRepaint();
+            repaint();
         },
 
         render(v) {
             if (!isOpen || !v) return;
             view = v;
-            draw(v);
+            draw();
             if (v.sfx) playSound(v.sfx);
-            if (typeof kickUIRepaint === 'function') kickUIRepaint();
+            repaint();
         },
 
         close() {
             if (!isOpen) return;
             isOpen = false;
             view = null;
+            clearChain();
             hideSection();
             // O C++ fechou por conta própria (a rodada toca): nada de bridge.closemenu aqui, o input já voltou ao jogo
             if (UIState.get() === 'battle_open') UIState.set('hud_only');
-            if (typeof kickUIRepaint === 'function') kickUIRepaint();
+            repaint();
         },
 
         forceCloseIfVisible() {
@@ -14612,7 +13961,17 @@ window.JRPGBattle = (function () {
             view = null;
         },
 
-        /** teclado e gamepad chegam aqui (handleUIInput); o mouse vai direto ao send dos próprios elementos. */
+        /** Para o HUD: o level do herói na última view, e a cor de uma Art pelo nome dela na tela ('' = não conhecida). */
+        levelOf(name) {
+            const h = party.find(p => p.name === name);
+            return h ? h.lv : undefined;
+        },
+        colorOf(name) {
+            const a = [].concat(...Object.values(arts)).find(x => x.label === name);
+            return a ? FX[a.kind].color : '';
+        },
+
+        /** teclado e gamepad chegam aqui (handleUIInput); o mouse, pelo clique no palco. */
         handleInput(action) {
             // A tela de resultados da vitória está de pé: o confirmar / cancelar é o "pular" dela
             if (window.JRPGBattleHUD && JRPGBattleHUD.resultsActive && JRPGBattleHUD.resultsActive()) {
@@ -14621,15 +13980,13 @@ window.JRPGBattle = (function () {
             }
             if (!isOpen) return;
             switch (action) {
-                case 'up': case 'down': case 'left': case 'right': case 'confirm': case 'cancel':
-                    send(action);
-                    break;
+                case 'up': case 'down': case 'left': case 'right': press(action); break;
+                case 'confirm': case 'cancel': K.send(action); break;
                 // A lista de consulta das Arts é só tela: abrir, fechar e paginar não falam com o C++
                 case 'list':     toggleArtList(); break;
                 case 'tab_prev': pageArtList(-1); break;
                 case 'tab_next': pageArtList(1);  break;
-                default:
-                    break;
+                default: break;
             }
         },
 
@@ -14637,38 +13994,41 @@ window.JRPGBattle = (function () {
             hideSection();
             isOpen = false;
             view = null;
-            listOpen = false;
+            listOpen = true;
             listPage = 0;
-            ['bt-crumbs', 'bt-auto', 'bt-art', 'bt-party', 'bt-targets-list', 'bt-tactics-rows', 'bt-final-rows', 'bt-refusal',
-             'bt-artlist'].forEach(id => { const n = el(id); if (n) n.innerHTML = ''; });
-            if (window.JRPGBattleDpad) JRPGBattleDpad.clear(el('bt-dpad'));
+            arts = {}; typed = {}; party = [];
+            clearTimeout(refuseTimer);
+            clearChain();
+            ['bt-crumbs', 'bt-auto', 'bt-pad', 'bt-targets', 'bt-rows', 'bt-party', 'bt-list', 'bt-gauge', 'bt-hints'].forEach(id => K.set(el(id), ''));
+            el('bt-refusal').classList.remove('on');
         },
 
         /**
          * Só para ver a tela no Chrome (a ponte fica offline): JRPGBattle.preview('start' | 'command' | 'attack' | 'target' |
-         * 'final' | 'tactics' | 'escape'). Os dados são de mentira; os apertos só vão para o log.
+         * 'final' | 'tactics' | 'escape', { mais campos da view }). Os dados são de mentira; os apertos só vão para o log.
          */
-        preview(screen) {
-            const party = [
-                { name: 'Vahn', lv: 6, hp: 347, maxhp: 397, mp: 60, maxmp: 60, ap: 100, maxap: 100, alive: true },
-                { name: 'Noa', lv: 7, hp: 308, maxhp: 384, mp: 47, maxmp: 47, ap: 40, maxap: 100, alive: true },
-                { name: 'Gala', lv: 6, hp: 358, maxhp: 445, mp: 80, maxmp: 80, ap: 0, maxap: 100, alive: true }
+        preview(screen, more) {
+            const heroes = [
+                { name: 'Vahn', lv: 6, hp: 347, maxhp: 397, mp: 60, maxmp: 60, ap: 55, maxap: 100, alive: true },
+                { name: 'Noa', lv: 7, hp: 108, maxhp: 384, mp: 47, maxmp: 47, ap: 40, maxap: 100, alive: true },
+                { name: 'Gala', lv: 6, hp: 358, maxhp: 445, mp: 80, maxmp: 80, ap: 100, maxap: 100, alive: true }
             ];
             const pad = (l, u, r, d) => ({ left: l, up: u, right: r, down: d });
             const b = (label, enabled, cost) => ({ label, enabled, cost: cost === undefined ? -1 : cost });
             const base = {
-                round: 1, sfx: '', crumbs: [], party, focus: -1, refusal: '', art: null, targets: null, tactics: null,
-                summary: [], autobattle: { on: false, pending: false }, artlist: null,
-                dpad: pad(null, null, null, null)
+                round: 1, sfx: '', crumbs: [], party: heroes, focus: -1, refusal: '', art: null, targets: null, tactics: null,
+                summary: [], autobattle: { on: false, pending: false }, artlist: null, dpad: pad(null, null, null, null)
             };
             const sampleArts = [
-                { name: 'Miracle Art', kind: 'miracle', ap: 100, cost: true, dirs: ['right', 'down', 'left', 'up', 'left', 'down', 'right', 'up'] },
-                { name: 'Tornado Flame', kind: 'hyper', ap: 30, cost: true, dirs: ['right', 'right', 'left'] },
-                { name: "Vahn's Craze", kind: 'super', ap: 60, cost: true, dirs: ['right', 'down', 'left', 'up', 'left', 'down', 'right'] },
-                { name: 'Slash Kick', kind: 'regular', ap: 12, cost: false, dirs: ['down', 'up', 'right'] },
+                { name: "Vahn's Craze", kind: 'miracle', ap: 99, cost: true, dirs: ['right', 'down', 'left', 'up', 'left', 'down', 'right', 'up', 'left'] },
+                { name: 'Tornado Flame (Hyper)', kind: 'hyper', ap: 30, cost: true, dirs: ['right', 'right', 'left'] },
+                { name: 'Tri-Somersault', kind: 'super', ap: 60, cost: true, dirs: ['up', 'down', 'up', 'up', 'up', 'down', 'up'] },
+                { name: 'Cross-Kick', kind: 'regular', ap: 12, cost: false, dirs: ['down', 'down', 'down', 'up'] },
+                { name: 'Cyclone', kind: 'regular', ap: 12, cost: false, dirs: ['down', 'up', 'up', 'up'], known: false },
                 { name: 'Hyper Elbow', kind: 'regular', ap: 9, cost: false, dirs: ['left', 'right', 'left'] },
-                { name: 'Somersault', kind: 'regular', ap: 8, cost: false, dirs: ['up', 'down', 'up'] },
-                { name: 'Power Punch', kind: 'regular', ap: 6, cost: false, dirs: ['left', 'left', 'up'] }
+                { name: 'Power Punch', kind: 'regular', ap: 9, cost: false, dirs: ['left', 'left', 'down'] },
+                { name: 'Slash Kick', kind: 'regular', ap: 9, cost: false, dirs: ['up', 'down', 'left'] },
+                { name: 'Somersault', kind: 'regular', ap: 9, cost: false, dirs: ['up', 'down', 'up'] }
             ];
             const screens = {
                 start: { screen: 'start', dpad: pad(b('Begin', true), b('Tactics', true), b('Escape', true), null) },
@@ -14678,15 +14038,14 @@ window.JRPGBattle = (function () {
                     dpad: pad(b('Attack', true), b('Item', false), b('Meta', false), b('Spirit', true))
                 },
                 attack: {
-                    screen: 'attack', crumbs: ['Begin', 'Vahn', 'Attack'], focus: 0, refusal: 'Not enough gauge for that button.',
-                    artlist: sampleArts,
-                    dpad: pad(b('Arms', true, 30), b('High', true, 54), b('Ra-Seru', true, 42), b('Low', false, 54)),
-                    art: { chips: [{ label: 'Ra-Seru', cost: 42 }, { label: 'Ra-Seru', cost: 42 }], gauge: 160, left: 76, slots: 5, slotsLeft: 2 }
+                    screen: 'attack', crumbs: ['Begin', 'Vahn', 'Attack'], focus: 0, artlist: sampleArts,
+                    dpad: pad(b('Arms', true, 30), b('High', true, 30), b('Ra-Seru', true, 30), b('Low', true, 30)),
+                    art: { chips: [], gauge: 200, left: 200, slots: 6, slotsLeft: 6 }
                 },
                 target: {
                     screen: 'target', crumbs: ['Begin', 'Vahn', 'Attack', 'Target'], focus: 0,
                     art: { chips: [{ label: 'Arms', cost: 30 }], gauge: 160, left: 130, slots: 5, slotsLeft: 4 },
-                    targets: { list: [{ name: 'Frog A' }, { name: 'Frog B' }], cursor: 0 }
+                    targets: { list: [{ name: 'Killer Bee A' }, { name: 'Killer Bee B' }, { name: 'Queen Bee' }], cursor: 1 }
                 },
                 tactics: {
                     screen: 'tactics', crumbs: ['Tactics'],
@@ -14697,11 +14056,11 @@ window.JRPGBattle = (function () {
                 },
                 final: {
                     screen: 'final', crumbs: ['Begin'], dpad: pad(b('Begin', true), null, b('Reselect', true), null),
-                    summary: [{ who: 'Vahn', what: 'Attack', target: 'Frog A' }, { who: 'Noa', what: 'Attack x3', target: 'Frog A' },
-                              { who: 'Gala', what: 'Attack', target: 'Frog B' }]
+                    summary: [{ who: 'Vahn', what: 'Attack x3', target: 'Killer Bee A' }, { who: 'Noa', what: 'Spirit', target: '' },
+                              { who: 'Gala', what: 'Attack', target: 'Queen Bee' }]
                 }
             };
-            const chosen = Object.assign({}, base, screens[screen] || screens.start);
+            const chosen = Object.assign({}, base, screens[screen] || screens.start, more);
             if (UIState.get() !== 'battle_open') {
                 resetUIShell();
                 api.open();
@@ -14710,84 +14069,90 @@ window.JRPGBattle = (function () {
         }
     };
 
-    // Teclado local (as mesmas ações semânticas — vale no Chrome e dentro do jogo, onde só o Escape vem por
-    // triggerAnimateOutAndClose). O gamepad chega por handleUIInput.
-    window.addEventListener('keydown', (event) => {
-        if (UIState.get() !== 'battle_open') return;
-
-        switch (event.key) {
-            case 'ArrowUp':    case 'w': case 'W': handleUIInput('up');      event.preventDefault(); break;
-            case 'ArrowDown':  case 's': case 'S': handleUIInput('down');    event.preventDefault(); break;
-            case 'ArrowLeft':  case 'a': case 'A': handleUIInput('left');    event.preventDefault(); break;
-            case 'ArrowRight': case 'd': case 'D': handleUIInput('right');   event.preventDefault(); break;
-            case 'Enter': case ' ':                handleUIInput('confirm'); event.preventDefault(); break;
-            case 'Escape': case 'Backspace':       handleUIInput('cancel');  event.preventDefault(); break;
-            // A lista de Arts: E abre / fecha (o Triângulo do controle), Q / R (ou PageUp / PageDown) trocam a página (L1 / R1)
-            case 'e': case 'E':                    handleUIInput('list');     event.preventDefault(); break;
-            case 'q': case 'Q': case 'PageUp':     handleUIInput('tab_prev'); event.preventDefault(); break;
-            case 'r': case 'R': case 'PageDown':   handleUIInput('tab_next'); event.preventDefault(); break;
-            default: break;
-        }
+    // O mouse: os botões e as escolhas dizem o que são no próprio elemento. Nunca move o cursor de navegação
+    const stageEl = el('bt-stage');
+    stageEl.addEventListener('mouseover', e => { if (e.target.closest('[data-act], [data-pick]') && window.InputMode) InputMode.useMouse(); });
+    stageEl.addEventListener('click', e => {
+        const n = e.target.closest('[data-act], [data-pick]');
+        if (!n || !isOpen) return;
+        if (n.dataset.pick) K.send('pick', ...n.dataset.pick.split(',').map(Number));
+        else if (n.dataset.act === 'cancel') K.send('cancel');
+        else press(n.dataset.act);
     });
 
-    // O d-pad devolve o aperto de uma direção como a mesma ação do teclado
-    if (window.JRPGBattleDpad) {
-        JRPGBattleDpad.onPress((dir) => send(dir));
-    }
+    // Teclado local (as mesmas ações semânticas — vale no Chrome e dentro do jogo, onde só o Escape vem por
+    // triggerAnimateOutAndClose). O gamepad chega por handleUIInput.
+    const KEYS = {
+        ArrowUp: 'up', w: 'up', ArrowDown: 'down', s: 'down', ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right',
+        Enter: 'confirm', ' ': 'confirm', Escape: 'cancel', Backspace: 'cancel',
+        // A lista de Arts: E abre / fecha (o Triângulo do controle), Q / R (ou PageUp / PageDown) trocam a página (L1 / R1)
+        e: 'list', q: 'tab_prev', PageUp: 'tab_prev', r: 'tab_next', PageDown: 'tab_next'
+    };
+    window.addEventListener('keydown', (event) => {
+        const action = KEYS[event.key.length === 1 ? event.key.toLowerCase() : event.key];
+        if (!action || UIState.get() !== 'battle_open') return;
+        handleUIInput(action);
+        event.preventDefault();
+    });
 
     return api;
 })();
 ;
 // ==== 97_battle_hud.js ====
-// 97_battle_hud.js — HUD DA LUTA (camada por cima da luta)
+// 97_battle_hud.js — HUD DA LUTA (camada por cima da luta, v2)
 //
 // Só DESENHA o que o C++ manda, já pronto: nada de regra aqui. Vale em qualquer estado da UI (não passa pelo UIState).
 // A única fala com a ponte é a da tela de resultados (o fim da contagem e o "pular"), pelo bridge.onbattleinput do menu da luta.
 //
 // C++ -> JS (UWebUISubsystem::CallBattleHUD)
-//   JRPGBattleHUD.intro({ groups: [{ name: 'Killer Bee * 3', x: 0.42 }], line: 'Ambushed!' })
-//       os nomes da abertura: um rótulo por grupo, centrado em x (fração da largura da tela, onde o grupo está), e a linha de
-//       formação ('' = nenhuma). Os rótulos que se encostam são afastados igualmente, como o original faz.
+//   JRPGBattleHUD.intro({ groups: [{ name: 'Killer Bee * 3', x: 0.42, el, lv, boss }], line: 'Ambushed!' })
+//       os nomes da abertura: uma placa por grupo, centrada em x (fração da largura da tela, onde o grupo está), e a linha de
+//       formação ('' = nenhuma). As placas que se encostam são afastadas igualmente, como o original faz. Com boss, a abertura é
+//       a de cinema (as tarjas e o nome enorme).
+//   JRPGBattleHUD.introBars()    só as tarjas, no começo da varredura da câmera contra um boss (o intro põe o nome depois)
 //   JRPGBattleHUD.introHide()
-//   JRPGBattleHUD.results({ split: true, gold: 120, sounds: { tick, levelUp }, cards: [{ name, lvBefore, lvAfter, expBefore, gained, thresholds: [..],
-//                           hp, maxHpBefore, maxHpAfter, mp, maxMpBefore, maxMpAfter }] })
-//       a tela de resultados da vitória (UJRPGBattleSceneSubsystem::StartVictoryResults): um card por coluna, da esquerda para a
-//       direita (com split, as colunas casam com as vistas da tela dividida e só os divisores do meio têm borda). Um herói por vez:
-//       depois de START_DELAY_MS, o EXP ganho desce enquanto o "Next" desce e o total sobe, com o "tic" do contador
-//       (sounds.tick, o caminho do asset); passando do próximo level, "LEVEL UP!" (sounds.levelUp) e o Next recomeça. HP / MP em
-//       barras e cores como as do menu.
-//       thresholds = o EXP total de cada level a partir do de agora + 1 (vazio no teto). O Gold conta junto com o primeiro card.
-//   JRPGBattleHUD.resultsHide()
+//   JRPGBattleHUD.hp({ slot, name, hp, maxhp, from, mp, maxmp, ap, maxap, gained })
+//       o card do herói que apanha, no canto direito; from = o HP de antes do golpe. gained = o AP ganho apanhando nesta ação.
+//   JRPGBattleHUD.foe({ slot, name, lv, hp, maxhp, el, capture, boss })
+//       o inimigo que apanha: a placa no canto; com boss, a barra grande no topo (sem número).
 //   JRPGBattleHUD.numbers([{ id, value, x, y, h }])
 //       todos os números de golpe no ar, a cada quadro (o que não vem na lista some): x = o meio, y = o topo e h = a altura, em
-//       frações da tela. O movimento é do C++ (UJRPGBattleUISubsystem::UpdateHitNumbers), que projeta o alvo pela câmera
-//   JRPGBattleHUD.hp({ slot, name, hp, maxhp, from })
-//       o herói que apanha, embaixo: o HP desce do que está na tela (ou de from, se o painel não era dele) até hp
+//       frações da tela. Cada id novo também soma no contador fixo HIT / TOTAL.
 //   JRPGBattleHUD.summary({ hits, damage })
-//       o fim da ação de um combatente, embaixo à direita: HIT e TOTAL (um golpe só: DAMAGE, como o original)
+//       o fim da ação: o contador fica com estes valores até o combatHide.
 //   JRPGBattleHUD.art({ name } | { banner: 'new'|'hyper'|'super'|'miracle' } | null)
 //       a legenda do clip de quem age: o nome da Art, ou o banner "... ARTS!!" do dash especial; null tira
-//   JRPGBattleHUD.combatHide()   o HP some e o resumo sai deslizando (os números são do numbers)
+//   JRPGBattleHUD.combatHide()   o card, a placa, a barra do boss e o contador somem (os números são do numbers)
+//   JRPGBattleHUD.results({ split: true, gold: 120, exp, sounds: { tick, levelUp }, cards: [{ name, lvBefore, lvAfter, expBefore, expFrom,
+//                           gained, thresholds: [..], hp, maxHpBefore, maxHpAfter, mp, maxMpBefore, maxMpAfter }] })
+//       a tela de resultados da vitória (UJRPGBattleSceneSubsystem::StartVictoryResults): um card por coluna, da esquerda para a
+//       direita (com split, as colunas casam com as vistas da tela dividida). Um herói por vez: depois de START_DELAY_MS, o EXP
+//       ganho desce enquanto o "Next" desce e o total sobe, com o "tic" do contador (sounds.tick, o caminho do asset); passando do
+//       próximo level, "Level up! +N" (sounds.levelUp) e o Next recomeça.
+//       thresholds = o EXP total de cada level a partir do de agora + 1 (vazio no teto); expFrom = o do level de agora (sem ele a
+//       barra começa vazia). exp = o EXP da luta (sem ele, a soma dos cards). O Gold conta junto com o primeiro card.
+//   JRPGBattleHUD.resultsHide()
 //   JRPGBattleHUD.reset()       tudo some (troca de mapa, reload)
 //
 // JS -> C++ (bridge.onbattleinput, com a UI em 'battle_open' sem a seção do menu: UWebUISubsystem::OpenBattleUI(false))
 //   'results_done'   a contagem do último card acabou (o C++ espera um pouco e sai da luta)
-//   'results_skip'   o "pular" (confirmar, cancelar ou o clique no botão): tudo vai para o final e a luta sai já
+//   'results_skip'   o "pular" (confirmar, cancelar ou o clique): tudo vai para o final e a luta sai já
 // Confirmar / cancelar chegam por JRPGBattle.handleInput, que repassa a resultsInput enquanto a tela está de pé.
 
 window.JRPGBattleHUD = (function () {
 
-    const el = (id) => document.getElementById(id);
+    const K = BattleKit, el = K.el, esc = K.esc;
 
     // O original: separa dois rótulos que ficam a menos de 20 px (de 320) e prende cada um a 6 px da borda; aqui, no canvas de 1920
     const MIN_GAP = 40;
     const EDGE = 36;
     const STAGE_W = 1920;
+    const STAGE_H = 1080;
 
-    // A tela de resultados: quanto dura a contagem de um card (ms, pelo EXP ganho), a pausa do LEVEL UP e entre os cards
+    // A tela de resultados: quanto dura a contagem de um card (ms, pelo EXP ganho), a pausa do level up e entre os cards
     const COUNT_MIN_MS = 700;
     const COUNT_MAX_MS = 1600;
-    const LEVELUP_PAUSE_MS = 900;
+    const LEVELUP_PAUSE_MS = 1100;
     const BETWEEN_CARDS_MS = 350;
     const GOLD_MS = 800;
     /** A espera depois de a tela dividir (a câmera trocar), antes do primeiro card começar a contar. */
@@ -14795,12 +14160,10 @@ window.JRPGBattleHUD = (function () {
     /** O "tic" do contador: no máximo um a cada tanto, enquanto um número anda. */
     const TICK_EVERY_MS = 55;
 
-    /** A saída do resumo (bhSlideOut no CSS) e quanto o HP leva para descer num golpe. */
-    const SUMMARY_OUT_MS = 270;
-    const HP_DRAIN_MS = 400;
     /** A altura do dígito no CSS (.bh-digit) */
     const DIGIT_H = 110;
-    const STAGE_H = 1080;
+    /** Sem golpe novo e sem o summary (o dano de veneno não tem), o contador some sozinho. Passa do clip de Art mais longo. */
+    const COUNT_IDLE_MS = 12000;
 
     // O banner das Arts (FUN_801E2524 / FUN_801E2650): um relógio que anda 8 por quadro de tela até 0xF0. Cada camada é a mesma
     // palavra num ponto da viagem dela (offset) e some quando chega (gate); a opaca é a última
@@ -14812,11 +14175,6 @@ window.JRPGBattleHUD = (function () {
     ];
     /** A largura parada de cada palavra no original (px de 320): dá o quanto ela começa esticada. */
     const BANNER_WIDTH = { new: 72, hyper: 112, miracle: 128, super: 112, arts: 104 };
-
-    function esc(text) {
-        return String(text === undefined || text === null ? '' : text)
-            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    }
 
     /** Uma fração da tela para o canvas 1920x1080 (o canvas é centrado e escalado por --scale-factor). */
     function toStage(fraction, windowSize, stageSize) {
@@ -14865,13 +14223,49 @@ window.JRPGBattleHUD = (function () {
         if (typeof kickUIRepaint === 'function') kickUIRepaint();
     }
 
-    function sendBridge(action) {
-        const bridge = (typeof getBridge === 'function') ? getBridge() : null;
-        if (bridge && typeof bridge.onbattleinput === 'function') {
-            bridge.onbattleinput(action, 0, 0);
-        } else if (typeof log === 'function') {
-            log(`JRPGBattleHUD: ponte offline, '${action}' não foi enviado`);
-        }
+    // ------------------------------------------------------------------
+    // A luta em curso: quem apanha, o contador HIT / TOTAL e os números de golpe
+    // ------------------------------------------------------------------
+
+    /** Quem está no canto: { key, hp }, e o boss na barra do topo. null = ninguém. */
+    let corner = null, boss = null;
+    let count = { hits: 0, total: 0, closed: false };
+    let countTimer = null, bannerTimer = null;
+    /** Os números de golpe na tela: id -> o elemento. */
+    let numberNodes = {};
+
+    /** Põe o HP novo na barra (o rastro do CSS desce depois) e treme a caixa. */
+    function strike(box, hp, maxhp) {
+        const s = box.querySelector('.stat.hp'), n = s.querySelector('.n b');
+        s.className = 'stat hp' + K.low(hp, maxhp);
+        s.style.setProperty('--v', K.ratio(hp, maxhp));
+        if (n) n.textContent = hp;                             // o boss não mostra número: a vida dele é só estimativa
+        box.animate([[-13, 5], [10, -4], [-7, 2], [4, 0], [0, 0]].map(([x, y]) => ({ transform: `translate(${x}px, ${y}px)` })), { duration: 230 });
+    }
+
+    function drawCount() {
+        const box = el('bh-count');
+        box.classList.toggle('alone', !corner);
+        box.classList.remove('off');
+        K.set(box, count.hits ? `<div><i>HIT</i><span>${K.digits(count.hits)}</span></div><div class="total"><i>TOTAL</i><span>${K.digits(count.total)}</span></div>` : '');
+    }
+
+    /** Um número de golpe novo no ar. */
+    function hit(value) {
+        if (count.closed) return;                              // depois do resumo, o que aparece não é golpe da ação
+        count.hits++;
+        count.total += value | 0;
+        drawCount();
+        el('bh-count').querySelectorAll('span').forEach(n => n.animate([{ transform: 'scale(1.25)' }, { transform: 'none' }], { duration: 170, easing: 'ease-out' }));
+        clearTimeout(countTimer);
+        countTimer = setTimeout(clearCount, COUNT_IDLE_MS);
+    }
+
+    function clearCount() {
+        clearTimeout(countTimer);
+        count = { hits: 0, total: 0, closed: false };
+        el('bh-count').classList.add('off');                   // sai apagando; o próximo golpe o redesenha
+        repaint();
     }
 
     // ------------------------------------------------------------------
@@ -14881,40 +14275,9 @@ window.JRPGBattleHUD = (function () {
     /** O estado da tela de pé (null fechada). */
     let rs = null;
 
-    function setText(card, cls, value) {
-        const n = card.el.querySelector('.' + cls);
+    function setText(card, sel, value) {
+        const n = card.el.querySelector(sel);
         if (n) n.textContent = String(value);
-    }
-
-    /** As cores do HP como no menu (updateCharacterStatus, 10_menu.js): a barra e o número pela fração de vida. */
-    function hpClasses(pct) {
-        if (pct >= 50) return { bar: 'hp-high', txt: 'hp-high-text' };
-        if (pct >= 20) return { bar: 'hp-med', txt: 'hp-med-text' };
-        if (pct >= 5) return { bar: 'hp-low', txt: 'hp-warn-text' };
-        return { bar: 'hp-low', txt: 'hp-low-text' };
-    }
-
-    /** As barras de HP e MP do card contra o máximo de agora (ele sobe no level-up). */
-    function drawBars(card, maxHp, maxMp) {
-        const c = card.data;
-        const hpPct = maxHp > 0 ? Math.max(0, Math.min(100, (c.hp / maxHp) * 100)) : 0;
-        const mpPct = maxMp > 0 ? Math.max(0, Math.min(100, (c.mp / maxMp) * 100)) : 0;
-        const cls = hpClasses(hpPct);
-        const hpBar = card.el.querySelector('.bar-fill.hp');
-        if (hpBar) {
-            hpBar.style.width = hpPct + '%';
-            hpBar.classList.remove('hp-high', 'hp-med', 'hp-low');
-            hpBar.classList.add(cls.bar);
-        }
-        const hpCur = card.el.querySelector('.v-hp');
-        if (hpCur) {
-            hpCur.classList.remove('hp-high-text', 'hp-med-text', 'hp-warn-text', 'hp-low-text');
-            hpCur.classList.add(cls.txt);
-        }
-        const mpBar = card.el.querySelector('.bar-fill.mp');
-        if (mpBar) mpBar.style.width = mpPct + '%';
-        setText(card, 'v-maxhp', maxHp);
-        setText(card, 'v-maxmp', maxMp);
     }
 
     /** Um som da tela (o caminho do asset que o C++ mandou; vazio = mudo). */
@@ -14931,33 +14294,34 @@ window.JRPGBattleHUD = (function () {
 
     /** O card com shown pontos do EXP ganho já passados para o total. */
     function drawCard(card, shown) {
-        const c = card.data;
-        const exp = c.expBefore + shown;
-        setText(card, 'v-gain', '+' + Math.max(c.gained - shown, 0));
-        setText(card, 'v-total', exp);
-        const th = c.thresholds || [];
-        setText(card, 'v-next', card.step < th.length ? Math.max(th[card.step] - exp, 0) : '—');
-        setText(card, 'v-lv', card.lv);
+        const c = card.data, exp = c.expBefore + shown, th = c.thresholds || [], to = th[card.step];
+        const from = card.step > 0 ? th[card.step - 1] : c.expFrom === undefined ? c.expBefore : c.expFrom;
+        setText(card, '.xp .n b', '+' + Math.max(c.gained - shown, 0));
+        setText(card, '.sum', exp);
+        setText(card, '.next', to === undefined ? '—' : Math.max(to - exp, 0));
+        setText(card, '.lv b', card.lv);
+        card.el.querySelector('.xp .fill').style.width = `calc((100% - 4px) * ${to === undefined ? 1 : K.ratio(exp - from, to - from)})`;
     }
 
-    function showLevelUp(card) {
-        const pop = card.el.querySelector('.bh-rs-levelup');
-        if (!pop) return;
-        pop.classList.remove('show');
-        void pop.offsetWidth;   // reinicia a animação num segundo level-up do mesmo card
-        pop.classList.add('show');
+    /** O HP / MP máximos de depois (o C++ só manda o de antes e o final). */
+    function drawMax(card) {
+        const c = card.data;
+        [['hp', c.hp, c.maxHpAfter], ['mp', c.mp, c.maxMpAfter]].forEach(([k, cur, max]) => {
+            const s = card.el.querySelector('.stat.' + k);
+            s.style.setProperty('--v', K.ratio(cur, max));
+            s.querySelector('s').textContent = `/ ${max}`;
+        });
     }
 
     function levelUp(card) {
-        const c = card.data;
         card.lv += 1;
         card.step += 1;
-        // O HP / MP máximos de depois (o C++ só manda o de antes e o final)
-        if (card.lv >= c.lvAfter) {
-            drawBars(card, c.maxHpAfter, c.maxMpAfter);
-        }
-        card.el.classList.add('leveled');
-        showLevelUp(card);
+        if (card.lv >= card.data.lvAfter) drawMax(card);
+        card.el.classList.add('up');
+        setText(card, '.lvup b', '+' + (card.lv - card.data.lvBefore));
+        // o ouro enche o card de baixo para cima, o texto sobe junto; depois o ouro apaga e o card fica em bronze
+        card.el.querySelector('.flood').animate([{ height: '0%', opacity: 1 }, { height: '100%', opacity: 1, offset: .4 }, { height: '100%', opacity: 1, offset: .62 }, { height: '100%', opacity: 0 }], { duration: 1150, easing: 'ease-out' });
+        card.el.querySelector('.lvup').animate([{ transform: 'translateY(190px) scale(.8)', opacity: 0 }, { transform: 'translateY(60px) scale(1)', opacity: 1, offset: .35 }, { transform: 'translateY(-12px) scale(1.08)', opacity: 1, offset: .7 }, { transform: 'none', opacity: 1 }], { duration: 700, easing: 'ease-out' });
         play(rs.sounds.levelUp);
     }
 
@@ -14969,7 +14333,7 @@ window.JRPGBattleHUD = (function () {
             if (!rs || rs.skipped) return;
             if (t0 === null) t0 = ts;
             const p = Math.min((ts - t0) / GOLD_MS, 1);
-            const node = rs.root.querySelector('.v-gold');
+            const node = rs.root.querySelector('.gold b');
             if (node) node.textContent = '+' + Math.floor(target * p);
             if (p < 1) {
                 if (target > 0) tick(ts);
@@ -14988,7 +14352,7 @@ window.JRPGBattleHUD = (function () {
         const card = rs.cards[index];
         const c = card.data;
         const th = c.thresholds || [];
-        card.el.classList.add('current');
+        card.el.classList.add('now');
         const duration = c.gained > 0 ? Math.min(Math.max(COUNT_MIN_MS + c.gained * 2, COUNT_MIN_MS), COUNT_MAX_MS) : 300;
         let t0 = null;
         const frame = (ts) => {
@@ -14996,7 +14360,7 @@ window.JRPGBattleHUD = (function () {
             if (t0 === null) t0 = ts;
             const p = Math.min((ts - t0) / duration, 1);
             const shown = Math.floor(c.gained * p);
-            // Passou do próximo level: para no número dele, LEVEL UP! e segue depois da pausa
+            // Passou do próximo level: para no número dele, Level up! e segue depois da pausa
             if (card.lv < c.lvAfter && card.step < th.length && c.expBefore + shown >= th[card.step]) {
                 levelUp(card);
                 // O número do level que acabou de passar; o Next já mede até o seguinte
@@ -15013,7 +14377,7 @@ window.JRPGBattleHUD = (function () {
                 requestAnimationFrame(frame);
                 return;
             }
-            card.el.classList.remove('current');
+            card.el.classList.remove('now');
             rs.timer = setTimeout(() => runCard(index + 1), BETWEEN_CARDS_MS);
         };
         requestAnimationFrame(frame);
@@ -15022,30 +14386,25 @@ window.JRPGBattleHUD = (function () {
     function finishCount() {
         if (!rs || rs.finished) return;
         rs.finished = true;
-        sendBridge('results_done');
+        K.send('results_done');
         repaint();
     }
 
     /** Tudo no final de uma vez (o "pular"). */
     function jumpToEnd() {
-        if (!rs) return;
         rs.cards.forEach((card) => {
             const c = card.data;
-            while (card.lv < c.lvAfter) {
-                card.lv += 1;
-                card.step += 1;
-            }
+            card.step += c.lvAfter - card.lv;
+            card.lv = c.lvAfter;
             if (c.lvAfter > c.lvBefore) {
-                card.el.classList.add('leveled');
-                const pop = card.el.querySelector('.bh-rs-levelup');
-                if (pop) pop.classList.add('stay');
+                card.el.classList.add('up');
+                setText(card, '.lvup b', '+' + (c.lvAfter - c.lvBefore));
             }
-            drawBars(card, c.maxHpAfter, c.maxMpAfter);
+            drawMax(card);
             drawCard(card, c.gained);
-            card.el.classList.remove('current');
+            card.el.classList.remove('now');
         });
-        const gold = rs.root.querySelector('.v-gold');
-        if (gold) gold.textContent = '+' + rs.gold;
+        rs.root.querySelector('.gold b').textContent = '+' + rs.gold;
     }
 
     function skip() {
@@ -15053,71 +14412,23 @@ window.JRPGBattleHUD = (function () {
         rs.skipped = true;
         if (rs.timer) clearTimeout(rs.timer);
         jumpToEnd();
-        sendBridge('results_skip');
+        K.send('results_skip');
         repaint();
     }
 
-    /** Uma barra como as do menu (as classes bar-track / bar-fill / bar-values do 10_menu.css). */
-    function barHtml(kind, label, cur, max) {
-        return '<div class="bh-rs-bar">' +
-            '<span class="bar-label ' + kind + '-text">' + label + '</span>' +
-            '<div class="bar-track"><div class="bar-fill ' + kind + (kind === 'mp' ? ' mp-high' : '') + '"></div></div>' +
-            '<span class="bar-values"><span class="cur v-' + kind + '">' + (cur | 0) + '</span><span class="sep">/</span>' +
-                '<span class="max v-max' + kind + '">' + (max | 0) + '</span></span>' +
-        '</div>';
-    }
-
-    function cardHtml(c) {
-        return '<div class="bh-rs-card">' +
-            '<div class="bh-rs-head"><span class="bh-rs-name">' + esc(c.name) + '</span>' +
-                '<span class="bh-rs-lv">Lv <b class="v-lv">' + (c.lvBefore | 0) + '</b></span></div>' +
-            barHtml('hp', 'HP', c.hp, c.maxHpBefore) +
-            barHtml('mp', 'MP', c.mp, c.maxMpBefore) +
-            '<div class="bh-rs-sep"></div>' +
-            '<div class="bh-rs-row bh-rs-gain"><span>EXP</span><b class="v-gain">+' + (c.gained | 0) + '</b></div>' +
-            '<div class="bh-rs-row"><span>Next</span><b class="v-next"></b></div>' +
-            '<div class="bh-rs-row"><span>Total</span><b class="v-total">' + (c.expBefore | 0) + '</b></div>' +
-            '<div class="bh-rs-levelup">LEVEL UP!</div>' +
-        '</div>';
-    }
+    const cardHtml = (c, i) => `<div class="shade"></div><div class="foot-zoom"><div class="plate rs" style="animation-delay:${.3 + i * .09}s">` +
+        `<img class="bg" src="${K.IMG}plate.png"><img class="bg bronze" src="${K.IMG}plate_bronze.png"><div class="flood"><img src="${K.IMG}plate_gold.png"></div>` +
+        `<div class="body"><div class="who"><span class="name">${esc(c.name)}</span>${K.lv(c.lvBefore)}</div>` +
+        K.stat('hp', c.hp, c.maxHpBefore, K.low(c.hp, c.maxHpBefore)) + K.stat('mp', c.mp, c.maxMpBefore) + '</div>' +
+        '<div class="xp"><div class="n"><i>EXP</i><b></b></div><div class="track"><div class="fill"></div></div>' +
+        '<div class="sub"><span>Next<b class="next"></b></span><span>Total<b class="sum"></b></span></div></div>' +
+        '<div class="lvup">Level up! <b></b></div></div></div>';
 
     // ------------------------------------------------------------------
-    // A luta em curso: o número de cada golpe, o HP do alvo, o resumo da ação
+    // API pública
     // ------------------------------------------------------------------
 
-    /** O painel de HP de pé: { slot, shown } (null escondido). */
-    let hpPanel = null;
-    let summaryTimer = null;
-    let bannerTimer = null;
-    /** Os números de golpe na tela: id -> o elemento. */
-    let numberNodes = {};
-
-    function drawHp(box, hp, maxhp) {
-        const pct = maxhp > 0 ? Math.max(0, Math.min(100, (hp / maxhp) * 100)) : 0;
-        const cls = hpClasses(pct);
-        const bar = box.querySelector('.bar-fill');
-        bar.className = 'bar-fill hp ' + cls.bar;
-        bar.style.width = pct + '%';
-        const cur = box.querySelector('.cur');
-        cur.className = 'cur ' + cls.txt;
-        cur.textContent = String(hp);
-    }
-
-    // Guardadas aqui, as imagens já estão decodificadas quando o primeiro golpe acerta
-    const digitImages = Array.from({ length: 10 }, (_, d) => {
-        const img = new Image();
-        img.src = 'images/battle/digit_' + d + '.png';
-        return img;
-    });
-
-    function digitsHtml(value) {
-        return String(Math.max(value | 0, 0)).split('').map((d) => '<img class="bh-digit" src="' + digitImages[d].src + '">').join('');
-    }
-
-    function sumRow(label, value, cls) {
-        return '<div class="bh-sum-row"><span class="bh-sum-label">' + label + '</span>' +
-            '<span class="bh-sum-value' + cls + '">' + digitsHtml(value) + '</span></div>';
-    }
+    let introTimer = null;
 
     const api = {
         numbers(list) {
@@ -15132,7 +14443,8 @@ window.JRPGBattleHUD = (function () {
                 if (!node) {
                     node = document.createElement('div');
                     node.className = 'bh-number';
-                    node.innerHTML = digitsHtml(n.value);
+                    node.innerHTML = K.digits(n.value, 'bh-digit');
+                    hit(n.value);
                     box.appendChild(node);
                     changed = true;
                 }
@@ -15154,43 +14466,59 @@ window.JRPGBattleHUD = (function () {
         },
 
         summary(data) {
-            const box = el('bh-summary');
-            if (!box) return;
-            clearTimeout(summaryTimer);
-            box.innerHTML = data.hits > 1
-                ? sumRow('HIT', data.hits, ' count') + sumRow('TOTAL', data.damage, '')
-                : sumRow('DAMAGE', data.damage, '');
-            box.className = 'active';
+            clearTimeout(countTimer);
+            count = { hits: data.hits | 0, total: data.damage | 0, closed: true };
+            drawCount();
             repaint();
         },
 
         hp(data) {
-            const box = el('bh-hp');
-            if (!box) return;
-            const start = hpPanel && hpPanel.slot === data.slot ? hpPanel.shown : data.from | 0;
-            const target = data.hp | 0;
-            const max = data.maxhp | 0;
-            // Um objeto novo por chamada: a descida do golpe anterior vê que não é mais a dela e para
-            const panel = { slot: data.slot, shown: start };
-            hpPanel = panel;
-            box.innerHTML = '<div class="bh-hp-top"><span>' + esc(data.name) + '</span>' +
-                '<span><span class="cur"></span> / ' + max + '</span></div>' +
-                '<div class="bar-track"><div class="bar-fill hp"></div></div>';
-            box.classList.add('active');
-            drawHp(box, start, max);
+            const box = el('bh-party'), key = 'hero' + data.slot;
+            if (!corner || corner.key !== key) {
+                corner = { key, hp: data.from | 0 };
+                K.set(box, K.heroPlate(Object.assign({ lv: JRPGBattle.levelOf(data.name) }, data, { hp: data.from }), { x: K.cornerX(), above: '<div class="gained"></div>' }));
+                drawCount();
+                void box.offsetWidth;                          // a barra desce a partir do HP de antes
+            }
+            if (data.hp < corner.hp) strike(box, data.hp, data.maxhp);
+            corner.hp = data.hp;
+            const ap = box.querySelector('.stat.ap');
+            if (ap && data.ap !== undefined) {
+                ap.className = 'stat ap' + (data.ap >= data.maxap ? ' full' : '');
+                ap.style.setProperty('--v', K.ratio(data.ap, data.maxap));
+                ap.querySelector('b').textContent = data.ap;
+            }
+            if (data.gained) {
+                const up = box.querySelector('.gained');
+                up.textContent = `+${data.gained} AP`;
+                up.animate([{ transform: 'scale(1.5)' }, { transform: 'none' }], { duration: 220, easing: 'ease-out' });
+            }
             repaint();
-            if (start === target) return;
-            // setTimeout e não requestAnimationFrame: no jogo ele para no quadro em que o número não muda (ARCHITECTURE.md, regra 2)
-            const t0 = Date.now();
-            const step = () => {
-                if (hpPanel !== panel) return;
-                const p = Math.min((Date.now() - t0) / HP_DRAIN_MS, 1);
-                panel.shown = Math.round(start + (target - start) * p);
-                drawHp(box, panel.shown, max);
-                if (p < 1) setTimeout(step, 16);
-                else repaint();
-            };
-            step();
+        },
+
+        foe(data) {
+            if (data.boss) {
+                const box = el('bh-boss');
+                if (!boss || boss.key !== data.slot) {
+                    boss = { key: data.slot, hp: data.hp };
+                    // refeita a cada ação; o atraso negativo põe a lava onde ela já estava, sem pulo
+                    K.set(box, `<div class="stat hp${K.low(data.hp, data.maxhp)}" style="--v:${K.ratio(data.hp, data.maxhp)}"><div class="track"><div class="trail"></div><div class="fill" style="animation-delay:${-performance.now() / 1000}s"><u></u></div></div>` +
+                        `<img class="frame" src="${K.IMG}boss_frame.png">${data.el ? `<img class="crest" src="${K.IMG}el_${data.el}.png">` : ''}<div class="who"><span class="name">${esc(data.name)}</span>${K.foeLv(data)}</div></div>`);
+                    box.classList.add('on');
+                }
+                if (data.hp < boss.hp) strike(box, data.hp, data.maxhp);
+                boss.hp = data.hp;
+            } else {
+                const box = el('bh-party'), key = 'foe' + data.slot;
+                if (!corner || corner.key !== key) {
+                    corner = { key, hp: data.hp };
+                    K.set(box, K.foePlate(data, 1364));
+                    drawCount();
+                }
+                if (data.hp < corner.hp) strike(box, data.hp, data.maxhp);
+                corner.hp = data.hp;
+            }
+            repaint();
         },
 
         art(data) {
@@ -15199,13 +14527,13 @@ window.JRPGBattleHUD = (function () {
             clearTimeout(bannerTimer);
             box.innerHTML = '';
             if (data && data.name) {
-                box.innerHTML = '<div class="bh-art-name">' + esc(data.name) + '</div>';
+                box.innerHTML = `<div class="bh-art-name" style="color:${JRPGBattle.colorOf(data.name)}">${esc(data.name)}</div>`;
             } else if (data && data.banner) {
                 box.innerHTML = BANNER_LAYERS.map((l) => '<div class="bh-art-layer" style="opacity:' + l.opacity + '">' +
                     '<img src="images/battle/art_' + data.banner + '.png"><img src="images/battle/art_arts.png"></div>').join('');
                 const layers = Array.from(box.children);
                 const t0 = Date.now();
-                // setTimeout pelo mesmo motivo do HP
+                // setTimeout e não requestAnimationFrame: no jogo ele para no quadro em que nada muda (ARCHITECTURE.md, regra 2)
                 const step = () => {
                     const level = Math.min((Date.now() - t0) * 0.06 * 8, 0xF0);
                     BANNER_LAYERS.forEach((l, i) => {
@@ -15224,64 +14552,64 @@ window.JRPGBattleHUD = (function () {
         },
 
         combatHide() {
-            hpPanel = null;
-            const hp = el('bh-hp');
-            if (hp) {
-                hp.innerHTML = '';
-                hp.classList.remove('active');
-            }
-            const box = el('bh-summary');
-            if (box && box.classList.contains('active')) {
-                box.classList.add('leaving');
-                clearTimeout(summaryTimer);
-                summaryTimer = setTimeout(() => {
-                    box.innerHTML = '';
-                    box.className = '';
-                    repaint();
-                }, SUMMARY_OUT_MS);
-            }
+            corner = boss = null;
+            K.set(el('bh-party'), '');
+            K.set(el('bh-boss'), '');
+            el('bh-boss').classList.remove('on');
+            clearCount();
+        },
+
+        introBars() {
+            const box = el('bh-intro');
+            K.preload();
+            if (introTimer) { clearTimeout(introTimer); introTimer = null; box.innerHTML = ''; }   // as de antes ainda saíam
+            if (box.querySelector('.lid')) return;
+            // até onde as tarjas saem: a altura delas mais a sobra da janela acima do palco (janela alta)
+            box.style.setProperty('--far', 110 + Math.max(0, -toStage(0, window.innerHeight, STAGE_H)) + 'px');
+            box.innerHTML = '<div class="lid top"></div><div class="lid"></div>';
             repaint();
         },
 
         intro(data) {
-            const names = el('bh-names');
-            const line = el('bh-line');
-            if (!names || !line || !data) return;
-
-            names.innerHTML = '';
-            const items = [];
-            (data.groups || []).forEach((g) => {
-                const node = document.createElement('div');
-                node.className = 'bh-name';
-                node.innerHTML = esc(g.name);
-                names.appendChild(node);
-                items.push({ node, centre: screenFractionToStage(Number(g.x) || 0.5), width: 0, left: 0 });
+            const box = el('bh-intro');
+            if (!box || !data) return;
+            K.preload();
+            const groups = (data.groups || []).map(g => {
+                const m = /^(.*) \* (\d+)$/.exec(g.name);      // o C++ junta a quantidade no nome, como o original
+                return Object.assign({}, g, m ? { name: m[1], n: +m[2] } : { n: 1 });
             });
-            // A largura só existe depois de entrar no documento
-            items.forEach((it) => {
-                it.width = it.node.offsetWidth || 0;
-                it.left = it.centre - it.width / 2;
+            const big = groups.find(g => g.boss);
+            if (big) {                                         // as tarjas já entraram com a câmera (introBars): só falta o nome
+                box.querySelectorAll('.band, .title').forEach(n => n.remove());
+                api.introBars();
+                box.insertAdjacentHTML('beforeend', `<div class="band"></div><div class="title">${big.el ? `<img src="${K.IMG}el_${big.el}.png">` : ''}<div class="big">${esc(big.name)}</div>${K.foeLv(big)}</div>`);
+                repaint();
+                return;
+            }
+            clearTimeout(introTimer);
+            introTimer = null;
+            box.innerHTML = (data.line ? `<div class="line${data.line === 'Ambushed!' ? ' bad' : ''}"><span>${esc(data.line)}</span></div>` : '') + groups.map((g, i) =>
+                    `<div class="group" style="animation-delay:${.1 + i * .14}s">${K.icon(g)}<span class="name">${esc(g.name)}</span>${K.foeLv(g)}${g.n > 1 ? `<span class="n">x${g.n}</span>` : ''}</div>`).join('');
+            // A largura só existe depois de entrar no documento; o left é o meio da placa (o CSS a puxa meia largura)
+            const items = Array.from(box.querySelectorAll('.group')).map((node, i) => {
+                const width = node.offsetWidth || 0;
+                return { node, width, left: screenFractionToStage(Number(groups[i].x) || 0.5) - width / 2 };
             });
             relax(items);
-            items.forEach((it) => { it.node.style.left = Math.round(it.left) + 'px'; });
-
-            if (data.line) {
-                line.innerHTML = esc(data.line);
-                line.classList.add('active');
-            } else {
-                line.innerHTML = '';
-                line.classList.remove('active');
-            }
+            items.forEach((it) => { it.node.style.left = Math.round(it.left + it.width / 2) + 'px'; });
             repaint();
         },
 
         introHide() {
-            const names = el('bh-names');
-            const line = el('bh-line');
-            if (names) names.innerHTML = '';
-            if (line) {
-                line.innerHTML = '';
-                line.classList.remove('active');
+            const box = el('bh-intro'), lids = box.querySelectorAll('.lid');
+            clearTimeout(introTimer);
+            if (lids.length) {                                 // o boss: as tarjas voltam por onde vieram
+                const out = { duration: 1000, easing: 'cubic-bezier(.6, 0, .3, 1)', fill: 'forwards' };
+                lids.forEach(l => l.animate([{ transform: 'translateY(0)' }, { transform: `translateY(${l.classList.contains('top') ? '-' : ''}${box.style.getPropertyValue('--far')})` }], out));
+                box.querySelectorAll('.title, .band').forEach(n => n.animate([{ opacity: 1 }, { opacity: 0 }], Object.assign({}, out, { duration: 450 })));
+                introTimer = setTimeout(() => { introTimer = null; box.innerHTML = ''; repaint(); }, 1000);
+            } else {
+                box.innerHTML = '';
             }
             repaint();
         },
@@ -15290,31 +14618,21 @@ window.JRPGBattleHUD = (function () {
             const root = el('bh-results');
             if (!root || !data) return;
             api.resultsHide();
+            K.preload();
+            const list = data.cards || [], n = Math.max(1, list.length);
+            const exp = data.exp === undefined ? list.reduce((sum, c) => sum + (c.gained | 0), 0) : data.exp;
             root.classList.toggle('split', !!data.split);
-            root.innerHTML =
-                '<div class="bh-rs-cols"></div>' +
-                '<div class="bh-rs-gold">Gold <b class="v-gold">+0</b></div>' +
-                '<div class="bh-rs-skip"><span class="bh-rs-key">Enter</span> Skip</div>';
-            const colsBox = root.querySelector('.bh-rs-cols');
-            const cards = (data.cards || []).map((c) => {
-                const col = document.createElement('div');
-                col.className = 'bh-rs-col';
-                col.innerHTML = cardHtml(c);
-                colsBox.appendChild(col);
-                return { data: c, el: col, lv: c.lvBefore | 0, step: 0 };
-            });
-            const skipBtn = root.querySelector('.bh-rs-skip');
-            if (skipBtn) {
-                skipBtn.onmouseenter = () => { if (window.InputMode) InputMode.useMouse(); };
-                skipBtn.onclick = () => skip();
-            }
+            root.innerHTML = list.map((c, i) => `<div class="col" style="left:${100 * i / n}%;width:${100 / n}%">${cardHtml(c, i)}</div>`).join('') +
+                list.slice(1).map((c, i) => `<div class="rule" style="left:${100 * (i + 1) / n}%"></div>`).join('') +
+                `<div class="foot-zoom"><div class="gold"><span><i>EXP</i><em>+${exp}</em></span><span><i>Gold</i><b>+0</b></span></div></div><div class="foot-zoom corner"><div class="skip"><kbd>Enter</kbd>Skip</div></div>`;
+            const cols = root.querySelectorAll('.col');
+            const cards = list.map((c, i) => ({ data: c, el: cols[i], lv: c.lvBefore | 0, step: 0 }));
+            const skipBtn = root.querySelector('.skip');
+            skipBtn.onmouseenter = () => { if (window.InputMode) InputMode.useMouse(); };
+            skipBtn.onclick = () => skip();
             root.classList.add('active');
-            rs = { root, cards, gold: data.gold | 0, sounds: data.sounds || {}, skipped: false, finished: false, timer: null,
-                   lastTick: -1e9 };
-            cards.forEach((card) => {
-                drawBars(card, card.data.maxHpBefore, card.data.maxMpBefore);
-                drawCard(card, 0);
-            });
+            rs = { root, cards, gold: data.gold | 0, sounds: data.sounds || {}, skipped: false, finished: false, timer: null, lastTick: -1e9 };
+            cards.forEach(card => drawCard(card, 0));
             // A câmera acabou de trocar para as colunas: os cards entram parados e a contagem espera um pouco
             const state = rs;
             rs.timer = setTimeout(() => {
@@ -15341,57 +14659,57 @@ window.JRPGBattleHUD = (function () {
             return !!rs;
         },
 
+        /** As outras teclas não fazem nada com a tela de pé. */
         resultsInput(action) {
-            if (!rs) return false;
-            if (action === 'confirm' || action === 'cancel') {
-                skip();
-                return true;
-            }
-            return true;   // as outras teclas não fazem nada com a tela de pé
+            if (action === 'confirm' || action === 'cancel') skip();
         },
 
         reset() {
-            api.introHide();
+            clearTimeout(introTimer);
+            introTimer = null;
+            el('bh-intro').innerHTML = '';
             api.resultsHide();
             api.combatHide();
+            K.set(el('bh-count'), '');
             api.numbers([]);
             api.art(null);
         },
 
         /**
-         * Só para ver no Chrome: JRPGBattleHUD.previewCombat(), o Vahn leva 5 golpes, o resumo entra e depois sai. Os números seguem
-         * a conta do C++ com uma câmera parada (0,55 linha de 240 por unidade do mundo, a do original num golpe de perto).
+         * Só para ver no Chrome: JRPGBattleHUD.previewCombat(), o Vahn leva 5 golpes, o resumo entra e depois sai; com 'foe' ou
+         * 'boss', quem apanha é o inimigo. Os números seguem a conta do C++ com uma câmera parada (0,55 linha de 240 por unidade
+         * do mundo, a do original num golpe de perto).
          */
-        previewCombat() {
-            const hp = (now) => api.hp({ slot: 0, name: 'Vahn', hp: now, maxhp: 397, from: 397 });
-            hp(397);
+        previewCombat(who) {
+            const show = (now, from) => who
+                ? api.foe({ slot: 3, name: who === 'boss' ? 'Caruban' : 'Gimard', lv: 2, hp: now, maxhp: 397, el: 'fire', capture: who !== 'boss', boss: who === 'boss' })
+                : api.hp({ slot: 0, name: 'Vahn', hp: now, maxhp: 397, from });
+            show(397, 397);
             const flying = [];
             const t0 = Date.now();
-            const tick = () => {
+            const tickFrame = () => {
                 const now = Date.now();
                 api.numbers(flying.map((n) => ({ n, age: Math.floor((now - n.t) * 0.06) })).filter((f) => f.age < 37).map((f) => {
                     const cell = Math.min(2.2 * (f.age + 1), 24);
                     return { id: f.n.id, value: 72, x: 0.6, y: Math.max(150 - 13.2 * f.age - cell / 2, 32) / 240, h: cell / 240 };
                 }));
-                if (now - t0 < 4000) setTimeout(tick, 16);
+                if (now - t0 < 4000) setTimeout(tickFrame, 16);
             };
-            tick();
+            tickFrame();
             for (let i = 1; i <= 5; i++) {
                 setTimeout(() => {
                     flying.push({ id: i, t: Date.now() });
-                    hp(397 - i * 72);
+                    show(397 - i * 72, 397 - (i - 1) * 72);
                 }, i * 500);
             }
             setTimeout(() => api.summary({ hits: 5, damage: 360 }), 3000);
             setTimeout(() => api.combatHide(), 5000);
         },
 
-        /** Só para ver no Chrome: JRPGBattleHUD.preview() */
-        preview() {
-            api.intro({
-                groups: [{ name: 'Killer Bee * 3', x: 0.38 }, { name: 'Queen Bee', x: 0.46 }],
-                line: 'Ambushed!'
-            });
+        /** Só para ver no Chrome: JRPGBattleHUD.preview(), ou preview('boss') */
+        preview(boss) {
+            api.intro(boss ? { groups: [{ name: 'Caruban', x: 0.5, el: 'fire', lv: 2, boss: true }], line: '' }
+                : { groups: [{ name: 'Killer Bee * 3', x: 0.38 }, { name: 'Queen Bee', x: 0.46 }], line: 'Ambushed!' });
         },
 
         /** Só para ver no Chrome: JRPGBattleHUD.previewResults() */
@@ -15400,7 +14718,7 @@ window.JRPGBattleHUD = (function () {
                 { name: 'Noa', lvBefore: 7, lvAfter: 8, expBefore: 2210, gained: 180, thresholds: [2300, 2900],
                   hp: 40, maxHpBefore: 384, maxHpAfter: 410, mp: 47, maxMpBefore: 47, maxMpAfter: 50 },
                 { name: 'Vahn', lvBefore: 5, lvAfter: 7, expBefore: 980, gained: 650, thresholds: [1100, 1500, 2000],
-                  hp: 300, maxHpBefore: 340, maxHpAfter: 397, mp: 60, maxMpBefore: 52, maxMpAfter: 60 },
+                  hp: 300, maxHpBefore: 340, maxHpAfter: 397, mp: 52, maxMpBefore: 52, maxMpAfter: 60 },
                 { name: 'Gala', lvBefore: 6, lvAfter: 6, expBefore: 1520, gained: 180, thresholds: [1900],
                   hp: 90, maxHpBefore: 445, maxHpAfter: 445, mp: 80, maxMpBefore: 80, maxMpAfter: 80 }
             ] });

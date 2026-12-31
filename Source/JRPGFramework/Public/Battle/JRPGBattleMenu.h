@@ -106,6 +106,8 @@ struct JRPGFRAMEWORK_API FJRPGBattleMenuArt
 	/** O AP que ela dá (Regular, APGain) ou tira (Hyper / Super / Miracle, APCost, bCost). */
 	int32 AP = 0;
 	bool bCost = false;
+	/** Falso: uma Regular que ele ainda não aprendeu, mas que sai se for digitada (a barra a mostra como "???", fora da lista). */
+	bool bKnown = true;
 	/** Os botões do comando dela (a view os mostra como setas, pela mão do herói). */
 	TArray<EJRPGArtButton> Buttons;
 };
@@ -127,6 +129,8 @@ struct JRPGFRAMEWORK_API FJRPGBattleMenuHero
 	int32 MaxAP = 100;
 	/** O gauge desta rodada (FJRPGCombatant::CommandGauge); 0 ou menos = sem limite de gauge (só os 16 botões). */
 	int32 Gauge = 0;
+	/** O gauge desta rodada está estendido: ele usou o Spirit na anterior. */
+	bool bSpiritGauge = false;
 	/** O custo de cada botão no gauge, indexado por EJRPGArtButton (FJRPGCombatant::ButtonCost). */
 	TArray<int32> ButtonCost;
 	bool bLeftHanded = false;
@@ -139,7 +143,7 @@ struct JRPGFRAMEWORK_API FJRPGBattleMenuHero
 	/** Os botões das Arts Regulares que ele conhece (a Aggressive escolhe entre elas). */
 	TArray<TArray<EJRPGArtButton>> KnownArtCommands;
 	/**
-	 * Todas as Arts que ele conhece, para a lista de consulta: a Miracle sempre no topo, depois as Hyper, as Super e as Regulares; em
+	 * Todas as Arts que ele conhece (e as Regulares por aprender, bKnown falso), para a lista de consulta: a Miracle sempre no topo, depois as Hyper, as Super e as Regulares; em
 	 * cada grupo, a de mais AP primeiro (o painel do original).
 	 */
 	TArray<FJRPGBattleMenuArt> ArtList;
@@ -401,8 +405,11 @@ private:
 
 	/** O que vale a luta inteira. */
 	TMap<FName, EJRPGBattleTactic> Tactics;
-	/** A última cadeia de botões que cada herói mandou (preenche a janela de entrada na vez seguinte). */
-	TMap<FName, TArray<EJRPGArtButton>> LastButtons;
+	/**
+	 * A última cadeia de botões que cada herói mandou (preenche a janela de entrada na vez seguinte): [0] com o gauge normal, [1] com o
+	 * estendido pelo Spirit. Uma não apaga a outra.
+	 */
+	TMap<FName, TArray<EJRPGArtButton>> LastButtons[2];
 	bool bAuto = false;
 	bool bAutoPending = false;
 };

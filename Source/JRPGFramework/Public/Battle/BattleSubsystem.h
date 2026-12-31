@@ -50,6 +50,8 @@ struct FJRPGVictoryHeroResult
 	/** O EXP total da ficha antes e depois. */
 	int32 EXPBefore = 0;
 	int32 EXPAfter = 0;
+	/** O EXP total em que o LevelBefore começa (o zero da barra de EXP). */
+	int32 EXPLevelStart = 0;
 	/** O EXP total de cada level a partir de LevelBefore + 1, até o próximo depois de LevelAfter (vazio no teto). */
 	TArray<int32> LevelThresholds;
 	int32 HP = 0;
@@ -65,6 +67,8 @@ struct FJRPGVictoryResults
 {
 	bool bValid = false;
 	int32 Gold = 0;
+	/** O EXP da luta inteira, antes de dividir entre os heróis. */
+	int32 EXP = 0;
 	TArray<FJRPGVictoryHeroResult> Heroes;
 };
 

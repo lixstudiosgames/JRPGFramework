@@ -1,52 +1,57 @@
-// 97_battle_hud.js — HUD DA LUTA (camada por cima da luta)
+// 97_battle_hud.js — HUD DA LUTA (camada por cima da luta, v2)
 //
 // Só DESENHA o que o C++ manda, já pronto: nada de regra aqui. Vale em qualquer estado da UI (não passa pelo UIState).
 // A única fala com a ponte é a da tela de resultados (o fim da contagem e o "pular"), pelo bridge.onbattleinput do menu da luta.
 //
 // C++ -> JS (UWebUISubsystem::CallBattleHUD)
-//   JRPGBattleHUD.intro({ groups: [{ name: 'Killer Bee * 3', x: 0.42 }], line: 'Ambushed!' })
-//       os nomes da abertura: um rótulo por grupo, centrado em x (fração da largura da tela, onde o grupo está), e a linha de
-//       formação ('' = nenhuma). Os rótulos que se encostam são afastados igualmente, como o original faz.
+//   JRPGBattleHUD.intro({ groups: [{ name: 'Killer Bee * 3', x: 0.42, el, lv, boss }], line: 'Ambushed!' })
+//       os nomes da abertura: uma placa por grupo, centrada em x (fração da largura da tela, onde o grupo está), e a linha de
+//       formação ('' = nenhuma). As placas que se encostam são afastadas igualmente, como o original faz. Com boss, a abertura é
+//       a de cinema (as tarjas e o nome enorme).
+//   JRPGBattleHUD.introBars()    só as tarjas, no começo da varredura da câmera contra um boss (o intro põe o nome depois)
 //   JRPGBattleHUD.introHide()
-//   JRPGBattleHUD.results({ split: true, gold: 120, sounds: { tick, levelUp }, cards: [{ name, lvBefore, lvAfter, expBefore, gained, thresholds: [..],
-//                           hp, maxHpBefore, maxHpAfter, mp, maxMpBefore, maxMpAfter }] })
-//       a tela de resultados da vitória (UJRPGBattleSceneSubsystem::StartVictoryResults): um card por coluna, da esquerda para a
-//       direita (com split, as colunas casam com as vistas da tela dividida e só os divisores do meio têm borda). Um herói por vez:
-//       depois de START_DELAY_MS, o EXP ganho desce enquanto o "Next" desce e o total sobe, com o "tic" do contador
-//       (sounds.tick, o caminho do asset); passando do próximo level, "LEVEL UP!" (sounds.levelUp) e o Next recomeça. HP / MP em
-//       barras e cores como as do menu.
-//       thresholds = o EXP total de cada level a partir do de agora + 1 (vazio no teto). O Gold conta junto com o primeiro card.
-//   JRPGBattleHUD.resultsHide()
+//   JRPGBattleHUD.hp({ slot, name, hp, maxhp, from, mp, maxmp, ap, maxap, gained })
+//       o card do herói que apanha, no canto direito; from = o HP de antes do golpe. gained = o AP ganho apanhando nesta ação.
+//   JRPGBattleHUD.foe({ slot, name, lv, hp, maxhp, el, capture, boss })
+//       o inimigo que apanha: a placa no canto; com boss, a barra grande no topo (sem número).
 //   JRPGBattleHUD.numbers([{ id, value, x, y, h }])
 //       todos os números de golpe no ar, a cada quadro (o que não vem na lista some): x = o meio, y = o topo e h = a altura, em
-//       frações da tela. O movimento é do C++ (UJRPGBattleUISubsystem::UpdateHitNumbers), que projeta o alvo pela câmera
-//   JRPGBattleHUD.hp({ slot, name, hp, maxhp, from })
-//       o herói que apanha, embaixo: o HP desce do que está na tela (ou de from, se o painel não era dele) até hp
+//       frações da tela. Cada id novo também soma no contador fixo HIT / TOTAL.
 //   JRPGBattleHUD.summary({ hits, damage })
-//       o fim da ação de um combatente, embaixo à direita: HIT e TOTAL (um golpe só: DAMAGE, como o original)
+//       o fim da ação: o contador fica com estes valores até o combatHide.
 //   JRPGBattleHUD.art({ name } | { banner: 'new'|'hyper'|'super'|'miracle' } | null)
 //       a legenda do clip de quem age: o nome da Art, ou o banner "... ARTS!!" do dash especial; null tira
-//   JRPGBattleHUD.combatHide()   o HP some e o resumo sai deslizando (os números são do numbers)
+//   JRPGBattleHUD.combatHide()   o card, a placa, a barra do boss e o contador somem (os números são do numbers)
+//   JRPGBattleHUD.results({ split: true, gold: 120, exp, sounds: { tick, levelUp }, cards: [{ name, lvBefore, lvAfter, expBefore, expFrom,
+//                           gained, thresholds: [..], hp, maxHpBefore, maxHpAfter, mp, maxMpBefore, maxMpAfter }] })
+//       a tela de resultados da vitória (UJRPGBattleSceneSubsystem::StartVictoryResults): um card por coluna, da esquerda para a
+//       direita (com split, as colunas casam com as vistas da tela dividida). Um herói por vez: depois de START_DELAY_MS, o EXP
+//       ganho desce enquanto o "Next" desce e o total sobe, com o "tic" do contador (sounds.tick, o caminho do asset); passando do
+//       próximo level, "Level up! +N" (sounds.levelUp) e o Next recomeça.
+//       thresholds = o EXP total de cada level a partir do de agora + 1 (vazio no teto); expFrom = o do level de agora (sem ele a
+//       barra começa vazia). exp = o EXP da luta (sem ele, a soma dos cards). O Gold conta junto com o primeiro card.
+//   JRPGBattleHUD.resultsHide()
 //   JRPGBattleHUD.reset()       tudo some (troca de mapa, reload)
 //
 // JS -> C++ (bridge.onbattleinput, com a UI em 'battle_open' sem a seção do menu: UWebUISubsystem::OpenBattleUI(false))
 //   'results_done'   a contagem do último card acabou (o C++ espera um pouco e sai da luta)
-//   'results_skip'   o "pular" (confirmar, cancelar ou o clique no botão): tudo vai para o final e a luta sai já
+//   'results_skip'   o "pular" (confirmar, cancelar ou o clique): tudo vai para o final e a luta sai já
 // Confirmar / cancelar chegam por JRPGBattle.handleInput, que repassa a resultsInput enquanto a tela está de pé.
 
 window.JRPGBattleHUD = (function () {
 
-    const el = (id) => document.getElementById(id);
+    const K = BattleKit, el = K.el, esc = K.esc;
 
     // O original: separa dois rótulos que ficam a menos de 20 px (de 320) e prende cada um a 6 px da borda; aqui, no canvas de 1920
     const MIN_GAP = 40;
     const EDGE = 36;
     const STAGE_W = 1920;
+    const STAGE_H = 1080;
 
-    // A tela de resultados: quanto dura a contagem de um card (ms, pelo EXP ganho), a pausa do LEVEL UP e entre os cards
+    // A tela de resultados: quanto dura a contagem de um card (ms, pelo EXP ganho), a pausa do level up e entre os cards
     const COUNT_MIN_MS = 700;
     const COUNT_MAX_MS = 1600;
-    const LEVELUP_PAUSE_MS = 900;
+    const LEVELUP_PAUSE_MS = 1100;
     const BETWEEN_CARDS_MS = 350;
     const GOLD_MS = 800;
     /** A espera depois de a tela dividir (a câmera trocar), antes do primeiro card começar a contar. */
@@ -54,12 +59,10 @@ window.JRPGBattleHUD = (function () {
     /** O "tic" do contador: no máximo um a cada tanto, enquanto um número anda. */
     const TICK_EVERY_MS = 55;
 
-    /** A saída do resumo (bhSlideOut no CSS) e quanto o HP leva para descer num golpe. */
-    const SUMMARY_OUT_MS = 270;
-    const HP_DRAIN_MS = 400;
     /** A altura do dígito no CSS (.bh-digit) */
     const DIGIT_H = 110;
-    const STAGE_H = 1080;
+    /** Sem golpe novo e sem o summary (o dano de veneno não tem), o contador some sozinho. Passa do clip de Art mais longo. */
+    const COUNT_IDLE_MS = 12000;
 
     // O banner das Arts (FUN_801E2524 / FUN_801E2650): um relógio que anda 8 por quadro de tela até 0xF0. Cada camada é a mesma
     // palavra num ponto da viagem dela (offset) e some quando chega (gate); a opaca é a última
@@ -71,11 +74,6 @@ window.JRPGBattleHUD = (function () {
     ];
     /** A largura parada de cada palavra no original (px de 320): dá o quanto ela começa esticada. */
     const BANNER_WIDTH = { new: 72, hyper: 112, miracle: 128, super: 112, arts: 104 };
-
-    function esc(text) {
-        return String(text === undefined || text === null ? '' : text)
-            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    }
 
     /** Uma fração da tela para o canvas 1920x1080 (o canvas é centrado e escalado por --scale-factor). */
     function toStage(fraction, windowSize, stageSize) {
@@ -124,13 +122,49 @@ window.JRPGBattleHUD = (function () {
         if (typeof kickUIRepaint === 'function') kickUIRepaint();
     }
 
-    function sendBridge(action) {
-        const bridge = (typeof getBridge === 'function') ? getBridge() : null;
-        if (bridge && typeof bridge.onbattleinput === 'function') {
-            bridge.onbattleinput(action, 0, 0);
-        } else if (typeof log === 'function') {
-            log(`JRPGBattleHUD: ponte offline, '${action}' não foi enviado`);
-        }
+    // ------------------------------------------------------------------
+    // A luta em curso: quem apanha, o contador HIT / TOTAL e os números de golpe
+    // ------------------------------------------------------------------
+
+    /** Quem está no canto: { key, hp }, e o boss na barra do topo. null = ninguém. */
+    let corner = null, boss = null;
+    let count = { hits: 0, total: 0, closed: false };
+    let countTimer = null, bannerTimer = null;
+    /** Os números de golpe na tela: id -> o elemento. */
+    let numberNodes = {};
+
+    /** Põe o HP novo na barra (o rastro do CSS desce depois) e treme a caixa. */
+    function strike(box, hp, maxhp) {
+        const s = box.querySelector('.stat.hp'), n = s.querySelector('.n b');
+        s.className = 'stat hp' + K.low(hp, maxhp);
+        s.style.setProperty('--v', K.ratio(hp, maxhp));
+        if (n) n.textContent = hp;                             // o boss não mostra número: a vida dele é só estimativa
+        box.animate([[-13, 5], [10, -4], [-7, 2], [4, 0], [0, 0]].map(([x, y]) => ({ transform: `translate(${x}px, ${y}px)` })), { duration: 230 });
+    }
+
+    function drawCount() {
+        const box = el('bh-count');
+        box.classList.toggle('alone', !corner);
+        box.classList.remove('off');
+        K.set(box, count.hits ? `<div><i>HIT</i><span>${K.digits(count.hits)}</span></div><div class="total"><i>TOTAL</i><span>${K.digits(count.total)}</span></div>` : '');
+    }
+
+    /** Um número de golpe novo no ar. */
+    function hit(value) {
+        if (count.closed) return;                              // depois do resumo, o que aparece não é golpe da ação
+        count.hits++;
+        count.total += value | 0;
+        drawCount();
+        el('bh-count').querySelectorAll('span').forEach(n => n.animate([{ transform: 'scale(1.25)' }, { transform: 'none' }], { duration: 170, easing: 'ease-out' }));
+        clearTimeout(countTimer);
+        countTimer = setTimeout(clearCount, COUNT_IDLE_MS);
+    }
+
+    function clearCount() {
+        clearTimeout(countTimer);
+        count = { hits: 0, total: 0, closed: false };
+        el('bh-count').classList.add('off');                   // sai apagando; o próximo golpe o redesenha
+        repaint();
     }
 
     // ------------------------------------------------------------------
@@ -140,40 +174,9 @@ window.JRPGBattleHUD = (function () {
     /** O estado da tela de pé (null fechada). */
     let rs = null;
 
-    function setText(card, cls, value) {
-        const n = card.el.querySelector('.' + cls);
+    function setText(card, sel, value) {
+        const n = card.el.querySelector(sel);
         if (n) n.textContent = String(value);
-    }
-
-    /** As cores do HP como no menu (updateCharacterStatus, 10_menu.js): a barra e o número pela fração de vida. */
-    function hpClasses(pct) {
-        if (pct >= 50) return { bar: 'hp-high', txt: 'hp-high-text' };
-        if (pct >= 20) return { bar: 'hp-med', txt: 'hp-med-text' };
-        if (pct >= 5) return { bar: 'hp-low', txt: 'hp-warn-text' };
-        return { bar: 'hp-low', txt: 'hp-low-text' };
-    }
-
-    /** As barras de HP e MP do card contra o máximo de agora (ele sobe no level-up). */
-    function drawBars(card, maxHp, maxMp) {
-        const c = card.data;
-        const hpPct = maxHp > 0 ? Math.max(0, Math.min(100, (c.hp / maxHp) * 100)) : 0;
-        const mpPct = maxMp > 0 ? Math.max(0, Math.min(100, (c.mp / maxMp) * 100)) : 0;
-        const cls = hpClasses(hpPct);
-        const hpBar = card.el.querySelector('.bar-fill.hp');
-        if (hpBar) {
-            hpBar.style.width = hpPct + '%';
-            hpBar.classList.remove('hp-high', 'hp-med', 'hp-low');
-            hpBar.classList.add(cls.bar);
-        }
-        const hpCur = card.el.querySelector('.v-hp');
-        if (hpCur) {
-            hpCur.classList.remove('hp-high-text', 'hp-med-text', 'hp-warn-text', 'hp-low-text');
-            hpCur.classList.add(cls.txt);
-        }
-        const mpBar = card.el.querySelector('.bar-fill.mp');
-        if (mpBar) mpBar.style.width = mpPct + '%';
-        setText(card, 'v-maxhp', maxHp);
-        setText(card, 'v-maxmp', maxMp);
     }
 
     /** Um som da tela (o caminho do asset que o C++ mandou; vazio = mudo). */
@@ -190,33 +193,34 @@ window.JRPGBattleHUD = (function () {
 
     /** O card com shown pontos do EXP ganho já passados para o total. */
     function drawCard(card, shown) {
-        const c = card.data;
-        const exp = c.expBefore + shown;
-        setText(card, 'v-gain', '+' + Math.max(c.gained - shown, 0));
-        setText(card, 'v-total', exp);
-        const th = c.thresholds || [];
-        setText(card, 'v-next', card.step < th.length ? Math.max(th[card.step] - exp, 0) : '—');
-        setText(card, 'v-lv', card.lv);
+        const c = card.data, exp = c.expBefore + shown, th = c.thresholds || [], to = th[card.step];
+        const from = card.step > 0 ? th[card.step - 1] : c.expFrom === undefined ? c.expBefore : c.expFrom;
+        setText(card, '.xp .n b', '+' + Math.max(c.gained - shown, 0));
+        setText(card, '.sum', exp);
+        setText(card, '.next', to === undefined ? '—' : Math.max(to - exp, 0));
+        setText(card, '.lv b', card.lv);
+        card.el.querySelector('.xp .fill').style.width = `calc((100% - 4px) * ${to === undefined ? 1 : K.ratio(exp - from, to - from)})`;
     }
 
-    function showLevelUp(card) {
-        const pop = card.el.querySelector('.bh-rs-levelup');
-        if (!pop) return;
-        pop.classList.remove('show');
-        void pop.offsetWidth;   // reinicia a animação num segundo level-up do mesmo card
-        pop.classList.add('show');
+    /** O HP / MP máximos de depois (o C++ só manda o de antes e o final). */
+    function drawMax(card) {
+        const c = card.data;
+        [['hp', c.hp, c.maxHpAfter], ['mp', c.mp, c.maxMpAfter]].forEach(([k, cur, max]) => {
+            const s = card.el.querySelector('.stat.' + k);
+            s.style.setProperty('--v', K.ratio(cur, max));
+            s.querySelector('s').textContent = `/ ${max}`;
+        });
     }
 
     function levelUp(card) {
-        const c = card.data;
         card.lv += 1;
         card.step += 1;
-        // O HP / MP máximos de depois (o C++ só manda o de antes e o final)
-        if (card.lv >= c.lvAfter) {
-            drawBars(card, c.maxHpAfter, c.maxMpAfter);
-        }
-        card.el.classList.add('leveled');
-        showLevelUp(card);
+        if (card.lv >= card.data.lvAfter) drawMax(card);
+        card.el.classList.add('up');
+        setText(card, '.lvup b', '+' + (card.lv - card.data.lvBefore));
+        // o ouro enche o card de baixo para cima, o texto sobe junto; depois o ouro apaga e o card fica em bronze
+        card.el.querySelector('.flood').animate([{ height: '0%', opacity: 1 }, { height: '100%', opacity: 1, offset: .4 }, { height: '100%', opacity: 1, offset: .62 }, { height: '100%', opacity: 0 }], { duration: 1150, easing: 'ease-out' });
+        card.el.querySelector('.lvup').animate([{ transform: 'translateY(190px) scale(.8)', opacity: 0 }, { transform: 'translateY(60px) scale(1)', opacity: 1, offset: .35 }, { transform: 'translateY(-12px) scale(1.08)', opacity: 1, offset: .7 }, { transform: 'none', opacity: 1 }], { duration: 700, easing: 'ease-out' });
         play(rs.sounds.levelUp);
     }
 
@@ -228,7 +232,7 @@ window.JRPGBattleHUD = (function () {
             if (!rs || rs.skipped) return;
             if (t0 === null) t0 = ts;
             const p = Math.min((ts - t0) / GOLD_MS, 1);
-            const node = rs.root.querySelector('.v-gold');
+            const node = rs.root.querySelector('.gold b');
             if (node) node.textContent = '+' + Math.floor(target * p);
             if (p < 1) {
                 if (target > 0) tick(ts);
@@ -247,7 +251,7 @@ window.JRPGBattleHUD = (function () {
         const card = rs.cards[index];
         const c = card.data;
         const th = c.thresholds || [];
-        card.el.classList.add('current');
+        card.el.classList.add('now');
         const duration = c.gained > 0 ? Math.min(Math.max(COUNT_MIN_MS + c.gained * 2, COUNT_MIN_MS), COUNT_MAX_MS) : 300;
         let t0 = null;
         const frame = (ts) => {
@@ -255,7 +259,7 @@ window.JRPGBattleHUD = (function () {
             if (t0 === null) t0 = ts;
             const p = Math.min((ts - t0) / duration, 1);
             const shown = Math.floor(c.gained * p);
-            // Passou do próximo level: para no número dele, LEVEL UP! e segue depois da pausa
+            // Passou do próximo level: para no número dele, Level up! e segue depois da pausa
             if (card.lv < c.lvAfter && card.step < th.length && c.expBefore + shown >= th[card.step]) {
                 levelUp(card);
                 // O número do level que acabou de passar; o Next já mede até o seguinte
@@ -272,7 +276,7 @@ window.JRPGBattleHUD = (function () {
                 requestAnimationFrame(frame);
                 return;
             }
-            card.el.classList.remove('current');
+            card.el.classList.remove('now');
             rs.timer = setTimeout(() => runCard(index + 1), BETWEEN_CARDS_MS);
         };
         requestAnimationFrame(frame);
@@ -281,30 +285,25 @@ window.JRPGBattleHUD = (function () {
     function finishCount() {
         if (!rs || rs.finished) return;
         rs.finished = true;
-        sendBridge('results_done');
+        K.send('results_done');
         repaint();
     }
 
     /** Tudo no final de uma vez (o "pular"). */
     function jumpToEnd() {
-        if (!rs) return;
         rs.cards.forEach((card) => {
             const c = card.data;
-            while (card.lv < c.lvAfter) {
-                card.lv += 1;
-                card.step += 1;
-            }
+            card.step += c.lvAfter - card.lv;
+            card.lv = c.lvAfter;
             if (c.lvAfter > c.lvBefore) {
-                card.el.classList.add('leveled');
-                const pop = card.el.querySelector('.bh-rs-levelup');
-                if (pop) pop.classList.add('stay');
+                card.el.classList.add('up');
+                setText(card, '.lvup b', '+' + (c.lvAfter - c.lvBefore));
             }
-            drawBars(card, c.maxHpAfter, c.maxMpAfter);
+            drawMax(card);
             drawCard(card, c.gained);
-            card.el.classList.remove('current');
+            card.el.classList.remove('now');
         });
-        const gold = rs.root.querySelector('.v-gold');
-        if (gold) gold.textContent = '+' + rs.gold;
+        rs.root.querySelector('.gold b').textContent = '+' + rs.gold;
     }
 
     function skip() {
@@ -312,71 +311,23 @@ window.JRPGBattleHUD = (function () {
         rs.skipped = true;
         if (rs.timer) clearTimeout(rs.timer);
         jumpToEnd();
-        sendBridge('results_skip');
+        K.send('results_skip');
         repaint();
     }
 
-    /** Uma barra como as do menu (as classes bar-track / bar-fill / bar-values do 10_menu.css). */
-    function barHtml(kind, label, cur, max) {
-        return '<div class="bh-rs-bar">' +
-            '<span class="bar-label ' + kind + '-text">' + label + '</span>' +
-            '<div class="bar-track"><div class="bar-fill ' + kind + (kind === 'mp' ? ' mp-high' : '') + '"></div></div>' +
-            '<span class="bar-values"><span class="cur v-' + kind + '">' + (cur | 0) + '</span><span class="sep">/</span>' +
-                '<span class="max v-max' + kind + '">' + (max | 0) + '</span></span>' +
-        '</div>';
-    }
-
-    function cardHtml(c) {
-        return '<div class="bh-rs-card">' +
-            '<div class="bh-rs-head"><span class="bh-rs-name">' + esc(c.name) + '</span>' +
-                '<span class="bh-rs-lv">Lv <b class="v-lv">' + (c.lvBefore | 0) + '</b></span></div>' +
-            barHtml('hp', 'HP', c.hp, c.maxHpBefore) +
-            barHtml('mp', 'MP', c.mp, c.maxMpBefore) +
-            '<div class="bh-rs-sep"></div>' +
-            '<div class="bh-rs-row bh-rs-gain"><span>EXP</span><b class="v-gain">+' + (c.gained | 0) + '</b></div>' +
-            '<div class="bh-rs-row"><span>Next</span><b class="v-next"></b></div>' +
-            '<div class="bh-rs-row"><span>Total</span><b class="v-total">' + (c.expBefore | 0) + '</b></div>' +
-            '<div class="bh-rs-levelup">LEVEL UP!</div>' +
-        '</div>';
-    }
+    const cardHtml = (c, i) => `<div class="shade"></div><div class="foot-zoom"><div class="plate rs" style="animation-delay:${.3 + i * .09}s">` +
+        `<img class="bg" src="${K.IMG}plate.png"><img class="bg bronze" src="${K.IMG}plate_bronze.png"><div class="flood"><img src="${K.IMG}plate_gold.png"></div>` +
+        `<div class="body"><div class="who"><span class="name">${esc(c.name)}</span>${K.lv(c.lvBefore)}</div>` +
+        K.stat('hp', c.hp, c.maxHpBefore, K.low(c.hp, c.maxHpBefore)) + K.stat('mp', c.mp, c.maxMpBefore) + '</div>' +
+        '<div class="xp"><div class="n"><i>EXP</i><b></b></div><div class="track"><div class="fill"></div></div>' +
+        '<div class="sub"><span>Next<b class="next"></b></span><span>Total<b class="sum"></b></span></div></div>' +
+        '<div class="lvup">Level up! <b></b></div></div></div>';
 
     // ------------------------------------------------------------------
-    // A luta em curso: o número de cada golpe, o HP do alvo, o resumo da ação
+    // API pública
     // ------------------------------------------------------------------
 
-    /** O painel de HP de pé: { slot, shown } (null escondido). */
-    let hpPanel = null;
-    let summaryTimer = null;
-    let bannerTimer = null;
-    /** Os números de golpe na tela: id -> o elemento. */
-    let numberNodes = {};
-
-    function drawHp(box, hp, maxhp) {
-        const pct = maxhp > 0 ? Math.max(0, Math.min(100, (hp / maxhp) * 100)) : 0;
-        const cls = hpClasses(pct);
-        const bar = box.querySelector('.bar-fill');
-        bar.className = 'bar-fill hp ' + cls.bar;
-        bar.style.width = pct + '%';
-        const cur = box.querySelector('.cur');
-        cur.className = 'cur ' + cls.txt;
-        cur.textContent = String(hp);
-    }
-
-    // Guardadas aqui, as imagens já estão decodificadas quando o primeiro golpe acerta
-    const digitImages = Array.from({ length: 10 }, (_, d) => {
-        const img = new Image();
-        img.src = 'images/battle/digit_' + d + '.png';
-        return img;
-    });
-
-    function digitsHtml(value) {
-        return String(Math.max(value | 0, 0)).split('').map((d) => '<img class="bh-digit" src="' + digitImages[d].src + '">').join('');
-    }
-
-    function sumRow(label, value, cls) {
-        return '<div class="bh-sum-row"><span class="bh-sum-label">' + label + '</span>' +
-            '<span class="bh-sum-value' + cls + '">' + digitsHtml(value) + '</span></div>';
-    }
+    let introTimer = null;
 
     const api = {
         numbers(list) {
@@ -391,7 +342,8 @@ window.JRPGBattleHUD = (function () {
                 if (!node) {
                     node = document.createElement('div');
                     node.className = 'bh-number';
-                    node.innerHTML = digitsHtml(n.value);
+                    node.innerHTML = K.digits(n.value, 'bh-digit');
+                    hit(n.value);
                     box.appendChild(node);
                     changed = true;
                 }
@@ -413,43 +365,59 @@ window.JRPGBattleHUD = (function () {
         },
 
         summary(data) {
-            const box = el('bh-summary');
-            if (!box) return;
-            clearTimeout(summaryTimer);
-            box.innerHTML = data.hits > 1
-                ? sumRow('HIT', data.hits, ' count') + sumRow('TOTAL', data.damage, '')
-                : sumRow('DAMAGE', data.damage, '');
-            box.className = 'active';
+            clearTimeout(countTimer);
+            count = { hits: data.hits | 0, total: data.damage | 0, closed: true };
+            drawCount();
             repaint();
         },
 
         hp(data) {
-            const box = el('bh-hp');
-            if (!box) return;
-            const start = hpPanel && hpPanel.slot === data.slot ? hpPanel.shown : data.from | 0;
-            const target = data.hp | 0;
-            const max = data.maxhp | 0;
-            // Um objeto novo por chamada: a descida do golpe anterior vê que não é mais a dela e para
-            const panel = { slot: data.slot, shown: start };
-            hpPanel = panel;
-            box.innerHTML = '<div class="bh-hp-top"><span>' + esc(data.name) + '</span>' +
-                '<span><span class="cur"></span> / ' + max + '</span></div>' +
-                '<div class="bar-track"><div class="bar-fill hp"></div></div>';
-            box.classList.add('active');
-            drawHp(box, start, max);
+            const box = el('bh-party'), key = 'hero' + data.slot;
+            if (!corner || corner.key !== key) {
+                corner = { key, hp: data.from | 0 };
+                K.set(box, K.heroPlate(Object.assign({ lv: JRPGBattle.levelOf(data.name) }, data, { hp: data.from }), { x: K.cornerX(), above: '<div class="gained"></div>' }));
+                drawCount();
+                void box.offsetWidth;                          // a barra desce a partir do HP de antes
+            }
+            if (data.hp < corner.hp) strike(box, data.hp, data.maxhp);
+            corner.hp = data.hp;
+            const ap = box.querySelector('.stat.ap');
+            if (ap && data.ap !== undefined) {
+                ap.className = 'stat ap' + (data.ap >= data.maxap ? ' full' : '');
+                ap.style.setProperty('--v', K.ratio(data.ap, data.maxap));
+                ap.querySelector('b').textContent = data.ap;
+            }
+            if (data.gained) {
+                const up = box.querySelector('.gained');
+                up.textContent = `+${data.gained} AP`;
+                up.animate([{ transform: 'scale(1.5)' }, { transform: 'none' }], { duration: 220, easing: 'ease-out' });
+            }
             repaint();
-            if (start === target) return;
-            // setTimeout e não requestAnimationFrame: no jogo ele para no quadro em que o número não muda (ARCHITECTURE.md, regra 2)
-            const t0 = Date.now();
-            const step = () => {
-                if (hpPanel !== panel) return;
-                const p = Math.min((Date.now() - t0) / HP_DRAIN_MS, 1);
-                panel.shown = Math.round(start + (target - start) * p);
-                drawHp(box, panel.shown, max);
-                if (p < 1) setTimeout(step, 16);
-                else repaint();
-            };
-            step();
+        },
+
+        foe(data) {
+            if (data.boss) {
+                const box = el('bh-boss');
+                if (!boss || boss.key !== data.slot) {
+                    boss = { key: data.slot, hp: data.hp };
+                    // refeita a cada ação; o atraso negativo põe a lava onde ela já estava, sem pulo
+                    K.set(box, `<div class="stat hp${K.low(data.hp, data.maxhp)}" style="--v:${K.ratio(data.hp, data.maxhp)}"><div class="track"><div class="trail"></div><div class="fill" style="animation-delay:${-performance.now() / 1000}s"><u></u></div></div>` +
+                        `<img class="frame" src="${K.IMG}boss_frame.png">${data.el ? `<img class="crest" src="${K.IMG}el_${data.el}.png">` : ''}<div class="who"><span class="name">${esc(data.name)}</span>${K.foeLv(data)}</div></div>`);
+                    box.classList.add('on');
+                }
+                if (data.hp < boss.hp) strike(box, data.hp, data.maxhp);
+                boss.hp = data.hp;
+            } else {
+                const box = el('bh-party'), key = 'foe' + data.slot;
+                if (!corner || corner.key !== key) {
+                    corner = { key, hp: data.hp };
+                    K.set(box, K.foePlate(data, 1364));
+                    drawCount();
+                }
+                if (data.hp < corner.hp) strike(box, data.hp, data.maxhp);
+                corner.hp = data.hp;
+            }
+            repaint();
         },
 
         art(data) {
@@ -458,13 +426,13 @@ window.JRPGBattleHUD = (function () {
             clearTimeout(bannerTimer);
             box.innerHTML = '';
             if (data && data.name) {
-                box.innerHTML = '<div class="bh-art-name">' + esc(data.name) + '</div>';
+                box.innerHTML = `<div class="bh-art-name" style="color:${JRPGBattle.colorOf(data.name)}">${esc(data.name)}</div>`;
             } else if (data && data.banner) {
                 box.innerHTML = BANNER_LAYERS.map((l) => '<div class="bh-art-layer" style="opacity:' + l.opacity + '">' +
                     '<img src="images/battle/art_' + data.banner + '.png"><img src="images/battle/art_arts.png"></div>').join('');
                 const layers = Array.from(box.children);
                 const t0 = Date.now();
-                // setTimeout pelo mesmo motivo do HP
+                // setTimeout e não requestAnimationFrame: no jogo ele para no quadro em que nada muda (ARCHITECTURE.md, regra 2)
                 const step = () => {
                     const level = Math.min((Date.now() - t0) * 0.06 * 8, 0xF0);
                     BANNER_LAYERS.forEach((l, i) => {
@@ -483,64 +451,64 @@ window.JRPGBattleHUD = (function () {
         },
 
         combatHide() {
-            hpPanel = null;
-            const hp = el('bh-hp');
-            if (hp) {
-                hp.innerHTML = '';
-                hp.classList.remove('active');
-            }
-            const box = el('bh-summary');
-            if (box && box.classList.contains('active')) {
-                box.classList.add('leaving');
-                clearTimeout(summaryTimer);
-                summaryTimer = setTimeout(() => {
-                    box.innerHTML = '';
-                    box.className = '';
-                    repaint();
-                }, SUMMARY_OUT_MS);
-            }
+            corner = boss = null;
+            K.set(el('bh-party'), '');
+            K.set(el('bh-boss'), '');
+            el('bh-boss').classList.remove('on');
+            clearCount();
+        },
+
+        introBars() {
+            const box = el('bh-intro');
+            K.preload();
+            if (introTimer) { clearTimeout(introTimer); introTimer = null; box.innerHTML = ''; }   // as de antes ainda saíam
+            if (box.querySelector('.lid')) return;
+            // até onde as tarjas saem: a altura delas mais a sobra da janela acima do palco (janela alta)
+            box.style.setProperty('--far', 110 + Math.max(0, -toStage(0, window.innerHeight, STAGE_H)) + 'px');
+            box.innerHTML = '<div class="lid top"></div><div class="lid"></div>';
             repaint();
         },
 
         intro(data) {
-            const names = el('bh-names');
-            const line = el('bh-line');
-            if (!names || !line || !data) return;
-
-            names.innerHTML = '';
-            const items = [];
-            (data.groups || []).forEach((g) => {
-                const node = document.createElement('div');
-                node.className = 'bh-name';
-                node.innerHTML = esc(g.name);
-                names.appendChild(node);
-                items.push({ node, centre: screenFractionToStage(Number(g.x) || 0.5), width: 0, left: 0 });
+            const box = el('bh-intro');
+            if (!box || !data) return;
+            K.preload();
+            const groups = (data.groups || []).map(g => {
+                const m = /^(.*) \* (\d+)$/.exec(g.name);      // o C++ junta a quantidade no nome, como o original
+                return Object.assign({}, g, m ? { name: m[1], n: +m[2] } : { n: 1 });
             });
-            // A largura só existe depois de entrar no documento
-            items.forEach((it) => {
-                it.width = it.node.offsetWidth || 0;
-                it.left = it.centre - it.width / 2;
+            const big = groups.find(g => g.boss);
+            if (big) {                                         // as tarjas já entraram com a câmera (introBars): só falta o nome
+                box.querySelectorAll('.band, .title').forEach(n => n.remove());
+                api.introBars();
+                box.insertAdjacentHTML('beforeend', `<div class="band"></div><div class="title">${big.el ? `<img src="${K.IMG}el_${big.el}.png">` : ''}<div class="big">${esc(big.name)}</div>${K.foeLv(big)}</div>`);
+                repaint();
+                return;
+            }
+            clearTimeout(introTimer);
+            introTimer = null;
+            box.innerHTML = (data.line ? `<div class="line${data.line === 'Ambushed!' ? ' bad' : ''}"><span>${esc(data.line)}</span></div>` : '') + groups.map((g, i) =>
+                    `<div class="group" style="animation-delay:${.1 + i * .14}s">${K.icon(g)}<span class="name">${esc(g.name)}</span>${K.foeLv(g)}${g.n > 1 ? `<span class="n">x${g.n}</span>` : ''}</div>`).join('');
+            // A largura só existe depois de entrar no documento; o left é o meio da placa (o CSS a puxa meia largura)
+            const items = Array.from(box.querySelectorAll('.group')).map((node, i) => {
+                const width = node.offsetWidth || 0;
+                return { node, width, left: screenFractionToStage(Number(groups[i].x) || 0.5) - width / 2 };
             });
             relax(items);
-            items.forEach((it) => { it.node.style.left = Math.round(it.left) + 'px'; });
-
-            if (data.line) {
-                line.innerHTML = esc(data.line);
-                line.classList.add('active');
-            } else {
-                line.innerHTML = '';
-                line.classList.remove('active');
-            }
+            items.forEach((it) => { it.node.style.left = Math.round(it.left + it.width / 2) + 'px'; });
             repaint();
         },
 
         introHide() {
-            const names = el('bh-names');
-            const line = el('bh-line');
-            if (names) names.innerHTML = '';
-            if (line) {
-                line.innerHTML = '';
-                line.classList.remove('active');
+            const box = el('bh-intro'), lids = box.querySelectorAll('.lid');
+            clearTimeout(introTimer);
+            if (lids.length) {                                 // o boss: as tarjas voltam por onde vieram
+                const out = { duration: 1000, easing: 'cubic-bezier(.6, 0, .3, 1)', fill: 'forwards' };
+                lids.forEach(l => l.animate([{ transform: 'translateY(0)' }, { transform: `translateY(${l.classList.contains('top') ? '-' : ''}${box.style.getPropertyValue('--far')})` }], out));
+                box.querySelectorAll('.title, .band').forEach(n => n.animate([{ opacity: 1 }, { opacity: 0 }], Object.assign({}, out, { duration: 450 })));
+                introTimer = setTimeout(() => { introTimer = null; box.innerHTML = ''; repaint(); }, 1000);
+            } else {
+                box.innerHTML = '';
             }
             repaint();
         },
@@ -549,31 +517,21 @@ window.JRPGBattleHUD = (function () {
             const root = el('bh-results');
             if (!root || !data) return;
             api.resultsHide();
+            K.preload();
+            const list = data.cards || [], n = Math.max(1, list.length);
+            const exp = data.exp === undefined ? list.reduce((sum, c) => sum + (c.gained | 0), 0) : data.exp;
             root.classList.toggle('split', !!data.split);
-            root.innerHTML =
-                '<div class="bh-rs-cols"></div>' +
-                '<div class="bh-rs-gold">Gold <b class="v-gold">+0</b></div>' +
-                '<div class="bh-rs-skip"><span class="bh-rs-key">Enter</span> Skip</div>';
-            const colsBox = root.querySelector('.bh-rs-cols');
-            const cards = (data.cards || []).map((c) => {
-                const col = document.createElement('div');
-                col.className = 'bh-rs-col';
-                col.innerHTML = cardHtml(c);
-                colsBox.appendChild(col);
-                return { data: c, el: col, lv: c.lvBefore | 0, step: 0 };
-            });
-            const skipBtn = root.querySelector('.bh-rs-skip');
-            if (skipBtn) {
-                skipBtn.onmouseenter = () => { if (window.InputMode) InputMode.useMouse(); };
-                skipBtn.onclick = () => skip();
-            }
+            root.innerHTML = list.map((c, i) => `<div class="col" style="left:${100 * i / n}%;width:${100 / n}%">${cardHtml(c, i)}</div>`).join('') +
+                list.slice(1).map((c, i) => `<div class="rule" style="left:${100 * (i + 1) / n}%"></div>`).join('') +
+                `<div class="foot-zoom"><div class="gold"><span><i>EXP</i><em>+${exp}</em></span><span><i>Gold</i><b>+0</b></span></div></div><div class="foot-zoom corner"><div class="skip"><kbd>Enter</kbd>Skip</div></div>`;
+            const cols = root.querySelectorAll('.col');
+            const cards = list.map((c, i) => ({ data: c, el: cols[i], lv: c.lvBefore | 0, step: 0 }));
+            const skipBtn = root.querySelector('.skip');
+            skipBtn.onmouseenter = () => { if (window.InputMode) InputMode.useMouse(); };
+            skipBtn.onclick = () => skip();
             root.classList.add('active');
-            rs = { root, cards, gold: data.gold | 0, sounds: data.sounds || {}, skipped: false, finished: false, timer: null,
-                   lastTick: -1e9 };
-            cards.forEach((card) => {
-                drawBars(card, card.data.maxHpBefore, card.data.maxMpBefore);
-                drawCard(card, 0);
-            });
+            rs = { root, cards, gold: data.gold | 0, sounds: data.sounds || {}, skipped: false, finished: false, timer: null, lastTick: -1e9 };
+            cards.forEach(card => drawCard(card, 0));
             // A câmera acabou de trocar para as colunas: os cards entram parados e a contagem espera um pouco
             const state = rs;
             rs.timer = setTimeout(() => {
@@ -600,57 +558,57 @@ window.JRPGBattleHUD = (function () {
             return !!rs;
         },
 
+        /** As outras teclas não fazem nada com a tela de pé. */
         resultsInput(action) {
-            if (!rs) return false;
-            if (action === 'confirm' || action === 'cancel') {
-                skip();
-                return true;
-            }
-            return true;   // as outras teclas não fazem nada com a tela de pé
+            if (action === 'confirm' || action === 'cancel') skip();
         },
 
         reset() {
-            api.introHide();
+            clearTimeout(introTimer);
+            introTimer = null;
+            el('bh-intro').innerHTML = '';
             api.resultsHide();
             api.combatHide();
+            K.set(el('bh-count'), '');
             api.numbers([]);
             api.art(null);
         },
 
         /**
-         * Só para ver no Chrome: JRPGBattleHUD.previewCombat(), o Vahn leva 5 golpes, o resumo entra e depois sai. Os números seguem
-         * a conta do C++ com uma câmera parada (0,55 linha de 240 por unidade do mundo, a do original num golpe de perto).
+         * Só para ver no Chrome: JRPGBattleHUD.previewCombat(), o Vahn leva 5 golpes, o resumo entra e depois sai; com 'foe' ou
+         * 'boss', quem apanha é o inimigo. Os números seguem a conta do C++ com uma câmera parada (0,55 linha de 240 por unidade
+         * do mundo, a do original num golpe de perto).
          */
-        previewCombat() {
-            const hp = (now) => api.hp({ slot: 0, name: 'Vahn', hp: now, maxhp: 397, from: 397 });
-            hp(397);
+        previewCombat(who) {
+            const show = (now, from) => who
+                ? api.foe({ slot: 3, name: who === 'boss' ? 'Caruban' : 'Gimard', lv: 2, hp: now, maxhp: 397, el: 'fire', capture: who !== 'boss', boss: who === 'boss' })
+                : api.hp({ slot: 0, name: 'Vahn', hp: now, maxhp: 397, from });
+            show(397, 397);
             const flying = [];
             const t0 = Date.now();
-            const tick = () => {
+            const tickFrame = () => {
                 const now = Date.now();
                 api.numbers(flying.map((n) => ({ n, age: Math.floor((now - n.t) * 0.06) })).filter((f) => f.age < 37).map((f) => {
                     const cell = Math.min(2.2 * (f.age + 1), 24);
                     return { id: f.n.id, value: 72, x: 0.6, y: Math.max(150 - 13.2 * f.age - cell / 2, 32) / 240, h: cell / 240 };
                 }));
-                if (now - t0 < 4000) setTimeout(tick, 16);
+                if (now - t0 < 4000) setTimeout(tickFrame, 16);
             };
-            tick();
+            tickFrame();
             for (let i = 1; i <= 5; i++) {
                 setTimeout(() => {
                     flying.push({ id: i, t: Date.now() });
-                    hp(397 - i * 72);
+                    show(397 - i * 72, 397 - (i - 1) * 72);
                 }, i * 500);
             }
             setTimeout(() => api.summary({ hits: 5, damage: 360 }), 3000);
             setTimeout(() => api.combatHide(), 5000);
         },
 
-        /** Só para ver no Chrome: JRPGBattleHUD.preview() */
-        preview() {
-            api.intro({
-                groups: [{ name: 'Killer Bee * 3', x: 0.38 }, { name: 'Queen Bee', x: 0.46 }],
-                line: 'Ambushed!'
-            });
+        /** Só para ver no Chrome: JRPGBattleHUD.preview(), ou preview('boss') */
+        preview(boss) {
+            api.intro(boss ? { groups: [{ name: 'Caruban', x: 0.5, el: 'fire', lv: 2, boss: true }], line: '' }
+                : { groups: [{ name: 'Killer Bee * 3', x: 0.38 }, { name: 'Queen Bee', x: 0.46 }], line: 'Ambushed!' });
         },
 
         /** Só para ver no Chrome: JRPGBattleHUD.previewResults() */
@@ -659,7 +617,7 @@ window.JRPGBattleHUD = (function () {
                 { name: 'Noa', lvBefore: 7, lvAfter: 8, expBefore: 2210, gained: 180, thresholds: [2300, 2900],
                   hp: 40, maxHpBefore: 384, maxHpAfter: 410, mp: 47, maxMpBefore: 47, maxMpAfter: 50 },
                 { name: 'Vahn', lvBefore: 5, lvAfter: 7, expBefore: 980, gained: 650, thresholds: [1100, 1500, 2000],
-                  hp: 300, maxHpBefore: 340, maxHpAfter: 397, mp: 60, maxMpBefore: 52, maxMpAfter: 60 },
+                  hp: 300, maxHpBefore: 340, maxHpAfter: 397, mp: 52, maxMpBefore: 52, maxMpAfter: 60 },
                 { name: 'Gala', lvBefore: 6, lvAfter: 6, expBefore: 1520, gained: 180, thresholds: [1900],
                   hp: 90, maxHpBefore: 445, maxHpAfter: 445, mp: 80, maxMpBefore: 80, maxMpAfter: 80 }
             ] });

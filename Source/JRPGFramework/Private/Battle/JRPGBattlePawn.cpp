@@ -688,9 +688,28 @@ FVector AJRPGBattlePawn::BodyOffset() const
 
 bool AJRPGBattlePawn::BlocksView(const FVector& Eye, const FVector& Point) const
 {
-	if (!bHasViewBodies || !Mesh || IsHidden())
+	if (!Mesh || IsHidden())
 	{
 		return false;
+	}
+	if (!bHasViewBodies)
+	{
+		// Sem physics asset (os heróis): a caixa das peças na pose de agora, com uma folga porque o bone é a junta e a peça (a mão, a
+		// cabeça) passa dele. Medida no espaço do componente: gira com o corpo
+		const TArray<FTransform>& Pose = Mesh->GetComponentSpaceTransforms();
+		if (Pose.Num() < 2)
+		{
+			return false;
+		}
+		FBox Box(ForceInit);
+		for (int32 Index = 1; Index < Pose.Num(); ++Index)
+		{
+			Box += Pose[Index].GetLocation();
+		}
+		Box = Box.ExpandBy(Box.GetExtent().GetMax() * 0.2);
+		const FVector Start = Mesh->GetComponentTransform().InverseTransformPosition(Eye);
+		const FVector End = Mesh->GetComponentTransform().InverseTransformPosition(Point);
+		return FMath::LineBoxIntersection(Box, Start, End, End - Start);
 	}
 	FHitResult Hit;
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(BattleCameraGhost), false);

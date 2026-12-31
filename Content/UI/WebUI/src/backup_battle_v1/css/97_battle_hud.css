@@ -1,0 +1,414 @@
+/* ============================================================
+   97_battle_hud.css — HUD DA LUTA (camada sem input)
+
+   Os nomes da abertura e a linha de formação. Tudo dentro de #bh-stage é o canvas 1920x1080 escalado por
+   --scale-factor, como as outras telas. A camada inteira ignora o mouse (pointer-events: none) e fica por baixo
+   das telas com input (o menu da luta, o de pausa).
+
+   O original (battle-hud.md, "The battle-intro enemy-name banner"): os rótulos na moldura da janela de mensagem,
+   em y = 48 de 228, centrados no grupo; a linha de formação em (16, 12), 288 de largura. Aqui o painel azul das
+   outras telas da luta.
+   ============================================================ */
+
+#battle-hud {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 0;
+}
+
+#bh-stage {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 1920px;
+    height: 1080px;
+    transform: translate(-50%, -50%) scale(var(--scale-factor, 1));
+    transform-origin: center center;
+    font-family: 'Cinzel', Georgia, serif;
+    color: var(--text-primary);
+}
+
+/* --------------------------------------------------------- a linha de formação (topo, quase a largura toda) */
+#bh-line {
+    position: absolute;
+    left: 96px;
+    top: 48px;
+    width: 1728px;
+    padding: 14px 0;
+    text-align: center;
+    font-size: 34px;
+    font-weight: 600;
+    background: linear-gradient(180deg, #1B1E75 0%, #121558 50%, #0C0E45 100%);
+    border: 2px solid #B88A44;
+    border-radius: 10px;
+    text-shadow: 0 2px 3px rgba(0, 0, 0, 0.85);
+    display: none;
+}
+
+#bh-line.active {
+    display: block;
+    animation: bhIn 0.12s ease-out both;
+}
+
+/* --------------------------------------------------------- os nomes dos inimigos */
+#bh-names {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1920px;
+    height: 1080px;
+}
+
+.bh-name {
+    position: absolute;
+    top: 228px;
+    padding: 10px 26px;
+    white-space: nowrap;
+    font-size: 30px;
+    font-weight: 600;
+    color: #ffffff;
+    background: linear-gradient(180deg, #1B1E75 0%, #121558 50%, #0C0E45 100%);
+    border: 2px solid #B88A44;
+    border-radius: 10px;
+    text-shadow: 0 2px 3px rgba(0, 0, 0, 0.85);
+    animation: bhIn 0.12s ease-out both;
+}
+
+@keyframes bhIn {
+    0%   { opacity: 0; }
+    100% { opacity: 1; }
+}
+
+/* --------------------------------------------------------- a tela de resultados da vitória
+   Na janela inteira (não no canvas 1920): as colunas têm de casar com as vistas do split da engine, que dividem a janela em
+   partes iguais. Com a tela dividida (.split) só os divisores do meio têm borda, no dourado dos menus. O card, o Gold e o
+   botão de pular são desenhados em px do canvas 1920 e escalados pelo --scale-factor, como as outras telas. As barras de
+   HP / MP usam as classes do menu (bar-track, bar-fill, bar-values, hp-*-text: 10_menu.css). */
+#bh-results {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    display: none;
+    font-family: 'Cinzel', Georgia, serif;
+    color: #ffffff;
+}
+
+#bh-results.active {
+    display: block;
+}
+
+.bh-rs-cols {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    display: flex;
+}
+
+.bh-rs-col {
+    position: relative;
+    flex: 1 1 0;
+    box-sizing: border-box;
+}
+
+#bh-results.split .bh-rs-col + .bh-rs-col {
+    border-left: 3px solid #B88A44;
+}
+
+.bh-rs-card {
+    position: absolute;
+    left: 50%;
+    bottom: 15%;
+    width: 540px;
+    box-sizing: border-box;
+    padding: 18px 26px 20px;
+    background: linear-gradient(180deg, rgba(27, 30, 117, 0.94) 0%, rgba(18, 21, 88, 0.94) 50%, rgba(12, 14, 69, 0.94) 100%);
+    border: 2px solid #B88A44;
+    border-radius: 12px;
+    text-shadow: 0 2px 3px rgba(0, 0, 0, 0.85);
+    transform: translateX(-50%) scale(var(--scale-factor, 1));
+    transform-origin: bottom center;
+}
+
+.bh-rs-col.current .bh-rs-card {
+    box-shadow: 0 0 22px rgba(244, 180, 26, 0.45);
+}
+
+.bh-rs-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 12px;
+}
+
+.bh-rs-name {
+    font-size: 42px;
+    font-weight: 700;
+}
+
+.bh-rs-lv {
+    font-size: 30px;
+}
+
+.bh-rs-lv b {
+    font-size: 40px;
+}
+
+.bh-rs-col.leveled .bh-rs-lv b {
+    color: #F4B41A;
+}
+
+/* As barras do menu, em linha: rótulo | trilha | valores */
+.bh-rs-bar {
+    display: grid;
+    grid-template-columns: 64px 1fr auto;
+    align-items: center;
+    gap: 14px;
+    margin: 6px 0;
+}
+
+.bh-rs-bar .bar-values {
+    min-width: 150px;
+    font-size: 30px;
+}
+
+.bh-rs-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-size: 30px;
+    margin: 4px 0;
+}
+
+.bh-rs-row b {
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+/* O EXP ganho: maior e em dourado (o amarelo do LEVEL UP e do Gold) */
+.bh-rs-gain {
+    font-size: 34px;
+}
+
+.bh-rs-gain b {
+    font-size: 44px;
+    color: #F4B41A;
+    text-shadow: 0 0 10px rgba(244, 180, 26, 0.45), 0 2px 3px rgba(0, 0, 0, 0.85);
+}
+
+.bh-rs-sep {
+    height: 2px;
+    margin: 12px 0 8px;
+    background: rgba(184, 138, 68, 0.6);
+}
+
+.bh-rs-levelup {
+    position: absolute;
+    left: 50%;
+    top: -50px;
+    transform: translateX(-50%);
+    padding: 8px 24px;
+    font-size: 36px;
+    font-weight: 700;
+    color: #F4B41A;
+    white-space: nowrap;
+    background: rgba(12, 14, 69, 0.95);
+    border: 2px solid #B88A44;
+    border-radius: 10px;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.bh-rs-levelup.show {
+    animation: bhLevelUp 1.4s ease-out both;
+}
+
+.bh-rs-levelup.stay {
+    opacity: 1;
+}
+
+@keyframes bhLevelUp {
+    0%   { opacity: 0; transform: translate(-50%, 20%) scale(0.7); }
+    15%  { opacity: 1; transform: translate(-50%, 0) scale(1.12); }
+    30%  { transform: translate(-50%, 0) scale(1); }
+    100% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+
+/* O Gold: embaixo, no centro da tela */
+.bh-rs-gold {
+    position: absolute;
+    left: 50%;
+    bottom: 3%;
+    padding: 10px 34px;
+    font-size: 36px;
+    white-space: nowrap;
+    background: linear-gradient(180deg, #1B1E75 0%, #121558 50%, #0C0E45 100%);
+    border: 2px solid #B88A44;
+    border-radius: 12px;
+    text-shadow: 0 2px 3px rgba(0, 0, 0, 0.85);
+    transform: translateX(-50%) scale(var(--scale-factor, 1));
+    transform-origin: bottom center;
+}
+
+.bh-rs-gold b {
+    color: #F4B41A;
+}
+
+/* O "pular": um botão flutuante (clique, ou confirmar / cancelar no teclado e no controle) */
+.bh-rs-skip {
+    position: absolute;
+    right: 28px;
+    bottom: 3%;
+    padding: 10px 22px;
+    font-size: 26px;
+    background: rgba(12, 14, 69, 0.92);
+    border: 2px solid #B88A44;
+    border-radius: 24px;
+    pointer-events: auto;
+    cursor: pointer;
+    transform: scale(var(--scale-factor, 1));
+    transform-origin: bottom right;
+}
+
+.bh-rs-skip:hover {
+    background: rgba(27, 30, 117, 0.96);
+}
+
+.bh-rs-key {
+    display: inline-block;
+    padding: 0 10px;
+    margin-right: 8px;
+    font-size: 20px;
+    color: #0C0E45;
+    background: #F4B41A;
+    border-radius: 4px;
+}
+
+/* --------------------------------------------------------- a luta em curso (provisório)
+   Os movimentos são os do original (battle_value_readout.rs do RE): o C++ põe o número de cada golpe a cada quadro (ele
+   nasce no corpo do alvo, dispara para cima crescendo e para perto do topo); o resumo da ação desliza da direita em 16 quadros e sai pelo mesmo caminho. */
+/* Os dígitos são imagens (Extras/generate_battle_digits.py): o Ultralight não pinta o degradê vermelho -> amarelo em texto */
+.bh-digit {
+    height: 110px;
+    margin-right: -4px;
+    vertical-align: bottom;
+}
+
+/* O JS põe o meio de cima dele no ponto (translate) e o tamanho (scale) */
+.bh-number {
+    position: absolute;
+    left: -400px;
+    top: 0;
+    width: 800px;
+    line-height: 0;
+    text-align: center;
+    white-space: nowrap;
+    transform-origin: 50% 0;
+}
+
+/* O resumo da ação: embaixo à direita, acima da barra de HP. Os rótulos à esquerda, brancos */
+#bh-summary {
+    position: absolute;
+    right: 96px;
+    bottom: 200px;
+    display: none;
+}
+
+#bh-summary.active  { display: block; animation: bhSlide 0.27s linear both; }
+#bh-summary.leaving { animation: bhSlideOut 0.27s linear both; }
+
+@keyframes bhSlide {
+    0%   { transform: translateX(960px); }
+    100% { transform: translateX(0); }
+}
+
+@keyframes bhSlideOut {
+    0%   { transform: translateX(0); }
+    100% { transform: translateX(960px); }
+}
+
+.bh-sum-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-top: 10px;
+    line-height: 1;
+}
+
+.bh-sum-label {
+    margin-right: 48px;
+    font-size: 56px;
+    font-weight: 700;
+    color: #ffffff;
+    text-shadow: 3px 4px 0 #000;
+}
+
+.bh-sum-value .bh-digit { height: 76px; margin-bottom: -6px; vertical-align: baseline; }   /* o contorno passa da linha de base */
+.bh-sum-value.count .bh-digit { height: 110px; margin-bottom: -8px; }
+
+/* A legenda da Art (o commit do original): o nome sem moldura (nosso: menor e mais baixo que o y = 150 dele), ou o banner (o meio dele em y = 161; aqui 20 linhas mais baixo) */
+.bh-art-name {
+    position: absolute;
+    left: 0;
+    top: 940px;
+    width: 1920px;
+    text-align: center;
+    font-size: 40px;
+    font-weight: 700;
+    line-height: 1;
+    color: #ffffff;
+    text-shadow: 2px 3px 0 #000;
+}
+
+/* As quatro camadas do banner (os três rastros e a palavra), uma em cima da outra; quem as anda é o JS */
+.bh-art-layer {
+    position: absolute;
+    left: 0;
+    top: 732px;
+    width: 1920px;
+    height: 165px;
+    display: flex;
+    justify-content: center;
+}
+
+/* A imagem traz a folga da sombra e do itálico: a margem negativa a desconta entre as palavras, e a origem da escala é a borda da
+   letra, não a da imagem */
+.bh-art-layer img { flex: none; height: 165px; }
+.bh-art-layer img:first-child { margin-right: -44px; transform-origin: calc(100% - 36px) 50%; }
+.bh-art-layer img:last-child { transform-origin: 36px 50%; }
+
+/* O herói que apanha: embaixo, no centro */
+#bh-hp {
+    position: absolute;
+    left: 510px;
+    bottom: 56px;
+    width: 900px;
+    box-sizing: border-box;
+    padding: 12px 28px 20px;
+    display: none;
+    background: linear-gradient(180deg, #1B1E75 0%, #121558 50%, #0C0E45 100%);
+    border: 2px solid #B88A44;
+    border-radius: 10px;
+    text-shadow: 0 2px 3px rgba(0, 0, 0, 0.85);
+}
+
+.bh-hp-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 8px;
+    font-size: 40px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+#bh-hp.active { display: block; }
+#bh-hp .bar-track { height: 28px; }
+#bh-hp .bar-fill  { transition: none; }   /* quem anda a barra é o JS, junto com o número */

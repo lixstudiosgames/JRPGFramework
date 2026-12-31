@@ -1,629 +1,350 @@
 /* ============================================================
-   96_battle.css — MENU DE COMANDOS DA LUTA (placeholder)
+   96_battle.css — A UI DA LUTA (v2): o menu de comandos (#bt-*) e o HUD (#bh-*)
 
-   Painéis simples e legíveis; o visual de verdade vem depois. Tudo dentro de #bt-stage é o canvas 1920x1080 escalado por
-   --scale-factor (mesmo padrão das outras telas). O d-pad em si é do 95_battle_dpad.css; aqui só onde ele fica.
+   Tudo fica dentro de .b2 (o palco do menu, o do HUD e a tela de resultados). O palco é um canvas de 1920x1080 escalado com
+   ZOOM, e não com transform como as outras telas: no Ultralight, texto com um scale dentro de outro sai pequeno e espalhado.
 
-   Nada de radial-gradient(ellipse) (o Ultralight desenha um círculo), nada de <use>, e nada position:fixed dentro do
-   canvas escalado (ancora no canvas, não no viewport) — o rodapé de atalhos já está fora dele.
+   As superfícies são texturas prontas (images/battle/v2). Nada de filter, blur ou radial-gradient (caros ou errados no
+   Ultralight), nada de clip-path dentro de outro clip-path (some com tudo: por isso a borda e o miolo são ::before / ::after).
+   A UI antiga está em src/backup_battle_v1.
    ============================================================ */
 
-#screen-battle {
-    display: none;
-}
-
-#screen-battle.active {
-    display: block;
-}
-
-#bt-stage {
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    width: 1920px;
-    height: 1080px;
-    transform: translate(-50%, -50%) scale(var(--scale-factor, 1));
-    transform-origin: center center;
-    z-index: 1;
-    font-family: 'Cinzel', Georgia, serif;
-    color: var(--text-primary);
-}
-
-/* O que cada tela mostra: tudo começa escondido e a tela (data-screen) liga o que é dela. */
-#bt-escape-text,
-#bt-targets,
-#bt-tactics,
-#bt-final {
-    display: none;
-}
-
-#bt-stage[data-screen="escape"] #bt-escape-text { display: block; }
-#bt-stage[data-screen="target"] #bt-targets     { display: block; }
-#bt-stage[data-screen="tactics"] #bt-tactics    { display: block; }
-#bt-stage[data-screen="final"] #bt-final        { display: block; }
-
-/* --------------------------------------------------------- botão e chip genéricos */
-.bt-btn {
-    display: inline-block;
-    padding: 8px 30px;
-    background: linear-gradient(180deg, #34389a 0%, #1b1e75 100%);
-    border: 3px solid var(--border-gold);
-    border-radius: 10px;
-    color: var(--text-primary);
-    font-size: 26px;
-    font-weight: 600;
-    text-align: center;
-    text-shadow: 0 2px 3px rgba(0, 0, 0, 0.85);
-    cursor: pointer;
-}
-
-.bt-btn:hover,
-.bt-btn.current {
-    border-color: var(--gold-bright);
-    background: linear-gradient(180deg, #454ab8 0%, #272b94 100%);
-}
-
-/* --------------------------------------------------------- migalhas (Begin > Vahn > Attack) */
-#bt-crumbs {
-    position: absolute;
-    left: 50px;
-    top: 36px;
-    display: flex;
-    gap: 8px;
-}
-
-.bt-crumb {
-    padding: 8px 28px;
-    background: linear-gradient(180deg, #7a5a30 0%, #4a3418 100%);
-    border: 3px solid #c9a35a;
-    border-radius: 10px;
-    font-size: 32px;
-    font-weight: 600;
-    text-shadow: 0 2px 3px rgba(0, 0, 0, 0.85);
-}
-
-/* --------------------------------------------------------- contagem do auto */
-#bt-auto {
-    position: absolute;
-    left: 960px;
-    top: 36px;
-    transform: translateX(-50%);
-    display: none;
-    align-items: center;
-    gap: 22px;
-}
-
-#bt-auto.active {
-    display: flex;
-}
-
-.bt-auto-text {
-    padding: 8px 26px;
-    background: rgba(8, 20, 48, 0.85);
-    border: 2px solid var(--gold);
-    border-radius: 10px;
-    font-size: 26px;
-    letter-spacing: 3px;
-    color: var(--gold-light);
-}
-
-.bt-auto-cancel {
-    font-size: 22px;
-    padding: 6px 22px;
-}
-
-/* --------------------------------------------------------- onde fica o d-pad */
-#bt-dpad[data-pos="center"] {
-    left: 510px;
-    top: 260px;
-}
-
-#bt-dpad[data-pos="right"] {
-    left: 960px;
-    top: 150px;
-}
-
-#bt-escape-text {
-    position: absolute;
-    left: 960px;
-    top: 200px;
-    transform: translateX(-50%);
-    font-size: 38px;
-    letter-spacing: 3px;
-    color: var(--gold-light);
-    text-shadow: 0 2px 4px rgba(0, 0, 0, 0.9);
-}
-
-/* --------------------------------------------------------- alvos */
-#bt-targets {
-    position: absolute;
-    left: 960px;
-    top: 330px;
-    transform: translateX(-50%);
-    text-align: center;
-}
-
-#bt-targets-title {
-    margin-bottom: 20px;
-    font-size: 34px;
-    letter-spacing: 3px;
-    color: var(--gold-light);
-    text-shadow: 0 2px 4px rgba(0, 0, 0, 0.9);
-}
-
-#bt-targets-list {
-    display: flex;
-    justify-content: center;
-    gap: 22px;
-}
-
-.bt-target {
-    min-width: 220px;
-    padding: 12px 34px;
-    background: linear-gradient(180deg, #34389a 0%, #1b1e75 100%);
-    border: 3px solid var(--border-gold-dim);
-    border-radius: 12px;
-    font-size: 34px;
-    font-weight: 600;
-    text-shadow: 0 2px 3px rgba(0, 0, 0, 0.85);
-    cursor: pointer;
-}
-
-.bt-target:hover {
-    border-color: var(--border-gold);
-}
-
-.bt-target.selected {
-    border-color: var(--gold-bright);
-    background: linear-gradient(180deg, #5560d8 0%, #2f35a8 100%);
-    box-shadow: 0 0 22px rgba(240, 208, 120, 0.55);
-}
-
-/* --------------------------------------------------------- tactics */
-#bt-tactics {
-    position: absolute;
-    left: 960px;
-    top: 150px;
-    width: 1100px;
-    transform: translateX(-50%);
-    padding: 30px 40px 34px;
-    border: 2px solid var(--border-gold-dim);
-}
-
-#bt-tactics-title {
-    text-align: center;
-    font-size: 40px;
-    letter-spacing: 8px;
-    color: var(--gold-light);
-}
-
-#bt-tactics-sub {
-    margin: 6px 0 22px;
-    text-align: center;
-    font-size: 20px;
-    color: var(--text-secondary);
-}
-
-.bt-tactic-row {
-    display: flex;
-    align-items: center;
-    gap: 30px;
-    padding: 10px 14px;
-    border-left: 4px solid transparent;
-}
-
-.bt-tactic-row.current {
-    border-left-color: var(--gold);
-    background: linear-gradient(90deg, rgba(212, 168, 67, 0.20), rgba(212, 168, 67, 0.04) 70%, transparent);
-}
-
-.bt-tactic-name {
-    flex: 0 0 200px;
-    font-size: 34px;
-    font-weight: 600;
-}
-
-.bt-tactic-opts {
-    display: flex;
-    gap: 16px;
-}
-
-.bt-opt {
-    min-width: 230px;
-    padding: 8px 20px;
-    border: 2px solid var(--border-gold-dim);
-    border-radius: 10px;
-    background: rgba(0, 0, 0, 0.3);
-    color: var(--text-secondary);
-    font-size: 28px;
-    text-align: center;
-    cursor: pointer;
-}
-
-.bt-opt:hover {
-    border-color: var(--border-gold);
-    color: var(--text-primary);
-}
-
-.bt-opt.selected {
-    border-color: var(--gold-bright);
-    background: linear-gradient(180deg, #454ab8 0%, #272b94 100%);
-    color: var(--gold-bright);
-}
-
-#bt-tactics-confirm {
-    display: block;
-    width: 300px;
-    margin: 22px auto 0;
-}
-
-/* --------------------------------------------------------- final: quem faz o quê */
-#bt-final {
-    position: absolute;
-    left: 50px;
-    top: 600px;
-}
-
-.bt-final-row {
-    display: flex;
-    gap: 8px;
-    margin-bottom: 14px;
-}
-
-.bt-final-who,
-.bt-final-what,
-.bt-final-target {
-    padding: 8px 26px;
-    background: linear-gradient(180deg, #7a5a30 0%, #4a3418 100%);
-    border: 3px solid #c9a35a;
-    border-radius: 10px;
-    font-size: 32px;
-    font-weight: 600;
-    text-shadow: 0 2px 3px rgba(0, 0, 0, 0.85);
-}
-
-.bt-final-who    { min-width: 150px; }
-.bt-final-what   { min-width: 220px; }
-.bt-final-target { min-width: 220px; }
-
-/* --------------------------------------------------------- recusa */
-#bt-refusal {
-    position: absolute;
-    left: 960px;
-    bottom: 290px;
-    transform: translateX(-50%);
-    display: none;
-    padding: 8px 26px;
-    background: rgba(40, 8, 14, 0.85);
-    border: 2px solid var(--danger);
-    border-radius: 10px;
-    font-size: 26px;
-    color: #ffb4bd;
-}
-
-#bt-refusal.active {
-    display: block;
-}
-
-/* --------------------------------------------------------- janela de entrada (o bloco de Arts) */
-#bt-art {
-    position: absolute;
-    left: 50px;
-    bottom: 160px;
-    width: 1100px;
-    display: none;
-}
-
-#bt-art.active {
-    display: block;
-}
-
-.bt-art-slots {
-    display: flex;
-    gap: 6px;
-    min-height: 66px;
-    margin-bottom: 10px;
-}
-
-.bt-chip {
-    position: relative;
-    min-width: 150px;
-    height: 62px;
-    padding: 0 10px;
-    white-space: nowrap;   /* "Ra-Seru" quebrava no hífen */
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: linear-gradient(180deg, #34389a 0%, #1b1e75 100%);
-    border: 3px solid var(--border-gold);
-    border-radius: 10px;
-    font-size: 28px;
-    font-weight: 600;
-    text-shadow: 0 2px 3px rgba(0, 0, 0, 0.85);
-}
-
-.bt-chip i {
-    position: absolute;
-    right: 8px;
-    bottom: 1px;
-    font-size: 13px;
-    font-style: normal;
-    color: var(--gold-light);
-}
-
-/* Um espaço que ainda cabe: tracejado, vazio. */
-.bt-chip.empty {
-    background: rgba(8, 20, 48, 0.45);
-    border: 3px dashed var(--border-gold-dim);
-    box-shadow: none;
-}
-
-.bt-art-gauge {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-}
-
-.bt-art-label {
-    font-size: 20px;
-    letter-spacing: 3px;
-    color: var(--text-secondary);
-}
-
-.bt-art-track {
-    width: 520px;
-    height: 20px;
-    background: rgba(0, 0, 0, 0.55);
-    border: 2px solid var(--border-gold-dim);
-    border-radius: 10px;
-    overflow: hidden;
-}
-
-.bt-art-fill {
-    height: 100%;
-    background: linear-gradient(180deg, #e8b04a 0%, #a86a1a 100%);
-}
-
-.bt-art-num {
-    font-size: 24px;
-    color: var(--gold-light);
-    font-variant-numeric: tabular-nums;
-}
-
-/* --------------------------------------------------------- painel do grupo (embaixo) */
-#bt-party {
-    position: absolute;
-    left: 40px;
-    right: 40px;
-    bottom: 56px;
-}
-
-#bt-party.all {
-    display: flex;
-    justify-content: center;
-    gap: 24px;
-}
-
-.bt-card {
-    flex: 1 1 0;
-    padding: 10px 22px 12px;
-    background: linear-gradient(180deg, #34389a 0%, #1b1e75 100%);
-    border: 3px solid var(--border-gold-dim);
-    border-radius: 10px;
-}
-
-/* Sozinho na party, o card fica no meio (como no original) e não estica pela tela */
-.bt-card:only-child {
-    max-width: 420px;
-}
-
-.bt-card.down {
-    opacity: 0.5;
-}
-
-.bt-card-top {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 4px;
-}
-
-.bt-name {
-    font-size: 32px;
-    font-weight: 600;
-    text-shadow: 0 2px 3px rgba(0, 0, 0, 0.85);
-}
-
-.bt-lv {
-    font-size: 30px;
-    font-variant-numeric: tabular-nums;
-}
-
-.bt-lv-tag {
-    margin-right: 10px;
-    font-style: normal;
-    font-size: 20px;
-    color: var(--gold-light);
-}
-
-.bt-stat {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 14px;
-    font-size: 30px;
-    font-variant-numeric: tabular-nums;
-}
-
-.bt-tag {
-    padding: 0 10px;
-    border-radius: 4px;
-    font-style: normal;
-    font-size: 19px;
-    font-weight: 700;
-    letter-spacing: 1px;
-    color: #fff;
-}
-
-.bt-tag.hp { background: #c97a10; }
-.bt-tag.mp { background: #1c8a72; }
-.bt-tag.ap { background: #b3243a; }
-
-/* O herói que está sendo comandado: uma faixa só, com a barra de AP em cima à direita. */
-.bt-focus-bar {
-    display: flex;
-    align-items: center;
-    gap: 70px;
-    padding: 10px 30px;
-    background: linear-gradient(180deg, #34389a 0%, #1b1e75 100%);
-    border: 3px solid var(--border-gold);
-    border-radius: 10px;
-}
-
-.bt-focus-bar .bt-name {
-    flex: 0 0 220px;
-}
-
-.bt-focus-bar .bt-stat {
-    flex: 0 0 360px;
-}
-
-.bt-ap {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    width: 560px;
-    margin: 0 0 10px auto;
-    padding: 6px 18px;
-    background: linear-gradient(180deg, #34389a 0%, #1b1e75 100%);
-    border: 3px solid var(--border-gold-dim);
-    border-radius: 10px;
-}
-
-.bt-ap-track {
-    flex: 1 1 auto;
-    height: 18px;
-    background: rgba(0, 0, 0, 0.55);
-    border: 2px solid var(--border-gold-dim);
-    border-radius: 9px;
-    overflow: hidden;
-}
-
-.bt-ap-fill {
-    height: 100%;
-    background: linear-gradient(180deg, #e8b04a 0%, #b3243a 100%);
-}
-
-.bt-ap-num {
-    font-size: 26px;
-    color: var(--gold-light);
-    font-variant-numeric: tabular-nums;
-}
-
-/* --------------------------------------------------------- lista de consulta das Arts (o painel do Triângulo) */
-#bt-artlist {
-    position: absolute;
-    left: 50px;
-    top: 124px;
-    display: none;
-}
-
-#bt-artlist.active {
-    display: block;
-}
-
-/* Fechada: só a aba que diz como abrir */
-.bt-al-tab {
-    display: inline-flex;
-    align-items: center;
-    gap: 12px;
-    padding: 8px 22px;
-    background: linear-gradient(180deg, #1B1E75 0%, #121558 50%, #0C0E45 100%);
-    border: 2px solid #B88A44;
-    border-radius: 10px;
-    font-size: 26px;
-    font-weight: 600;
-    text-shadow: 0 2px 3px rgba(0, 0, 0, 0.85);
-    cursor: pointer;
-}
-
-.bt-al-tab:hover {
-    border-color: var(--gold-bright);
-}
-
-/* Aberta: o painel azul com cinco Arts por página */
-.bt-al-panel {
-    width: 640px;
-    padding: 14px 22px 12px;
-    background: linear-gradient(180deg, #1B1E75 0%, #121558 50%, #0C0E45 100%);
-    border: 2px solid #B88A44;
-    border-radius: 12px;
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
-}
-
-.bt-al-row {
-    padding: 8px 0 10px;
-    border-bottom: 1px solid rgba(184, 138, 68, 0.25);
-}
-
-.bt-al-row:last-of-type {
-    border-bottom: none;
-}
-
-.bt-al-line {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 16px;
-}
-
-.bt-al-name {
-    font-size: 34px;
-    font-weight: 600;
-    text-shadow: 0 2px 3px rgba(0, 0, 0, 0.85);
-}
-
-/* O nome pela cor do tipo, como o original: Miracle vermelha, Hyper laranja, Super amarelada, Regular branca */
-.bt-al-row.miracle .bt-al-name { color: #FF4A3D; }
-.bt-al-row.hyper .bt-al-name   { color: #FF9A2E; }
-.bt-al-row.super .bt-al-name   { color: #F4D35E; }
-
-.bt-al-ap {
-    font-size: 34px;
-    font-weight: 700;
-    color: #f0a040;
-    text-shadow: 0 2px 3px rgba(0, 0, 0, 0.85);
-    font-variant-numeric: tabular-nums;
-}
-
-.bt-al-ap.cost {
-    color: #ff7a6a;
-}
-
-.bt-al-dirs {
-    display: flex;
-    justify-content: flex-end;
-    gap: 4px;
-    margin-top: 4px;
-}
-
-/* As setas SVG (95_battle.html, #ar-<dir>-p / -y): a sombra já vem no símbolo */
-.bt-al-arrow {
-    width: 34px;
-    height: 34px;
-    flex: 0 0 34px;
-}
-
-.bt-al-foot {
-    display: flex;
-    justify-content: space-between;
-    margin-top: 10px;
-    font-size: 22px;
-    color: var(--gold-light);
-}
-
-.bt-al-empty {
-    padding: 16px 0;
-    font-size: 26px;
-    opacity: 0.8;
-}
+/* Pesos fixos: a versão variável da Grenze sai com as letras amontoadas no Ultralight */
+@font-face { font-family: 'Grenze'; src: url('fonts/Grenze-Italic-600.ttf') format('truetype'); font-weight: 600; font-style: italic; }
+@font-face { font-family: 'Grenze'; src: url('fonts/Grenze-Italic-700.ttf') format('truetype'); font-weight: 700; font-style: italic; }
+@font-face { font-family: 'Fira'; src: url('fonts/FiraSansExtraCondensed-BoldItalic.ttf') format('truetype'); font-weight: 700; font-style: italic; }
+@font-face { font-family: 'Fira'; src: url('fonts/FiraSansExtraCondensed-SemiBoldItalic.ttf') format('truetype'); font-weight: 600; font-style: italic; }
+@font-face { font-family: 'Fira'; src: url('fonts/FiraSansExtraCondensed-Medium.ttf') format('truetype'); font-weight: 500; font-style: normal; }
+
+.b2 {
+    --ivory: #fbf3de;
+    --gold: #f2c766;
+    --mute: #b9bbe6;
+    --hot: #ffd08a;
+    --out: cubic-bezier(.16, 1, .3, 1);
+    font-family: Fira, sans-serif;
+    color: var(--ivory);
+}
+
+/* o palco: centrado na janela e escalado com zoom */
+.b2-window { position: fixed; left: 0; top: 0; width: 100%; height: 100%; display: grid; place-items: center; overflow: hidden; }
+#bt-stage, #bh-stage { position: relative; width: 1920px; height: 1080px; zoom: var(--scale-factor, 1); }
+#bt-stage > div, #bh-stage > div { position: absolute; }
+#bh-intro, #bh-numbers, #bh-art, #bt-fx { left: 0; top: 0; width: 1920px; height: 1080px; }
+#bt-fx { width: 0; height: 0; }
+
+/* o contorno escuro do texto solto em cima da cena (não há nada escurecendo o fundo: ele tem que ler até no céu claro) */
+#bt-crumbs, #bt-title, #bt-gauge, #bt-hints, #bt-auto, #bh-boss .who { text-shadow: 0 3px 0 #07061c, 2px 0 0 #07061c, -2px 0 0 #07061c, 0 -2px 0 #07061c, 0 0 8px #07061c; }
+
+/* ---------- onde estou */
+#bt-crumbs { left: 64px; top: 44px; display: flex; align-items: baseline; font: italic 600 34px Grenze; color: var(--mute); }
+#bt-crumbs span + span { margin-left: 18px; padding-left: 30px; position: relative; }
+#bt-crumbs span + span::before {
+    content: ''; position: absolute; left: 0; bottom: .33em; width: 16px; height: 22px;
+    background: url(images/battle/v2/t_gold.png) 0 0 / 120px; clip-path: polygon(0 0, 40% 0, 100% 50%, 40% 100%, 0 100%, 60% 50%);
+}
+#bt-crumbs span:last-child { font-size: 60px; color: var(--ivory); }
+#bt-title { left: 0; width: 1920px; top: 150px; text-align: center; font: italic 600 54px Grenze; }
+
+/* ---------- os botões em lâmina */
+#bt-pad { width: 0; height: 0; left: 960px; top: 350px; }
+#bt-stage[data-side] #bt-pad { left: 1385px; top: 355px; }
+#bt-pad .cross { position: absolute; left: -44px; top: -44px; width: 88px; }
+.b2 .blade {
+    position: absolute; width: 380px; height: 116px; left: -190px; top: -58px; border: 0; padding: 0;
+    background: url(images/battle/v2/blade_left.png) center / 100% 100%; color: var(--ivory); cursor: pointer;
+    font: italic 600 46px/104px Grenze; text-align: center; text-shadow: 0 3px 0 rgba(8, 6, 36, .85);
+    transform: translate(var(--x), var(--y));
+    animation: b2-draw .42s var(--out) backwards;
+}
+.b2 .blade::after {
+    content: ''; position: absolute; left: 0; top: 0; right: 0; bottom: 0;
+    background: url(images/battle/v2/blade_hot.png) center / 100% 100%; opacity: 0; z-index: -1;
+}
+.b2 .blade { z-index: 0; }
+.b2 .blade:hover::after { opacity: 1; }
+.b2 .hot { position: absolute; left: 0; top: 0; width: 380px; height: 116px; background: url(images/battle/v2/blade_hot.png) center / 100% 100%; font: italic 600 46px/104px Grenze; text-align: center; text-shadow: 0 3px 0 rgba(8, 6, 36, .85); }
+.b2 .float { position: absolute; left: 0; top: 0; width: 1000px; text-align: center; font: italic 600 44px Grenze; text-shadow: 0 3px 0 #07061c, 0 0 3px #07061c; white-space: nowrap; }
+.b2 .blade.blade.off { background-image: url(images/battle/v2/blade_off.png); color: #8f90a8; }
+.b2 .blade.off::after { display: none; }
+.b2 .blade .cost { position: absolute; right: 66px; top: 5px; font: italic 600 23px/104px Fira; color: var(--hot); }
+.b2 .blade.up { background-image: url(images/battle/v2/blade_up.png); }
+.b2 .blade.right { background-image: url(images/battle/v2/blade_right.png); }
+.b2 .blade.down { background-image: url(images/battle/v2/blade_down.png); }
+.b2 .blade.up { --x: 0px; --y: -104px; animation-delay: .03s; }
+.b2 .blade.left { --x: -222px; --y: 0px; }
+.b2 .blade.right { --x: 222px; --y: 0px; animation-delay: .06s; }
+.b2 .blade.down { --x: 0px; --y: 104px; animation-delay: .09s; }
+@keyframes b2-draw { from { transform: translate(0, 0) scale(.2, .7); opacity: 0; } }
+
+/* ---------- a placa do herói */
+.b2 .party { left: 0; top: 0; width: 0; height: 0; }
+.b2 .plate {
+    position: absolute; width: var(--w); height: 220px; top: 790px;
+    transition: transform .5s var(--out), opacity .3s;
+    animation: b2-rise .6s var(--out) backwards;
+}
+@keyframes b2-rise { from { transform: translateY(90px); opacity: 0; } }
+.b2 .plate .bg { position: absolute; left: 0; top: 0; width: 100%; height: 220px; }
+.b2 .plate .shard { position: absolute; left: 2px; top: -16px; width: 210px; height: 220px; }
+/* a máscara segue a lateral do estilhaço; a cabeça passa por cima dele */
+.b2 .plate .face { position: absolute; left: -10px; top: -58px; width: 246px; height: 246px;
+    clip-path: polygon(0 0, 100% 0, 100% 66%, 80% 66%, 73.4% 98%, 10% 98%, 14% 78%, 0 78%); }
+.b2 .plate .face.noa { clip-path: polygon(0 0, 100% 0, 100% 76%, 78.5% 76%, 73.4% 98%, 10% 98%, 11% 92%, 0 92%); }
+.b2 .plate .body { position: absolute; left: 234px; right: 56px; top: 14px; bottom: 26px; }
+.b2 .plate.noface .shard, .b2 .plate.noface .face { display: none; }
+.b2 .plate.noface .body { left: 70px; }
+.b2 .plate .who { display: flex; align-items: baseline; justify-content: space-between; height: 48px; }
+.b2 .plate .name { font: italic 600 50px/48px Grenze; text-shadow: 0 3px 0 #0a0930; }
+.b2 .plate .lv { font: italic 600 26px/48px Fira; color: var(--gold); text-shadow: 0 2px 0 #0a0930; }
+.b2 .plate .lv b { font-size: 40px; color: var(--ivory); margin-left: 6px; }
+.b2 .stat { position: relative; }
+.b2 .stat .n { display: flex; white-space: nowrap; align-items: baseline; text-shadow: 0 2px 0 #0a0930; }
+.b2 .stat i { font: italic 600 24px/1 Fira; margin-right: auto; }
+.b2 .stat b { font: italic 700 34px/36px Fira; }
+.b2 .stat s { font: italic 600 25px/36px Fira; color: var(--mute); text-decoration: none; margin-left: 5px; }
+.b2 .stat.hp i { color: #a5f08a; } .b2 .stat.mp i { color: #8fe0ff; } .b2 .stat.ap i { color: #ff8a6a; }
+.b2 .stat.hp b { font-size: 52px; line-height: 46px; } .b2 .stat.hp s { font-size: 31px; }
+.b2 .track { position: relative; height: 12px; background: #05041a; clip-path: polygon(4px 0, 100% 0, calc(100% - 8px) 100%, 0 100%, 0 40%); }
+.b2 .stat.hp .track { height: 18px; clip-path: polygon(8px 0, 100% 0, calc(100% - 14px) 100%, 0 100%); }
+.b2 .fill { position: absolute; left: 2px; top: 2px; bottom: 2px; width: calc((100% - 4px) * var(--v)); transition: width .6s var(--out); background-size: 260px; }
+.b2 .stat em { font: italic 700 23px/36px Fira; margin: 0 5px 0 4px; }
+.b2 .gain em { color: #ffe27a; } .b2 .spend em { color: #ff8f7a; }
+/* a prévia do AP: o pedaço que entra (laranja) ou que sai (quase branco) */
+.b2 .ghost { position: absolute; top: 2px; bottom: 2px; left: calc(2px + (100% - 4px) * var(--v)); width: calc((100% - 4px) * var(--d, 0)); animation: b2-pulse .5s ease-in-out infinite alternate; }
+.b2 .gain .ghost { background: #ffa06a; } .b2 .spend .ghost { background: #ffe6da; }
+@keyframes b2-pulse { from { opacity: .45; } }
+/* AP cheio: a barra e o número piscam em vermelho */
+.b2 .full.ap b, .b2 .full.ap i { animation: b2-hot .45s ease-in-out infinite alternate; }
+@keyframes b2-hot { to { color: #ff4a30; } }
+.b2 .full.ap .track::after { content: ''; position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: #ff7a58; animation: b2-pulse2 .45s ease-in-out infinite alternate; }
+@keyframes b2-pulse2 { from { opacity: 0; } to { opacity: .9; } }
+.b2 .guard { width: 30px; height: 35px; align-self: center; margin: 4px auto 0 14px; fill: #8fe0ff; stroke: #0a0930; stroke-width: 2; }
+/* a barra do boss: no topo, com o brasão do elemento e o nome embaixo */
+#bh-boss { left: 380px; top: 10px; width: 1160px; height: 210px; display: none; }
+#bh-boss.on { display: block; }
+#bh-boss .frame { position: absolute; left: 0; top: 0; width: 1160px; height: 94px; }
+#bh-boss .crest { position: absolute; left: 550px; top: -4px; width: 60px; }
+#bh-boss .track { position: absolute; left: 62px; top: 45px; width: 1036px; height: 21px; background: #0a0208; clip-path: polygon(0 50%, 20px 0, calc(100% - 20px) 0, 100% 50%, calc(100% - 20px) 100%, 20px 100%); }
+#bh-boss .fill { background: none; overflow: hidden; }
+#bh-boss .fill u { position: absolute; left: 0; top: 0; bottom: 0; width: 1400px; background: linear-gradient(180deg, rgba(255, 190, 120, .35), transparent 45%, rgba(10, 0, 8, .55)), url(images/battle/v2/t_boss.png) 0 0 / 340px; animation: b2-lava 14s linear infinite; animation-delay: inherit; }
+@keyframes b2-lava { to { transform: translateX(-340px); } }
+/* a vida acaba num brilho vermelho de corte seco */
+#bh-boss .fill::after { left: auto; right: 0; top: 0; bottom: 0; width: 36px; height: auto; background: linear-gradient(90deg, transparent, #ff1e10 80%); }
+/* vida baixa: só o que resta pisca */
+#bh-boss .low .fill::before { content: ''; z-index: 1; position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: #ff5a3a; animation: b2-pulse2 .6s ease-in-out infinite alternate; animation-delay: inherit; opacity: 0; }
+#bh-boss .who { position: absolute; left: 0; right: 0; top: 76px; height: 66px; display: flex; justify-content: center; align-items: baseline; }
+#bh-boss .who::before, #bh-boss .who::after { content: ''; width: 150px; height: 6px; align-self: center; margin: 8px 24px 0; background: url(images/battle/v2/t_gold.png) 0 0 / 200px; clip-path: polygon(0 50%, 100% 0, 100% 100%); }
+#bh-boss .who::after { clip-path: polygon(0 0, 100% 50%, 0 100%); }
+#bh-boss .name { font: italic 600 62px/66px Grenze; text-shadow: 0 3px 0 #12030a, 0 0 6px #12030a; }
+#bh-boss .lv { margin-left: 18px; font: italic 600 26px Fira; color: var(--gold); text-shadow: 0 2px 0 #12030a; }
+#bh-boss .lv b { font-size: 40px; line-height: 40px; color: var(--ivory); margin-left: 6px; }
+/* elemento e "dá para capturar": img/el_*.png e img/capture.png, provisórios */
+.b2 .ico { width: 44px; height: 44px; align-self: center; }
+.b2 .plate.foe .name { margin: 0 auto 0 10px; }
+.b2 .plate.foe .lv { margin-left: 14px; }
+
+/* o rastro do HP: fica vermelho escuro enquanto apanha e desce quando os golpes param */
+.b2 .trail { position: absolute; left: 2px; top: 2px; bottom: 2px; width: calc((100% - 4px) * var(--v)); background: #ffe9c4; transition: width .5s ease-in .45s; }
+.b2 .hp .trail { background: #6e0a14; }
+.b2 .stat.hp .fill { transition-duration: .12s; }
+.b2 .fill::after { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 28%; background: rgba(255, 255, 255, .32); }
+.b2 .hp .fill { background-image: url(images/battle/v2/t_jade.png); }
+.b2 .mp .fill { background-image: url(images/battle/v2/t_azure.png); }
+.b2 .ap .fill { background-image: url(images/battle/v2/t_crimson.png); }
+.b2 .low .fill { background-image: url(images/battle/v2/t_crimson.png); }
+.b2 .low.hp i, .b2 .low.hp b { color: #ffb35c; }
+.b2 .pair { display: flex; gap: 20px; margin-top: 5px; }
+.b2 .pair .stat { flex: 1; } .b2 .pair .stat.ap { flex: 1.22; }
+
+/* zoom e não scale: no Ultralight o texto dentro de um scale sai pequeno e espalhado. As medidas daqui já contam o zoom */
+.b2 .party .plate:not(.foe) { zoom: .84; top: 982px; }
+/* no canto direito: o herói da vez; com a barra na tela ele sobe, porque ela vai até o fim */
+#bt-stage[data-screen=attack] .party .plate { transform: translateY(calc((-172px - var(--lift, 0px)) / .84)); }
+.b2 .gained { position: absolute; right: 56px; bottom: 212px; font: italic 700 58px/60px Fira; color: #ff7a58; transform-origin: 100% 100%; text-shadow: 0 3px 0 #07061c, 0 0 4px #07061c; }
+/* quem apanha, no canto, com o contador fixo do lado */
+.b2 .party .plate.foe { top: 860px; }
+#bh-count { right: 626px; bottom: 70px; min-width: 268px; font: italic 600 50px/84px Grenze; white-space: nowrap; text-shadow: 0 3px 0 #07061c, 0 0 4px #07061c; }
+#bh-count div { display: flex; justify-content: space-between; align-items: center; height: 98px; }
+#bh-count i { font-style: italic; margin-right: 26px; }
+#bh-count span { transform-origin: 100% 60%; line-height: 0; }
+#bh-count img { height: 88px; margin-left: -4px; }
+#bh-count .total { height: 68px; }
+#bh-count .total img { height: 60px; margin-left: -3px; }
+.b2 .plan { position: absolute; left: 234px; bottom: 214px; white-space: nowrap; text-shadow: 0 2px 0 #07061c, 0 0 3px #07061c, 0 0 3px #07061c; }
+.b2 .plate.noface .plan { left: 70px; }
+.b2 .plan b { font: italic 600 46px/50px Grenze; color: var(--hot); }
+.b2 .plan i { margin-left: 16px; font: italic 600 32px Fira; }
+.b2 .plan p { display: flex; }
+
+/* ---------- a barra de ação: cresce com o gauge (--g), os blocos não mudam de tamanho */
+/* sobe pelo bottom, e não por transform: no Ultralight o transform redesenha a textura borrada e ela "troca" quando a subida acaba */
+#bt-action { left: 40px; bottom: 76px; display: none; animation: b2-climb .5s var(--out) backwards; }
+@keyframes b2-climb { from { bottom: -300px; } }
+#bt-stage[data-screen=attack] #bt-action { display: block; }
+#bt-gauge { padding-left: 62px; font: italic 600 28px/44px Fira; }
+#bt-gauge b { font-size: 42px; } #bt-gauge s { text-decoration: none; color: var(--mute); }
+#bt-bar { position: relative; height: 124px; width: calc(var(--g) + 116px); transition: width .9s var(--out); }
+#bt-bar > * { position: absolute; }
+#bt-frame { left: 0; top: 0; right: 0; height: 124px; border: solid transparent; border-width: 0 106px 0 70px; border-image: url(images/battle/v2/bar_frame.png) 0 212 0 140 fill stretch; pointer-events: none; }
+#bt-trough, #bt-flash, #bt-sweep-box { left: 24px; right: 58px; top: 24px; height: 76px; clip-path: polygon(0 50%, 34px 0, 100% 0, 100% 100%, 34px 100%); }
+#bt-trough::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: calc(100% + 512px); background: linear-gradient(180deg, rgba(30, 0, 12, .55), transparent 35%, transparent 70%, rgba(20, 0, 10, .5)), url(images/battle/v2/t_crimson.png) 0 0 / 512px; animation: b2-churn 26s linear infinite; }
+@keyframes b2-churn { to { transform: translateX(-512px); } }
+#bt-action.grow #bt-flash { animation: b2-charge .45s ease-in-out 4 alternate; }
+@keyframes b2-charge { to { opacity: .55; } }
+#bt-mult { right: 18px; top: 24px; width: 80px; text-align: center; font: italic 700 42px/76px Fira; text-shadow: 0 2px 0 #2a1204, 0 0 4px #2a1204, 0 0 4px #2a1204; }
+#bt-sweep-box { pointer-events: none; }
+#bt-sweep { position: absolute; top: 0; height: 76px; opacity: 0; background: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, .85) 50%, transparent 70%) no-repeat; }
+#bt-burst { left: 0; top: 0; width: 1920px; height: 1080px; opacity: 0; pointer-events: none; }
+
+/* o nome da Art, com o traço cobrindo os blocos dela */
+#bt-tags { position: relative; margin-left: 24px; transition: height .18s var(--out); }
+.b2 .tag { position: absolute; height: 38px; display: flex; justify-content: center; align-items: baseline; white-space: nowrap; font: italic 600 32px/32px Grenze; color: var(--k); text-shadow: 0 2px 0 #07061c, 0 0 2px #07061c, 2px 0 0 #07061c, -2px 0 0 #07061c; }
+.b2 .tag::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: var(--k); clip-path: polygon(0 100%, 6px 0, calc(100% - 6px) 0, 100% 100%); }
+.b2 .tag i { margin-left: 10px; font: italic 600 23px Fira; color: var(--ivory); }
+.b2 .k-Regular { --k: #86f2ff; --t: url(images/battle/v2/t_aqua.png); } .b2 .k-Hyper { --k: #ffa257; --t: url(images/battle/v2/t_ember.png); }
+.b2 .k-Super { --k: #ff8fdc; --t: url(images/battle/v2/t_rose.png); } .b2 .k-Miracle { --k: #ffe27a; --t: url(images/battle/v2/t_sun.png); }
+.b2 .k-poor { --k: #a9a6b8; } .b2 .k-poor i { color: #ffb08a; }
+#bt-flash { background: #ffe7b0; opacity: 0; }
+#bt-chain { left: 24px; top: 24px; }
+
+/* o bloco: ponta à esquerda, encaixe à direita; o próximo entra no encaixe */
+/* a borda (::before) e o miolo (o u, ou o ::after nas setas) são irmãos: no Ultralight, um clip-path dentro de outro some com tudo */
+.b2 .link { position: absolute; top: 0; height: 76px; width: var(--w); }
+.b2 .link span, .b2 .link svg { z-index: 1; }
+.b2 .link::before { content: ''; position: absolute; left: 0; right: 0; top: 0; bottom: 0; clip-path: polygon(0 50%, 34px 0, 100% 0, calc(100% - 34px) 50%, 100% 100%, 34px 100%); background: url(images/battle/v2/t_gold.png) var(--o, 0) 0 / 360px; }
+.b2 .link span { position: absolute; left: 12px; right: 30px; text-align: center; font: italic 600 40px/72px Grenze; text-shadow: 0 2px 0 rgba(8, 6, 36, .9), 0 0 5px rgba(8, 6, 36, .9); }
+/* A textura que corre (blocos, trilho, lava do boss) é uma peça larga que ANDA dentro do recorte, nunca um background-position animado:
+   com a textura redimensionada, o Ultralight erra a posição e o desenho inteiro pula a cada volta */
+.b2 .link u { position: absolute; left: 6px; right: 5px; top: 5px; bottom: 5px; clip-path: polygon(0 50%, 31px 0, 100% 0, calc(100% - 31px) 50%, 100% 100%, 31px 100%); }
+.b2 .link u::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 640px; animation: b2-stream 16s linear infinite;
+    background: linear-gradient(180deg, rgba(140, 160, 255, .35), transparent 40%, rgba(6, 4, 40, .5)), var(--t, url(images/battle/v2/t_lapis.png)) var(--o, 0) 0 / 420px; }
+@keyframes b2-stream { to { transform: translateX(-420px); } }
+#bt-fx .link { left: 0; top: 0; }
+.b2 .spark { position: absolute; width: 64px; height: 10px; background: linear-gradient(90deg, #fff6d0, #ffb84a); clip-path: polygon(0 50%, 70% 0, 100% 50%, 70% 100%); }
+
+/* ---------- alvo, táticas, resumo, lista de Arts */
+
+
+
+.b2 .plate.foe { transform: scale(1.1); transform-origin: 100% 100%; --w: 520px; left: -240px; top: 0; height: 150px; }
+.b2 .plate.foe .bg { height: 160px; }
+.b2 .plate.foe .body { left: 66px; right: 116px; }
+.b2 .foe .hp .fill { background-image: url(images/battle/v2/t_crimson.png); }
+.b2 .foe .hp i { color: #ff9d8a; }
+
+@keyframes b2-bob { to { transform: translateY(10px); } }
+#bt-rows { left: 0; width: 1920px; top: 270px; }
+.b2 .row { display: flex; align-items: center; justify-content: center; height: 100px; }
+.b2 .row .blade { position: relative; left: 0; top: 0; flex: none; margin: 0 -14px; transform: none; animation: none; }
+.b2 .row .name { width: 200px; font: italic 600 50px Grenze; text-shadow: 0 3px 0 #07061c; }
+.b2 .row .blade.sel::after { opacity: 1; }
+.b2 .row.cur .name { color: var(--hot); }
+.b2 .row .blade { opacity: .72; } .b2 .row.cur .blade, .b2 .row .blade.sel { opacity: 1; }
+#bt-list { left: 20px; top: 128px; width: 760px; height: 640px; padding: 46px 130px 0 64px; background: url(images/battle/v2/panel.png) 0 0 / 100% 100%; display: none; animation: b2-wipe .35s var(--out); transition: height .18s var(--out); }
+#bt-list.on { display: block; }
+@keyframes b2-wipe { from { clip-path: polygon(0 0, 0 0, 0 100%, 0 100%); } to { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); } }
+.b2 .art { height: 104px; }
+.b2 .art div { display: flex; justify-content: space-between; align-items: baseline; }
+.b2 .art em { font: italic 600 38px/46px Grenze; }
+.b2 .art b { font: italic 600 30px Fira; color: var(--gold); }
+.b2 .art em { color: var(--k, var(--ivory)); }
+.b2 .art.short em, .b2 .art.short b { opacity: .55; }
+.b2 .art.short b { color: #ffb08a; opacity: 1; }
+.b2 .art p .link::after, .b2 .plan p .link::after { background: linear-gradient(180deg, rgba(10, 8, 40, .2), rgba(6, 4, 40, .65)), url(images/battle/v2/t_lapis.png) var(--o, 0) 0 / 420px; }
+.b2 .art p .link.done::after { background: linear-gradient(180deg, rgba(255, 255, 255, .3), transparent 45%), var(--t) var(--o, 0) 0 / 200px; }
+.b2 .art p .done svg { fill: #fff; stroke: #0a0830; stroke-width: 2; paint-order: stroke; }
+.b2 .none { font: italic 600 34px Grenze; color: var(--mute); }
+.b2 .foot { position: absolute; left: 64px; bottom: 34px; font: 500 24px Fira; color: var(--mute); }
+.b2 .art p { display: flex; margin-top: 4px; }
+.b2 .art p .link, .b2 .plan p .link { position: relative; width: 62px; height: 34px; margin-right: -9px; }
+.b2 .art p .link::before, .b2 .plan p .link::before { background-size: 200px;
+    clip-path: polygon(0 50%, 14px 0, 100% 0, calc(100% - 14px) 50%, 100% 100%, 14px 100%); }
+.b2 .art p .link::after, .b2 .plan p .link::after { content: ''; position: absolute; left: 3px; right: 2px; top: 2px; bottom: 2px; clip-path: polygon(0 50%, 13px 0, 100% 0, calc(100% - 13px) 50%, 100% 100%, 13px 100%); }
+.b2 .art p svg, .b2 .plan p svg { position: absolute; left: 21px; top: 8px; width: 18px; height: 18px; fill: var(--ivory); }
+
+.b2 .plan p .link { width: 49px; margin-right: -9px; } .b2 .plan p svg { left: 15px; }
+
+/* ---------- abertura: os nomes dos inimigos */
+#bh-intro > div { position: absolute; }
+#bh-intro .group { top: 250px; height: 118px; padding: 0 84px 10px 56px; display: flex; align-items: center; white-space: nowrap; transform: translateX(-50%); background: url(images/battle/v2/plate.png) center / 100% 118%; animation: b2-slash .5s var(--out) backwards; }
+@keyframes b2-slash { from { transform: translateX(calc(-50% - 150px)); opacity: 0; } }
+#bh-intro .ico { width: 62px; height: 62px; }
+#bh-intro .name { margin-left: 14px; font: italic 600 66px/100px Grenze; text-shadow: 0 3px 0 #0a0930; }
+#bh-intro .lv { margin-left: 18px; font: italic 600 28px Fira; color: var(--gold); } #bh-intro .lv b { margin-left: 5px; font-size: 44px; color: var(--ivory); }
+#bh-intro .group .n { margin-left: 22px; font: italic 700 50px Fira; color: var(--hot); }
+/* a frase da formação: vermelha quando é ruim para o grupo */
+#bh-intro .line { left: 260px; width: 1400px; top: 84px; height: 96px; animation: b2-unroll .5s var(--out) backwards; }
+#bh-intro .line::before, #bh-intro .line::after { content: ''; position: absolute; left: 0; right: 0; top: 0; bottom: 0; background: url(images/battle/v2/t_gold.png) 0 0 / 420px; clip-path: polygon(0 50%, 44px 0, calc(100% - 44px) 0, 100% 50%, calc(100% - 44px) 100%, 44px 100%); }
+#bh-intro .line::after { left: 8px; right: 8px; top: 4px; bottom: 4px; background: linear-gradient(180deg, rgba(255, 255, 255, .14), transparent 45%, rgba(6, 4, 30, .5)), url(images/battle/v2/t_lapis.png) 0 0 / 512px; clip-path: polygon(0 50%, 41px 0, calc(100% - 41px) 0, 100% 50%, calc(100% - 41px) 100%, 41px 100%); }
+#bh-intro .line.bad::after { background-image: linear-gradient(180deg, rgba(255, 255, 255, .14), transparent 45%, rgba(30, 0, 10, .5)), url(images/battle/v2/t_crimson.png); }
+#bh-intro .line span { position: absolute; z-index: 1; left: 0; right: 0; text-align: center; font: italic 600 58px/92px Grenze; text-shadow: 0 3px 0 rgba(8, 4, 24, .9), 0 0 6px rgba(8, 4, 24, .8); }
+@keyframes b2-unroll { from { transform: scaleX(.1); opacity: 0; } }
+/* boss: tarjas de cinema e o nome enorme */
+/* passam do palco para os lados e, na sombra, para cima e para baixo: cobrem a janela de qualquer formato */
+#bh-intro .lid { left: -1920px; right: -1920px; bottom: 0; height: 110px; background: #04030c; box-shadow: 0 110px 0 #04030c, 0 220px 0 #04030c; animation: b2-lid .7s var(--out) backwards; }
+#bh-intro .lid.top { top: 0; bottom: auto; box-shadow: 0 -110px 0 #04030c, 0 -220px 0 #04030c; animation-name: b2-lidtop; }
+@keyframes b2-lid { from { transform: translateY(var(--far)); } } @keyframes b2-lidtop { from { transform: translateY(calc(-1 * var(--far))); } }
+#bh-intro .title { left: 0; right: 0; top: 610px; height: 330px; text-align: center; animation: b2-fade .6s .1s backwards; }
+@keyframes b2-fade { from { opacity: 0; } }
+#bh-intro .band { left: -1920px; right: -1920px; top: 610px; height: 330px; background: linear-gradient(180deg, transparent, rgba(10, 2, 12, .82) 32%, rgba(10, 2, 12, .82) 78%, transparent); animation: b2-fade .6s .1s backwards; }
+#bh-intro .title img { position: absolute; left: 900px; top: -58px; width: 120px; }
+#bh-intro .title .big { padding-top: 54px; font: italic 600 200px/200px Grenze; text-shadow: 0 6px 0 #12030a, 0 0 14px #12030a; animation: b2-loom 3.2s cubic-bezier(.1, .8, .2, 1) .1s backwards; }
+@keyframes b2-loom { from { transform: scale(1.35); opacity: 0; } 25% { opacity: 1; } }
+#bh-intro .title::before, #bh-intro .title::after { content: ''; position: absolute; top: 281px; left: 400px; width: 460px; height: 6px; background: url(images/battle/v2/t_gold.png) 0 0 / 300px; clip-path: polygon(0 50%, 100% 0, 100% 100%); transform-origin: 100% 50%; animation: b2-unroll .9s var(--out) .5s backwards; }
+#bh-intro .title::after { left: 1060px; clip-path: polygon(0 0, 100% 50%, 0 100%); transform-origin: 0 50%; }
+#bh-intro .title .lv { position: absolute; left: 0; right: 0; top: 256px; margin: 0; text-align: center; }
+
+/* ---------- resultados da vitória */
+.b2 .col { position: absolute; top: 0; width: 640px; height: 1080px; overflow: hidden; }
+.b2 .col .shade { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: linear-gradient(0deg, rgba(6, 5, 28, .92) 0, rgba(6, 5, 28, .5) 420px, transparent 700px); }
+.b2 .col::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 8px; background: url(images/battle/v2/t_gold.png) 0 0 / 300px; transform: scaleX(0); transition: transform .35s var(--out); }
+.b2 .col.now::after { transform: none; }
+.b2 .rule { position: absolute; top: 0; width: 6px; height: 1080px; background: linear-gradient(90deg, rgba(255, 255, 255, .35), transparent 40%, rgba(0, 0, 0, .5)), url(images/battle/v2/t_gold.png) 0 0 / 260px; animation: b2-fall .8s var(--out) .15s backwards; }
+@keyframes b2-fall { from { transform: scaleY(0); } }
+.b2 .plate.rs { --w: 500px; left: 78px; top: 622px; height: 320px; }
+.b2 .plate.rs .bg { height: 334px; }
+.b2 .plate.rs .body { left: 52px; right: 52px; }
+/* o level up: a placa de ouro sobe por trás dos números */
+.b2 .flood { position: absolute; left: 0; bottom: -14px; width: 500px; height: 100%; overflow: hidden; opacity: 0; }
+.b2 .plate.rs .bronze { opacity: 0; }
+.b2 .up .plate.rs .bronze { opacity: 1; transition: opacity .01s .47s; }   /* troca escondida atrás do ouro */
+.b2 .up .xp .sub, .b2 .up .stat s { color: #ead3a0; }
+.b2 .flood img { position: absolute; left: 0; bottom: 0; width: 500px; height: 334px; }
+.b2 .rs .stat.mp { margin-top: 6px; }
+.b2 .up .lv b { color: #ffe27a; font-size: 54px; line-height: 40px; }
+.b2 .xp { position: absolute; left: 40px; right: 58px; top: 184px; text-shadow: 0 2px 0 #0a0930; }
+.b2 .xp .n { display: flex; justify-content: space-between; align-items: baseline; }
+.b2 .xp i { font: italic 600 26px Fira; color: var(--gold); }
+.b2 .xp .n b { font: italic 700 50px/48px Fira; color: #ffe27a; }
+.b2 .xp .track { height: 16px; }
+.b2 .xp .fill { transition: none; background-image: linear-gradient(rgba(255, 214, 96, .35), rgba(255, 170, 40, .25)), url(images/battle/v2/t_gold.png); }
+.b2 .xp .sub { display: flex; justify-content: space-between; margin-top: 6px; font: italic 600 25px/36px Fira; color: var(--mute); }
+.b2 .xp .sub b { margin-left: 10px; font-size: 32px; font-weight: 700; color: var(--ivory); }
+.b2 .lvup { position: absolute; left: 0; right: 0; top: -104px; text-align: center; opacity: 0; font: italic 700 92px/96px Grenze; color: #ffe27a; text-shadow: 0 4px 0 #5a1a04, 0 0 8px #3a1004, 0 0 8px #3a1004; }
+.b2 .lvup b { font: italic 700 88px/96px Fira; color: var(--ivory); }
+.b2 .up .lvup { opacity: 1; }
+.b2 .gold { position: absolute; left: 610px; bottom: 22px; width: 700px; height: 92px; padding: 0 92px 0 70px; display: flex; justify-content: space-between; align-items: center; background: url(images/battle/v2/plate.png) center / 100% 118%; text-shadow: 0 2px 0 #0a0930; animation: b2-rise .6s var(--out) .6s backwards; }
+.b2 .gold i { font: italic 600 38px Grenze; color: var(--gold); } .b2 .gold b, .b2 .gold em { margin-left: 22px; font: italic 700 50px Fira; } .b2 .gold em { color: #ffe27a; }
+
+/* ---------- recado e atalhos */
+#bt-refusal { left: 0; width: 1920px; top: 640px; text-align: center; font: italic 600 40px Grenze; color: #ffc3a0; text-shadow: 0 3px 0 #1a0410; line-height: 64px; background: linear-gradient(90deg, transparent, rgba(20, 5, 34, .85) 28%, rgba(20, 5, 34, .85) 72%, transparent); opacity: 0; transition: opacity .2s; }
+#bt-stage[data-side] #bt-refusal { left: 925px; width: 920px; top: 110px; }
+#bt-refusal.on { opacity: 1; }
+#bt-hints { left: 64px; bottom: 26px; font: 500 25px/34px Fira; color: var(--mute); }
+#bt-hints span { margin-right: 34px; }
+.b2 kbd { font: 500 23px/30px Fira; display: inline-block; min-width: 34px; padding: 0 10px; margin-right: 6px; text-align: center; color: var(--ivory); background: url(images/battle/v2/t_ink.png) 0 0 / 200px; box-shadow: inset 0 0 0 2px #8d6a35; }
+
+/* ---------- só do jogo */
+.b2 .plate.down { opacity: .45; }
+.b2 .noart { visibility: hidden; }
+
+/* os alvos: uma placa por inimigo vivo, a escolhida acesa com a ponta em cima */
+#bt-targets { left: 120px; width: 1680px; top: 300px; display: flex; flex-wrap: wrap; justify-content: center; }
+.b2 .pick { position: relative; min-width: 380px; height: 116px; margin: 0 6px 44px; padding: 0 84px 10px 64px; font: italic 600 48px/104px Grenze; text-align: center; white-space: nowrap; text-shadow: 0 3px 0 #0a0930; cursor: pointer;
+    background: url(images/battle/v2/plate.png) center / 100% 118%; opacity: .7; }
+.b2 .pick.sel { opacity: 1; color: var(--hot); }
+.b2 .pick.sel::before { content: ''; position: absolute; left: 50%; top: -46px; margin-left: -17px; width: 34px; height: 44px; background: url(images/battle/v2/t_gold.png) 0 0 / 130px; clip-path: polygon(0 0, 50% 22%, 100% 0, 50% 100%); animation: b2-bob 1.1s ease-in-out infinite alternate; }
+
+#bt-auto { right: 64px; top: 52px; font: italic 600 38px Grenze; color: var(--hot); }
+#bt-auto span { cursor: pointer; margin-left: 24px; font: 500 25px Fira; color: var(--ivory); }

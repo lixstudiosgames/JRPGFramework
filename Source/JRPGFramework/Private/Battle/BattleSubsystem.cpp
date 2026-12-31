@@ -1024,6 +1024,9 @@ void UBattleSubsystem::PayRewards()
 		}
 	}
 	const int32 PerHero = Party ? Party->AwardBattleXPToParticipants(RawEXP, Participants) : 0;
+	// O total que a tela mostra: a mesma conta do UPartySubsystem::DistributeBattleXP, antes da divisão
+	const int32 PoolEXP = UJRPGBattleRules::VictoryEXPPool(RawEXP, Ruleset);
+	VictoryResults.EXP = PerHero > 0 ? (Core ? Core->ScaleXPReward(PoolEXP) : PoolEXP) : 0;
 	// E depois: o level, o EXP, o HP / MP (o level-up sobe o máximo) e o EXP de cada level cruzado, mais o do próximo
 	for (FJRPGVictoryHeroResult& Hero : VictoryResults.Heroes)
 	{
@@ -1041,6 +1044,7 @@ void UBattleSubsystem::PayRewards()
 		Hero.MaxMPAfter = Party->GetMaxMP(Hero.Key);
 		if (Core)
 		{
+			Hero.EXPLevelStart = Core->GetXPForLevelForSlot(Hero.LevelBefore, Member.XPCurveSlot);
 			const int32 Top = FMath::Min(Hero.LevelAfter + 1, Core->GetMaxLevel());
 			for (int32 Level = Hero.LevelBefore + 1; Level <= Top; ++Level)
 			{

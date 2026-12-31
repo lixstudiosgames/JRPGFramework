@@ -1292,9 +1292,9 @@ bool UJRPGBattleSceneSubsystem::StartVictoryResults(AJRPGBattleArena& Current)
 				Name = Row->DisplayName.ToString();
 			}
 		}
-		Cards += FString::Printf(TEXT("%s{name:%s,lvBefore:%d,lvAfter:%d,expBefore:%d,gained:%d,thresholds:%s,hp:%d,maxHpBefore:%d,maxHpAfter:%d,mp:%d,maxMpBefore:%d,maxMpAfter:%d}"),
+		Cards += FString::Printf(TEXT("%s{name:%s,lvBefore:%d,lvAfter:%d,expBefore:%d,expFrom:%d,gained:%d,thresholds:%s,hp:%d,maxHpBefore:%d,maxHpAfter:%d,mp:%d,maxMpBefore:%d,maxMpAfter:%d}"),
 			Cards.IsEmpty() ? TEXT("") : TEXT(","), *JRPGWebUI::ToJSStringLiteral(Name), Hero->LevelBefore, Hero->LevelAfter, Hero->EXPBefore,
-			Hero->EXPGained, *IntArray(Hero->LevelThresholds), Hero->HP, Hero->MaxHPBefore, Hero->MaxHPAfter, Hero->MP, Hero->MaxMPBefore,
+			Hero->EXPLevelStart, Hero->EXPGained, *IntArray(Hero->LevelThresholds), Hero->HP, Hero->MaxHPBefore, Hero->MaxHPAfter, Hero->MP, Hero->MaxMPBefore,
 			Hero->MaxMPAfter);
 	}
 	if (Cards.IsEmpty())
@@ -1310,8 +1310,8 @@ bool UJRPGBattleSceneSubsystem::StartVictoryResults(AJRPGBattleArena& Current)
 	{
 		return JRPGWebUI::ToJSStringLiteral(Sound.IsNull() ? FString() : Sound.ToSoftObjectPath().ToString());
 	};
-	WebUI->CallBattleHUD(FString::Printf(TEXT("results({split:%s,gold:%d,sounds:{tick:%s,levelUp:%s},cards:[%s]})"),
-		bSplit ? TEXT("true") : TEXT("false"), Results.Gold, *SoundPath(Current.VictoryResultsTickSound),
+	WebUI->CallBattleHUD(FString::Printf(TEXT("results({split:%s,gold:%d,exp:%d,sounds:{tick:%s,levelUp:%s},cards:[%s]})"),
+		bSplit ? TEXT("true") : TEXT("false"), Results.Gold, Results.EXP, *SoundPath(Current.VictoryResultsTickSound),
 		*SoundPath(Current.VictoryResultsLevelUpSound), *Cards));
 	bVictoryResultsUp = true;
 	// A segurança: sem resposta da tela (o shell não carregou), a luta sai do mesmo jeito
@@ -1483,7 +1483,7 @@ void UJRPGBattleSceneSubsystem::UpdateCameraGhost(const UBattleSubsystem* Battle
 		bForceTarget = Acting->GetPlayingStep(PlayingStep, PlayingSeconds, PlayingLength)
 			&& PlayingStep.Kind == EJRPGActionStepKind::SpecialStarter;
 	}
-	// O trace da vista (nosso): da câmera a pontos de quem a tomada tem de mostrar; um corpo com physics asset que cruza uma dessas
+	// O trace da vista (nosso): da câmera a pontos de quem a tomada tem de mostrar; um corpo que cruza uma dessas
 	// linhas vira fantasma, o que quer que o centro dele diga (a asa de um monstro grande tapa o herói longe do centro)
 	TArray<FVector> ViewPoints;
 	TArray<const AJRPGBattlePawn*, TInlineAllocator<4>> Subjects;
@@ -1544,7 +1544,7 @@ void UJRPGBattleSceneSubsystem::UpdateCameraGhost(const UBattleSubsystem* Battle
 				const FVector Closest = Eye + Line * FMath::Clamp(T, 0.0f, 1.0f);
 				bGhost = FVector::Dist(Origin, Eye) < BodyRadius || (T > 0.0f && T < 0.98f && FVector::Dist(Origin, Closest) < BodyRadius);
 			}
-			if (!bGhost && Pawn->HasViewBodies() && !Subjects.Contains(Pawn))
+			if (!bGhost && !Subjects.Contains(Pawn))
 			{
 				for (const FVector& ViewPoint : ViewPoints)
 				{
@@ -1801,9 +1801,9 @@ void UJRPGBattleSceneSubsystem::EnterBattleScene()
 	{
 		FinishIntro();
 	}
-	else
+	else if (!bWaitReveal)
 	{
-		SetIntroStage(IntroStage);   // o aviso da varredura, depois do OnSceneAssembled
+		SetIntroStage(IntroStage);   // o aviso da varredura, depois do OnSceneAssembled (pela transição, sai no RestartIntroClock)
 	}
 }
 
@@ -1852,6 +1852,7 @@ void UJRPGBattleSceneSubsystem::RestartIntroClock()
 		return;
 	}
 	IntroStartTime = World->GetTimeSeconds();
+	SetIntroStage(EJRPGBattleIntroStage::Sweep);
 	const float Seconds = static_cast<float>(FMath::Max(Current->IntroDriftFrames + Current->IntroCloseInFrames, 0)) / 60.0f;
 	if (Seconds > 0.0f)
 	{

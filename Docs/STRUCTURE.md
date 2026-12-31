@@ -293,7 +293,7 @@ JRPGFramework/
 │   │   │   │   │                                   05_shell, 10_menu, 20_popup, 30_dialogue,
 │   │   │   │   │                                   40_options, 50_saveload, 60_shop, 70_mainmenu,
 │   │   │   │   │                                   80_party, 85_items, 90_devmenu,
-│   │   │   │   │                                   95_battle_dpad (the d-pad, replaceable), 96_battle
+│   │   │   │   │                                   96_battle, 97_battle_hud (backup_battle_v1/ = the old one)
 │   │   │   │   ├── sections/ ✅                 ← 10_menu, 20_popup, 30_dialogue, 40_options,
 │   │   │   │   │                                   50_saveload, 60_shop, 70_mainmenu, 80_party,
 │   │   │   │   │                                   85_items, 90_devmenu, 95_battle
@@ -301,8 +301,8 @@ JRPGFramework/
 │   │   │   │                                       05_ui_state (state machine + InputMode),
 │   │   │   │                                       10_menu, 20_popup, 30_dialogue, 40_options,
 │   │   │   │                                       50_saveload, 60_shop, 70_mainmenu, 80_party,
-│   │   │   │                                       85_items, 90_devmenu, 95_battle_dpad (the d-pad
-│   │   │   │                                       widget), 96_battle (the battle command menu), 99_boot
+│   │   │   │                                       85_items, 90_devmenu, 95_battle_kit, 95_battle_arts,
+│   │   │   │                                       96_battle (the battle command menu), 97_battle_hud, 99_boot
 │   │   │   ├── fonts/ ✅                        ← local Cinzel + MedievalSharp (download_fonts.py)
 │   │   │   ├── images/ ✅                       ← 1.webp…15.webp (save slot art) +
 │   │   │   │                                       vahn/noa/gala.png (portraits)

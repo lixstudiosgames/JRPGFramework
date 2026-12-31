@@ -27,6 +27,48 @@ namespace
 		const FCharacterData* Row = Characters ? Characters->FindRow<FCharacterData>(Key, TEXT("BattleUI"), false) : nullptr;
 		return Row && !Row->DisplayName.IsEmpty() ? Row->DisplayName.ToString() : Key.ToString();
 	}
+
+	/** O nome de cada inimigo, por slot, com o sufixo A / B ("Frog A"); vale a luta toda, então conta os vivos e os caídos. */
+	TMap<int32, FString> EnemyLabels(const TArray<FJRPGCombatant>& Combatants)
+	{
+		TArray<int32> Slots;
+		TArray<FName> Keys;
+		TArray<FString> Names;
+		for (const FJRPGCombatant& C : Combatants)
+		{
+			if (C.Side == EJRPGBattleSide::Enemy)
+			{
+				FJRPGEnemyData Row;
+				const bool bFound = UJRPGEncounterLibrary::GetEnemyData(C.Key, Row);
+				Slots.Add(C.SlotIndex);
+				Keys.Add(C.Key);
+				Names.Add(bFound && !Row.DisplayName.IsEmpty() ? Row.DisplayName.ToString() : C.Key.ToString());
+			}
+		}
+		const TArray<FString> Labels = JRPGBattleMenu::MakeEnemyLabels(Keys, Names);
+		TMap<int32, FString> Out;
+		for (int32 i = 0; i < Slots.Num(); ++i)
+		{
+			Out.Add(Slots[i], Labels[i]);
+		}
+		return Out;
+	}
+
+	/** O que a tela mostra de um inimigo além do HP: "el:'fire',lv:2,boss:false,capture:true". */
+	FString EnemyTraitsJS(FName Key)
+	{
+		FJRPGEnemyData Row;
+		UJRPGEncounterLibrary::GetEnemyData(Key, Row);
+		// O level do monstro é o fim da key ("gimard_lv2"); sem ele, 1
+		FString Base;
+		FString Level;
+		const bool bHasLevel = Key.ToString().Split(TEXT("_lv"), &Base, &Level, ESearchCase::IgnoreCase, ESearchDir::FromEnd) && Level.IsNumeric();
+		// Evil não tem ícone (e nenhuma row usa)
+		const bool bIcon = Row.Element != EJRPGElement::None && Row.Element != EJRPGElement::Evil;
+		const FString Element = bIcon ? StaticEnum<EJRPGElement>()->GetNameStringByValue(static_cast<int64>(Row.Element)).ToLower() : FString();
+		return FString::Printf(TEXT("el:%s,lv:%d,boss:%s,capture:%s"), *JRPGWebUI::ToJSStringLiteral(Element), bHasLevel ? FCString::Atoi(*Level) : 1,
+			Row.bIsBoss ? TEXT("true") : TEXT("false"), !Row.CaptureSeru.IsNone() && Row.CatchRate > 0 ? TEXT("true") : TEXT("false"));
+	}
 }
 
 bool UJRPGBattleUISubsystem::DoesSupportWorldType(const EWorldType::Type WorldType) const
@@ -175,8 +217,20 @@ void UJRPGBattleUISubsystem::HandleBattleEvent(const FJRPGBattleEvent& Event)
 	auto ShowHeroHP = [this, WebUI, Target](int32 From)
 	{
 		bCombatHUDUp = true;
-		WebUI->CallBattleHUD(FString::Printf(TEXT("hp({slot:%d,name:%s,hp:%d,maxhp:%d,from:%d})"), Target->SlotIndex,
-			*JRPGWebUI::ToJSStringLiteral(HeroDisplayName(Target->Key)), Target->HP, Target->MaxHP, From));
+		if (VictimSlot != Target->SlotIndex)
+		{
+			VictimSlot = Target->SlotIndex;
+			VictimStartAP = Target->AP;
+		}
+		WebUI->CallBattleHUD(FString::Printf(TEXT("hp({slot:%d,name:%s,hp:%d,maxhp:%d,from:%d,mp:%d,maxmp:%d,ap:%d,maxap:%d,gained:%d})"),
+			Target->SlotIndex, *JRPGWebUI::ToJSStringLiteral(HeroDisplayName(Target->Key)), Target->HP, Target->MaxHP, From, Target->MP,
+			Target->MaxMP, Target->AP, FMath::Max(Target->MaxAP, 1), FMath::Max(Target->AP - VictimStartAP, 0)));
+	};
+	auto ShowFoe = [this, WebUI, &Combatants](const FJRPGCombatant& Foe)
+	{
+		bCombatHUDUp = true;
+		WebUI->CallBattleHUD(FString::Printf(TEXT("foe({slot:%d,name:%s,hp:%d,maxhp:%d,%s})"), Foe.SlotIndex,
+			*JRPGWebUI::ToJSStringLiteral(EnemyLabels(Combatants).FindRef(Foe.SlotIndex)), Foe.HP, Foe.MaxHP, *EnemyTraitsJS(Foe.Key)));
 	};
 
 	switch (Event.Type)
@@ -192,6 +246,20 @@ void UJRPGBattleUISubsystem::HandleBattleEvent(const FJRPGBattleEvent& Event)
 		ActionDamage = 0;
 		ActionSlot = Event.SlotIndex;
 		ActionLearnedArts.Reset();
+		VictimSlot = INDEX_NONE;
+		// A barra do boss fica a execução inteira, também na vez dele e na dos outros
+		for (const FJRPGCombatant& C : Combatants)
+		{
+			FJRPGEnemyData Row;
+			if (C.Side == EJRPGBattleSide::Enemy && C.bAlive && UJRPGEncounterLibrary::GetEnemyData(C.Key, Row) && Row.bIsBoss)
+			{
+				ShowFoe(C);
+			}
+		}
+		if (bTargetIsEnemy && Combatants.IsValidIndex(Event.SlotIndex) && Combatants[Event.SlotIndex].Side == EJRPGBattleSide::Party)
+		{
+			ShowFoe(*Target);
+		}
 		// O HP de quem vai apanhar já entra na tela antes do primeiro golpe
 		if (Target && !bTargetIsEnemy && Combatants.IsValidIndex(Event.SlotIndex) && Combatants[Event.SlotIndex].Side == EJRPGBattleSide::Enemy)
 		{
@@ -221,6 +289,17 @@ void UJRPGBattleUISubsystem::HandleBattleEvent(const FJRPGBattleEvent& Event)
 		if (!bTargetIsEnemy)
 		{
 			ShowHeroHP(FMath::Min(Target->HP + Event.Value, Target->MaxHP));
+		}
+		else
+		{
+			ShowFoe(*Target);
+		}
+		break;
+	case EJRPGBattleEventType::APChanged:
+		// O AP de quem apanha sobe logo depois do golpe (o de quem age é o das Arts dele: não abre o card)
+		if (Target && Event.TargetSlot == VictimSlot && Event.TargetSlot != ActionSlot)
+		{
+			ShowHeroHP(Target->HP);
 		}
 		break;
 	case EJRPGBattleEventType::ActionEnd:
@@ -402,6 +481,23 @@ void UJRPGBattleUISubsystem::HandleIntroStage(EJRPGBattleIntroStage Stage)
 {
 	switch (Stage)
 	{
+	case EJRPGBattleIntroStage::Sweep:
+		{
+			// As tarjas de um chefe entram junto com a câmera; o nome dele vem depois da varredura (Names)
+			const UBattleSubsystem* Battle = GetBattle();
+			UWebUISubsystem* WebUI = GetWebUI();
+			const bool bBoss = Battle && Battle->IsInBattle() && Battle->GetCombatants().ContainsByPredicate([](const FJRPGCombatant& C)
+			{
+				FJRPGEnemyData Row;
+				return C.Side == EJRPGBattleSide::Enemy && UJRPGEncounterLibrary::GetEnemyData(C.Key, Row) && Row.bIsBoss;
+			});
+			if (bUIEnabled && WebUI && bBoss)
+			{
+				WebUI->CallBattleHUD(TEXT("introBars()"));
+				bIntroBannerUp = true;
+			}
+			break;
+		}
 	case EJRPGBattleIntroStage::Names:
 		ShowIntroBanner();
 		break;
@@ -497,8 +593,8 @@ void UJRPGBattleUISubsystem::ShowIntroBanner()
 	{
 		const FString Label = Group.Count > 1 ? FString::Printf(TEXT("%s * %d"), *Group.Name, Group.Count) : Group.Name;
 		const double X = Group.Placed > 0 ? ScreenX(Group.Sum / Group.Placed) : 0.5;
-		GroupsJS += FString::Printf(TEXT("%s{name:%s,x:%s}"), GroupsJS.IsEmpty() ? TEXT("") : TEXT(","), *JRPGWebUI::ToJSStringLiteral(Label),
-			*FString::SanitizeFloat(X));
+		GroupsJS += FString::Printf(TEXT("%s{name:%s,x:%s,%s}"), GroupsJS.IsEmpty() ? TEXT("") : TEXT(","), *JRPGWebUI::ToJSStringLiteral(Label),
+			*FString::SanitizeFloat(X), *EnemyTraitsJS(Group.Key));
 	}
 
 	// A linha de formação (as strings do PROT 0898 em 0x801F4CD8 / 0x801F4CF8 / 0x801F4D10)
@@ -679,19 +775,17 @@ FJRPGBattleMenuContext UJRPGBattleUISubsystem::BuildContext(const UBattleSubsyst
 	Ctx.bCanEscape = !State.bScriptedFight;
 
 	const UDataTable* Characters = UCoreSubsystem::ResolveDataTable(TEXT("DT_Characters"));
-	TArray<FName> EnemyKeys;
-	TArray<FString> EnemyNames;
-	TArray<const FJRPGCombatant*> EnemyCombatants;
+	const TMap<int32, FString> Labels = EnemyLabels(Battle.GetCombatants());
 
 	for (const FJRPGCombatant& C : Battle.GetCombatants())
 	{
 		if (C.Side == EJRPGBattleSide::Enemy)
 		{
-			FJRPGEnemyData Row;
-			const bool bFound = UJRPGEncounterLibrary::GetEnemyData(C.Key, Row);
-			EnemyKeys.Add(C.Key);
-			EnemyNames.Add(bFound && !Row.DisplayName.IsEmpty() ? Row.DisplayName.ToString() : C.Key.ToString());
-			EnemyCombatants.Add(&C);
+			FJRPGBattleMenuEnemy& Enemy = Ctx.Enemies.AddDefaulted_GetRef();
+			Enemy.Slot = C.SlotIndex;
+			Enemy.Key = C.Key;
+			Enemy.Name = Labels.FindRef(C.SlotIndex);
+			Enemy.bAlive = C.bAlive;
 			continue;
 		}
 
@@ -707,6 +801,7 @@ FJRPGBattleMenuContext UJRPGBattleUISubsystem::BuildContext(const UBattleSubsyst
 		Hero.AP = C.AP;
 		Hero.MaxAP = FMath::Max(C.MaxAP, 1);
 		Hero.Gauge = C.CommandGauge;
+		Hero.bSpiritGauge = C.MaxCommandGauge > 0 && C.CommandGauge > C.MaxCommandGauge;
 		Hero.ButtonCost = C.ButtonCost;
 		Hero.bLeftHanded = C.bLeftHanded;
 		Hero.bHasWeapon = C.bHasWeapon;
@@ -726,19 +821,29 @@ FJRPGBattleMenuContext UJRPGBattleUISubsystem::BuildContext(const UBattleSubsyst
 		}
 
 		// As Artes Regulares que ele conhece: o que a tática Aggressive pode escolher (as Hyper / Super gastam AP)
-		for (const FName& ArtKey : C.KnownArts)
+		TArray<FName> ArtKeys = C.KnownArts;
+		for (const FName& ArtKey : UJRPGArtSequenceLibrary::HeroArts(C.Key, false))
+		{
+			ArtKeys.AddUnique(ArtKey);
+		}
+		for (const FName& ArtKey : ArtKeys)
 		{
 			const FJRPGArtData* Art = UArtsSubsystem::FindHeroArt(C.Key, ArtKey);
-			if (Art && Art->Kind == EJRPGArtKind::Regular && !Art->Command.IsEmpty())
+			const bool bKnown = C.KnownArts.Contains(ArtKey);
+			if (Art && bKnown && Art->Kind == EJRPGArtKind::Regular && !Art->Command.IsEmpty())
 			{
 				Hero.KnownArtCommands.Add(Art->Command);
 			}
-			// A lista de consulta (o painel do Triângulo): toda Art que se digita (as Parts não)
-			if (Art && Art->Kind != EJRPGArtKind::Part && !Art->Command.IsEmpty())
+			// A lista de consulta (o painel do Triângulo): toda Art que se digita (as Parts não). As Regulares que ele ainda pode
+			// aprender digitando vão marcadas, para a barra mostrar "???" quando saírem
+			const bool bLearnable = Art && Art->Kind == EJRPGArtKind::Regular && C.LearnOnUseChance > 0
+				&& UJRPGArtsRules::EffectiveUnlock(*Art) == EJRPGArtUnlock::OnUse;
+			if (Art && (bKnown || bLearnable) && Art->Kind != EJRPGArtKind::Part && !Art->Command.IsEmpty())
 			{
 				FJRPGBattleMenuArt& Entry = Hero.ArtList.AddDefaulted_GetRef();
 				Entry.Name = Art->DisplayName.IsEmpty() ? ArtKey.ToString() : Art->DisplayName.ToString();
 				Entry.Kind = Art->Kind;
+				Entry.bKnown = bKnown;
 				Entry.bCost = Art->Kind != EJRPGArtKind::Regular;
 				Entry.AP = Entry.bCost ? Art->APCost : Art->APGain;
 				Entry.Buttons = Art->Command;
@@ -770,18 +875,6 @@ FJRPGBattleMenuContext UJRPGBattleUISubsystem::BuildContext(const UBattleSubsyst
 			return A.Name < B.Name;
 		});
 		Ctx.Heroes.Add(Hero);
-	}
-
-	// Os inimigos com o sufixo A / B ("Frog A"); o nome vale a luta toda, então conta os vivos e os caídos
-	const TArray<FString> Labels = JRPGBattleMenu::MakeEnemyLabels(EnemyKeys, EnemyNames);
-	for (int32 i = 0; i < EnemyCombatants.Num(); ++i)
-	{
-		FJRPGBattleMenuEnemy Enemy;
-		Enemy.Slot = EnemyCombatants[i]->SlotIndex;
-		Enemy.Key = EnemyCombatants[i]->Key;
-		Enemy.Name = Labels[i];
-		Enemy.bAlive = EnemyCombatants[i]->bAlive;
-		Ctx.Enemies.Add(Enemy);
 	}
 	return Ctx;
 }

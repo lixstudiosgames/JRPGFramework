@@ -643,11 +643,11 @@ public:
 	 */
 	void SetCameraGhost(float Opacity, UMaterialInterface* GhostMaterial = nullptr);
 
-	/** Se o corpo (os corpos do physics asset, que seguem a animação) cruza a linha Eye -> Point. Falso sem physics asset. */
+	/**
+	 * Se o corpo cruza a linha Eye -> Point: os corpos do physics asset, que seguem a animação, ou, sem physics asset (os heróis), a
+	 * caixa das peças na pose de agora.
+	 */
 	bool BlocksView(const FVector& Eye, const FVector& Point) const;
-
-	/** Se o corpo tem os corpos de consulta do BlocksView (o mesh tem physics asset). */
-	bool HasViewBodies() const { return bHasViewBodies; }
 
 	/** Os pontos do corpo que a câmera tem de ver (o meio, a cabeça, perto dos pés, os dois lados vistos de Eye). */
 	void GetViewPoints(const FVector& Eye, TArray<FVector>& OutPoints) const;

@@ -1,9 +1,8 @@
-// 96_battle.js — MENU DE COMANDOS DA LUTA (placeholder)
+// 96_battle.js — MENU DE COMANDOS DA LUTA (v2)
 //
 // Só DESENHA e REPASSA. Quem decide cada passo do fluxo é o C++ (FJRPGBattleMenu, Battle/JRPGBattleMenu.h): a cada aperto o
-// C++ manda a view inteira e esta tela a redesenha. Nada de regra aqui (regra 39): o que cabe no gauge, qual botão é qual
-// direção para a mão do herói, quem é o alvo — tudo já chega pronto na view. Os apertos (teclado, gamepad, mouse) saem por
-// UMA função da ponte: bridge.onbattleinput(action, a, b).
+// C++ manda a view inteira e esta tela a redesenha. Nada de regra aqui (regra 39); a prévia das Arts na barra é só desenho
+// (95_battle_arts.js). Os apertos (teclado, gamepad, mouse) saem por UMA função da ponte: bridge.onbattleinput(action, a, b).
 //
 // C++ -> JS
 //   JRPGBattle.open()         abre a seção (estado 'battle_open')
@@ -12,13 +11,14 @@
 //       round, sfx,                           (sfx: o som a tocar com esta tela, '' = nenhum)
 //       crumbs: ['Begin','Vahn','Attack'],    (as migalhas, canto de cima à esquerda)
 //       party: [{name,lv,hp,maxhp,mp,maxmp,ap,maxap,alive}], focus: índice do herói comandado ou -1,
-//       dpad: {left,up,right,down},           (cada um {label,enabled,cost} ou null; ver 95_battle_dpad.js)
+//       dpad: {left,up,right,down},           (cada um {label,enabled,cost} ou null; cost < 0 = sem custo)
 //       refusal: '',                          (o motivo de uma recusa do núcleo ou do menu)
 //       art: {chips:[{label,cost}], gauge, left, slots, slotsLeft} | null,    (a janela de entrada)
 //       targets: {list:[{name}], cursor} | null,
 //       tactics: {rows:[{name,pick}], options:[...], row, confirmRow, confirm} | null,
 //       summary: [{who,what,target}],         (a tela Final)
-//       artlist: [{name,kind,ap,cost,dirs}] | null,   (só na tela Attack: o painel do Triângulo, já na ordem)
+//       artlist: [{name,kind,ap,cost,known,dirs}] | null,   (só na tela Attack, já na ordem; known:false numa Regular ainda não
+//                                              aprendida = sai na barra como ??? e não entra na lista)
 //       autobattle: {on, pending} }
 //   JRPGBattle.close()        esconde a seção (o C++ já devolveu o input ao jogo)
 // JS -> C++
@@ -26,291 +26,358 @@
 //   bridge.onbattleinput('pick', a, b)   (um clique por posição: alvo = a; tactics: a = linha, b = opção)
 
 window.JRPGBattle = (function () {
-
-    const section = () => document.getElementById('screen-battle');
-    const el = (id) => document.getElementById(id);
+    const K = BattleKit, el = K.el, esc = K.esc;
 
     let isOpen = false;
     let view = null;
 
-    // A lista de consulta das Arts: aberta ou não, e a página (cinco por página, como o painel do original). Estado só de tela:
-    // os dados (as Arts, o AP, as setas pela mão do herói) chegam prontos em view.artlist
-    const ARTS_PER_PAGE = 5;
-    let listOpen = false;
-    let listPage = 0;
+    // Estado só de tela
+    const PER_PAGE = 5;
+    let listOpen = true, listPage = 0;
+    /** A barra: os blocos na tela [{label, cost, dir, x, el, landed}] e de quem são ('' = a barra não está de pé). */
+    let chain = [], chainOf = '';
+    /** As Arts de cada herói (a view só as traz na tela Attack), a sequência que cada um digitou e o grupo da última view. */
+    let arts = {}, typed = {}, party = [];
+    let refuseTimer = null;
 
-    function esc(text) {
-        return String(text === undefined || text === null ? '' : text)
-            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    }
+    // ------------------------------------------------------------------ medidas
+    const TIP = 34;                                            // a ponta do bloco
+    const BAR = { x: 64, y: 904 };                             // o canto do miolo da barra, no palco
+    const OFF = { left: [-222, 0], right: [222, 0], up: [0, -104], down: [0, 104] };
+    const ROT = { left: 270, up: 0, right: 90, down: 180 };
+    const isSide = () => !!view && ['command', 'attack', 'target'].includes(view.screen);
+    const padAt = () => isSide() ? [1385, 355] : [960, 350];
+    const focus = () => view && view.focus >= 0 ? view.party[view.focus] : null;
+    const used = list => list.reduce((n, c) => n + c.cost, 0);
+    const FULL = 288;                                          // o maior gauge (o teto do Spirit): a barra vai até o fim da tela
+    /** gauge 0 = sem limite */
+    const gauge = () => view.art && view.art.gauge > 0 ? view.art.gauge : Math.max(FULL, used(chain));
+    /** Os blocos têm sempre o mesmo tamanho e é a barra que cresce. */
+    const px = () => Math.min(6.05, 1743 / gauge());
 
-    /** UM ponto de saída: o aperto vai ao C++, que confere tudo (regra 22). */
-    function send(action, a, b) {
-        const bridge = getBridge();
-        if (bridge && typeof bridge.onbattleinput === 'function') {
-            bridge.onbattleinput(action, a | 0, b | 0);
-        } else {
-            log(`Battle: aperto '${action}' ${a | 0},${b | 0} (ponte offline)`);
+    // Os sons do disco ficam no projeto do jogo. O tom sobe um degrau por Art na sequência (um asset por degrau)
+    const SND = '/Game/Legaia/Battle/Party/Sounds/';
+    const sound = name => playSound(`${SND}${name}.${name}`);
+    const artSound = (kind, n) => sound(`UI_Art_${kind}_${Math.min(n, 4)}`);
+
+    // ------------------------------------------------------------------ faíscas e festa
+    function sparks(x, y, n, color, reach, spread) {
+        for (let i = 0; i < n; i++) {
+            const s = document.createElement('div'), ang = -165 + 150 * (i + Math.random()) / n, d = reach * (.6 + Math.random());
+            s.className = 'spark';
+            s.style.background = `linear-gradient(90deg, #fffbe8, ${color})`;
+            el('bt-fx').append(s);
+            const ox = x + spread * (i + .5) / n, at = r => `translate(${ox + Math.cos(ang * Math.PI / 180) * r}px, ${y + Math.sin(ang * Math.PI / 180) * r}px) rotate(${ang + 180}deg)`;
+            s.animate([{ transform: at(20) + ' scale(1.3)', opacity: 1 }, { transform: at(d) + ' scale(.2)', opacity: 0 }],
+                { duration: 320 + Math.random() * 200, easing: 'cubic-bezier(.1, .7, .4, 1)' }).onfinish = () => s.remove();
         }
     }
 
-    // ------------------------------------------------------------------
-    // peças
-    // ------------------------------------------------------------------
-
-    function drawCrumbs(v) {
-        const box = el('bt-crumbs');
-        if (!box) return;
-        const list = v.crumbs || [];
-        box.innerHTML = list.map(c => `<span class="bt-crumb">${esc(c)}</span>`).join('');
-    }
-
-    function drawAuto(v) {
-        const box = el('bt-auto');
-        if (!box) return;
-        const a = v.autobattle || {};
-        if (a.pending) {
-            // A contagem do auto: a rodada sai sozinha; o Cancel (ou este botão) volta ao manual
-            box.innerHTML = '<span class="bt-auto-text">AUTO-BATTLE starting</span>' +
-                            '<span class="bt-btn bt-auto-cancel">Cancel</span>';
-            const btn = box.querySelector('.bt-auto-cancel');
-            if (btn) {
-                btn.onmouseenter = () => { if (window.InputMode) InputMode.useMouse(); };
-                btn.onclick = () => send('cancel');
-            }
-            box.classList.add('active');
-        } else if (a.on && v.screen === 'start') {
-            box.innerHTML = '<span class="bt-auto-text">AUTO-BATTLE on</span>';
-            box.classList.add('active');
-        } else {
-            box.innerHTML = '';
-            box.classList.remove('active');
+    // Quanto cada tipo comemora: faíscas, tremor da barra e clarão na tela
+    const FX = {
+        Regular: { n: 14, shake: 0, screen: 0, color: '#7df3ff' },
+        Hyper:   { n: 26, shake: 10, screen: .16, color: '#ff8a3c' },
+        Super:   { n: 36, shake: 16, screen: .28, color: '#ff6ccf' },
+        Miracle: { n: 60, shake: 24, screen: .6, color: '#ffe27a' }
+    };
+    function celebrate(a, count) {
+        const f = FX[a.art.kind], first = chain[a.first], last = chain[a.last], w = last.x + last.cost * px() - first.x;
+        artSound(a.art.kind, count);
+        el('bt-mult').animate([{ transform: 'scale(2.1)' }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2, 1.4, .4, 1)' });
+        for (let i = a.first; i <= a.last; i++)                // a onda corre pelos blocos da Art
+            chain[i].el.animate([{ transform: 'none' }, { transform: 'translateY(-14px) scale(1.06)' }, { transform: 'none' }], { duration: 260, delay: (i - a.first) * 38, easing: 'ease-out' });
+        const sweep = el('bt-sweep');
+        sweep.style.left = first.x + 'px';
+        sweep.style.width = w + 'px';
+        sweep.animate([{ backgroundPosition: `${-w}px 0`, opacity: 1 }, { backgroundPosition: `${w}px 0`, opacity: 1 }], { duration: 460, easing: 'ease-out' });
+        sparks(BAR.x + first.x, BAR.y + 20, f.n, f.color, 110 + f.n * 4, w);
+        if (f.shake) el('bt-bar').animate([1, -.7, .5, -.3, 0].map(k => ({ transform: `translate(${k * f.shake}px, ${-k * f.shake / 2}px)` })), { duration: 340 });
+        if (f.screen) {
+            el('bt-burst').style.background = f.color;
+            el('bt-burst').animate([{ opacity: f.screen }, { opacity: 0 }], { duration: 420, easing: 'ease-out' });
         }
     }
 
-    function heroCard(h) {
-        return `<div class="bt-card${h.alive ? '' : ' down'}">
-            <div class="bt-card-top"><span class="bt-name">${esc(h.name)}</span>
-                <span class="bt-lv"><i class="bt-lv-tag">LV</i>${h.lv}</span></div>
-            <div class="bt-stat"><i class="bt-tag hp">HP</i><span>${h.hp} / ${h.maxhp}</span></div>
-            <div class="bt-stat"><i class="bt-tag mp">MP</i><span>${h.mp} / ${h.maxmp}</span></div>
-        </div>`;
+    // ------------------------------------------------------------------ a barra de ação
+    function linkEl(c) {
+        const n = document.createElement('div');
+        n.className = 'link';
+        n.style.setProperty('--w', c.cost * px() + TIP - 4 + 'px');
+        n.style.setProperty('--o', -c.x * .7 + 'px');
+        n.innerHTML = `<u></u><span>${esc(c.label)}</span>`;
+        return n;
     }
 
-    function drawParty(v) {
-        const box = el('bt-party');
-        if (!box) return;
-        const party = v.party || [];
-        const focus = (v.focus !== undefined && v.focus >= 0) ? party[v.focus] : null;
+    function place(chip, x) {
+        // A view não diz a direção de cada bloco: é a do botão com o mesmo nome no d-pad desta tela
+        const dir = Object.keys(OFF).find(d => view.dpad[d] && view.dpad[d].label === chip.label) || 'up';
+        const c = { label: chip.label, cost: chip.cost, dir, x };
+        c.el = linkEl(c);
+        c.el.style.left = x + 'px';
+        el('bt-chain').append(c.el);
+        chain.push(c);
+        return c;
+    }
 
-        if (focus) {
-            // O herói que está sendo comandado: a faixa com HP/MP e, em cima, a barra de AP
-            const pct = focus.maxap > 0 ? Math.max(0, Math.min(100, Math.round(100 * focus.ap / focus.maxap))) : 0;
-            box.className = 'focus';
-            box.innerHTML = `
-                <div class="bt-ap"><i class="bt-tag ap">AP</i>
-                    <div class="bt-ap-track"><div class="bt-ap-fill" style="width:${pct}%"></div></div>
-                    <span class="bt-ap-num">${focus.ap}</span></div>
-                <div class="bt-focus-bar">
-                    <span class="bt-name">${esc(focus.name)}</span>
-                    <span class="bt-stat"><i class="bt-tag hp">HP</i><span>${focus.hp} / ${focus.maxhp}</span></span>
-                    <span class="bt-stat"><i class="bt-tag mp">MP</i><span>${focus.mp} / ${focus.maxmp}</span></span>
-                </div>`;
-        } else {
-            box.className = 'all';
-            box.innerHTML = party.map(heroCard).join('');
+    /** O bloco sai do botão, sobe um pouco e crava na barra, com três rastros. */
+    function fly(c) {
+        c.el.style.opacity = 0;
+        const w = c.cost * px() + TIP - 4, [padX, padY] = padAt();
+        const from = [padX + OFF[c.dir][0] - w / 2, padY + OFF[c.dir][1] - 38], to = [BAR.x + c.x, BAR.y];
+        const m = [(from[0] * 1.1 + to[0] * .9) / 2, Math.min(from[1], to[1]) - 70], frames = [];
+        for (let i = 0; i <= 14; i++) {
+            const t = i / 14, k = 1 - t;
+            const x = k * k * from[0] + 2 * k * t * m[0] + t * t * to[0], y = k * k * from[1] + 2 * k * t * m[1] + t * t * to[1];
+            frames.push({ transform: `translate(${x}px, ${y}px) rotate(${-13 * Math.sin(Math.PI * t)}deg) scale(${1 + .16 * Math.sin(Math.PI * t)})` });
+        }
+        for (let g = 3; g >= 0; g--) {
+            const ghost = linkEl(c);
+            ghost.style.opacity = g ? .34 - g * .08 : 1;
+            el('bt-fx').append(ghost);
+            ghost.animate(frames, { duration: 300, easing: 'cubic-bezier(.5, 0, .9, .6)', fill: 'both', delay: g * 26 }).onfinish = () => {
+                ghost.remove();
+                if (!g && chain.includes(c)) land(c);
+            };
         }
     }
 
-    function drawArt(v) {
-        const box = el('bt-art');
-        if (!box) return;
-        const art = v.art;
-        if (!art) {
-            box.innerHTML = '';
-            box.classList.remove('active');
-            return;
-        }
-        // Os botões já digitados, e os espaços que ainda cabem (tracejados)
-        const chips = (art.chips || []).map(c =>
-            `<span class="bt-chip"><span>${esc(c.label)}</span><i>${c.cost}</i></span>`).join('');
-        const empty = Array.from({ length: Math.max(0, art.slotsLeft || 0) }, () => '<span class="bt-chip empty"></span>').join('');
-        const limited = art.gauge > 0;
-        const pct = limited ? Math.max(0, Math.min(100, Math.round(100 * art.left / art.gauge))) : 100;
-        box.innerHTML = `
-            <div class="bt-art-slots">${chips}${empty}</div>
-            <div class="bt-art-gauge">
-                <span class="bt-art-label">GAUGE</span>
-                <div class="bt-art-track"><div class="bt-art-fill" style="width:${pct}%"></div></div>
-                <span class="bt-art-num">${limited ? `${art.left} / ${art.gauge}` : 'no limit'}</span>
-            </div>`;
-        box.classList.add('active');
+    function land(c) {
+        c.landed = true;
+        c.el.style.opacity = 1;
+        c.el.animate([{ transform: 'scale(1.1, 1.28)' }, { transform: 'scale(1, .94)' }, { transform: 'none' }], { duration: 200, easing: 'ease-out' });
+        el('bt-bar').animate([{ transform: 'translate(-9px, 4px)' }, { transform: 'translate(3px, -1px)' }, { transform: 'none' }], { duration: 190 });
+        el('bt-flash').animate([{ opacity: .6 }, { opacity: 0 }], { duration: 240 });
+        sound('UI_Bloco');
+        sparks(BAR.x + c.x + 10, BAR.y + 36, 9, '#ffc860', 130, 0);
+        const at = chain.indexOf(c), out = drawArts(), hit = out.filter(a => a.last === at);
+        if (hit.length) celebrate(hit.sort((a, b) => FX[b.art.kind].n - FX[a.art.kind].n)[0], out.length);
+        repaint();
     }
 
-    function drawTargets(v) {
-        const box = el('bt-targets');
-        const list = el('bt-targets-list');
-        if (!box || !list) return;
-        const t = v.targets;
-        if (!t) {
-            list.innerHTML = '';
-            return;
+    function dropLast() {
+        const n = chain.pop().el;
+        n.className = 'link';
+        n.style.opacity = 1;
+        n.animate([{ transform: 'none', opacity: 1 }, { transform: 'translate(40px, 60px) rotate(9deg)', opacity: 0 }], { duration: 220, easing: 'ease-in', fill: 'forwards' })
+            .onfinish = () => n.remove();
+    }
+
+    function clearChain() {
+        chain = [];
+        chainOf = '';
+        ['bt-chain', 'bt-mult', 'bt-fx'].forEach(id => { el(id).innerHTML = ''; });
+        K.set(el('bt-tags'), '');
+        el('bt-tags').style.height = 0;
+        el('bt-party').style.setProperty('--lift', '0px');
+    }
+
+    /** Leva a barra até os blocos da view: um a mais voa, um a menos cai, qualquer outra diferença redesenha parado. */
+    function syncChain() {
+        const h = focus();
+        if (view.screen !== 'attack' || !view.art || !h) { clearChain(); return; }
+        const chips = view.art.chips || [], same = n => chain.slice(0, n).every((c, i) => c.label === chips[i].label && c.cost === chips[i].cost);
+        el('bt-action').style.setProperty('--g', gauge() * px() + 'px');
+        if (chainOf === h.name && chips.length === chain.length + 1 && same(chain.length)) {
+            fly(place(chips[chips.length - 1], used(chain) * px()));
+        } else if (chainOf === h.name && chips.length === chain.length - 1 && same(chips.length)) {
+            dropLast();
+        } else if (chainOf !== h.name || chips.length !== chain.length || !same(chain.length)) {
+            const replaced = chainOf === h.name && chain.length > 0 && chips.length === 1;   // o primeiro botão tira a sequência repetida
+            clearChain();
+            chainOf = h.name;
+            if (replaced) fly(place(chips[0], 0));
+            else chips.forEach(c => { place(c, used(chain) * px()).landed = true; });
         }
-        list.innerHTML = (t.list || []).map((e, i) =>
-            `<div class="bt-target${i === t.cursor ? ' selected' : ''}" data-i="${i}">${esc(e.name)}</div>`).join('');
-        list.querySelectorAll('.bt-target').forEach(node => {
-            node.onmouseenter = () => { if (window.InputMode) InputMode.useMouse(); };
-            node.onclick = () => send('pick', parseInt(node.dataset.i, 10), 0);
+        typed[h.name] = chain.map(c => c.dir);
+        const limited = view.art.gauge > 0;
+        K.set(el('bt-gauge'), limited ? `<b>${view.art.left}</b> <s>/ ${view.art.gauge}</s>` : '<s>No limit</s>');
+        drawArts();
+    }
+
+    const preview = dirs => { const h = focus(); return BattleArts.build(arts[h.name] || [], dirs, h.ap, h.maxap); };
+
+    /** Pinta os blocos já na barra e escreve os nomes em cima. Devolve as Arts que saem. */
+    function drawArts() {
+        const list = chain.filter(c => c.landed), out = preview(list.map(c => c.dir)), rank = ['Regular', 'Hyper', 'Super', 'Miracle'];
+        el('bt-mult').textContent = out.entries.length ? 'x' + out.entries.length : '';
+        let under = 0;                                         // linhas de nomes que chegam embaixo do card
+        chain.forEach(c => { c.el.className = 'link'; });
+        [...out.entries].sort((a, b) => rank.indexOf(a.art.kind) - rank.indexOf(b.art.kind)).forEach(e => {
+            for (let i = e.first; i <= e.last; i++) list[i].el.className = 'link k-' + e.art.kind;
         });
+        const all = [...out.entries, ...out.poor.map(p => Object.assign({}, p, { poor: true }))].sort((a, b) => a.first - b.first || b.last - a.last), rows = [];
+        const fresh = K.set(el('bt-tags'), all.map(e => {
+            let r = 0;                                         // Arts que dividem um bloco ficam em linhas diferentes
+            while (rows[r] !== undefined && rows[r] >= e.first) r++;
+            rows[r] = e.last;
+            const x = list[e.first].x, w = list[e.last].x + list[e.last].cost * px() - x;
+            if (BAR.x + x + w > 1340) under = Math.max(under, r);
+            const note = e.poor ? 'not enough AP' : e.art.known ? apText(e.art.ap) : '';
+            return `<div class="tag ${e.poor ? 'k-poor' : 'k-' + e.art.kind}" data-last="${e.last}" style="left:${x + 14}px;width:${w - 6}px;bottom:${r * 42}px"><b>${e.art.known ? esc(e.art.label) : '???'}</b><i>${note}</i></div>`;
+        }).join(''));
+        if (!fresh) return out.entries;
+        el('bt-tags').style.height = rows.length * 42 + 'px';
+        el('bt-party').style.setProperty('--lift', under * 42 + 'px');
+        el('bt-tags').querySelectorAll(`[data-last="${list.length - 1}"]`).forEach(t =>   // só o nome que acabou de sair entra batendo
+            t.animate([{ transform: 'translateY(-26px) scale(1.35)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 200, easing: 'cubic-bezier(.2, 1.4, .4, 1)' }));
+        return out.entries;
     }
 
-    function drawTactics(v) {
-        const rowsBox = el('bt-tactics-rows');
-        const confirm = el('bt-tactics-confirm');
-        if (!rowsBox || !confirm) return;
-        const t = v.tactics;
-        if (!t) {
-            rowsBox.innerHTML = '';
-            return;
-        }
-        rowsBox.innerHTML = (t.rows || []).map((r, i) => {
-            const opts = (t.options || []).map((o, k) =>
-                `<span class="bt-opt${k === r.pick ? ' selected' : ''}" data-row="${i}" data-opt="${k}">${esc(o)}</span>`).join('');
-            return `<div class="bt-tactic-row${i === t.row ? ' current' : ''}">
-                <span class="bt-tactic-name">${esc(r.name)}</span><span class="bt-tactic-opts">${opts}</span></div>`;
-        }).join('');
-        confirm.textContent = t.confirm || 'Confirm';
-        confirm.classList.toggle('current', t.row === t.confirmRow);
+    // ------------------------------------------------------------------ o resto da tela
+    const apText = ap => `${ap > 0 ? '+' : ''}${ap} AP`;
+    const arrows = (dirs, done) => dirs.map((d, i) => `<span class="link${i < done ? ' done' : ''}" style="--o:${-i * 37}px"><svg viewBox="0 0 20 20">` +
+        `<path d="M10 0 19 10h-5v10H6V10H1z" transform="rotate(${ROT[d] || 0} 10 10)"/></svg></span>`).join('');
 
-        rowsBox.querySelectorAll('.bt-opt').forEach(node => {
-            node.onmouseenter = () => { if (window.InputMode) InputMode.useMouse(); };
-            node.onclick = () => send('pick', parseInt(node.dataset.row, 10), parseInt(node.dataset.opt, 10));
-        });
-        confirm.onmouseenter = () => { if (window.InputMode) InputMode.useMouse(); };
-        confirm.onclick = () => send('pick', t.confirmRow, 0);
+    /** As Arts da view no formato do 95_battle_arts.js. O DT_Arts distingue as linhas com "(Hyper)"; na tela não. */
+    function readArts(list) {
+        return list.map(a => ({
+            name: a.name, label: a.name.replace(/\s*\(.*$/, ''), kind: a.kind.charAt(0).toUpperCase() + a.kind.slice(1),
+            cmd: a.dirs || [], ap: a.cost ? -a.ap : a.ap, known: a.known !== false
+        }));
     }
 
-    function drawFinal(v) {
-        const rows = el('bt-final-rows');
-        if (!rows) return;
-        rows.innerHTML = (v.summary || []).map(s =>
-            `<div class="bt-final-row"><span class="bt-final-who">${esc(s.who)}</span>` +
-            `<span class="bt-final-what">${esc(s.what)}</span><span class="bt-final-target">${esc(s.target)}</span></div>`).join('');
+    function drawCrumbs() {
+        const list = view.screen === 'final' ? ['Ready'] : view.crumbs || [];
+        K.set(el('bt-crumbs'), (list.length > 1 && list[0] === 'Begin' ? list.slice(1) : list).map(c => `<span>${esc(c)}</span>`).join(''));
+        el('bt-title').textContent = view.screen === 'escape' ? 'Run away from this battle?' : '';
+        const a = view.autobattle || {};
+        // Na contagem do auto a rodada sai sozinha; o Cancel (ou este botão) volta ao manual
+        K.set(el('bt-auto'), a.pending ? 'Auto-battle starting<span data-act="cancel"><kbd>Esc</kbd>Cancel</span>' : a.on && view.screen === 'start' ? 'Auto-battle on' : '');
     }
 
-    const ARROW_DIRS = { left: 1, up: 1, right: 1, down: 1 };
-
-    /**
-     * Uma seta do painel (os símbolos #ar-<dir>-p / -y de 95_battle.html). As cores do original: roxa, a ÚLTIMA de cada Art
-     * amarela, e todas amarelas numa Hyper.
-     */
-    function arrowSvg(dir, yellow) {
-        const d = ARROW_DIRS[dir] ? dir : 'up';
-        return `<svg class="bt-al-arrow" viewBox="0 0 20 20"><use href="#ar-${d}-${yellow ? 'y' : 'p'}" xlink:href="#ar-${d}-${yellow ? 'y' : 'p'}"/></svg>`;
+    function drawPad() {
+        const p = view.dpad || {}, dirs = Object.keys(OFF).filter(d => p[d]);
+        // O apagado entra depois: reescrever os botões a cada bloco recomeçaria a entrada deles
+        K.set(el('bt-pad'), (dirs.length ? `<img class="cross" src="${K.IMG}pad.png">` : '') + dirs.map(d =>
+            `<div class="blade ${d}" data-act="${d}">${esc(p[d].label)}${p[d].cost >= 0 ? `<span class="cost">${p[d].cost}</span>` : ''}</div>`).join(''));
+        el('bt-pad').querySelectorAll('.blade').forEach(n => n.classList.toggle('off', !p[n.dataset.act].enabled));
     }
 
-    function drawArtList(v) {
-        const box = el('bt-artlist');
-        if (!box) return;
-        const list = v && v.artlist;
-        if (!list) {
-            box.innerHTML = '';
-            box.classList.remove('active');
-            return;
-        }
-        box.classList.add('active');
-        if (!listOpen) {
-            box.innerHTML = '<div class="bt-al-tab"><span class="key-badge">&#9651; / E</span> Arts</div>';
-        } else {
-            const pages = Math.max(1, Math.ceil(list.length / ARTS_PER_PAGE));
-            listPage = Math.max(0, Math.min(listPage, pages - 1));
-            const rows = list.slice(listPage * ARTS_PER_PAGE, (listPage + 1) * ARTS_PER_PAGE).map(a => {
-                // O original: a Art que tira AP leva o "-"; a que dá fica só com o número
-                const ap = a.cost ? `-${a.ap}` : `${a.ap}`;
-                const kind = ['miracle', 'hyper', 'super'].includes(a.kind) ? a.kind : 'regular';
-                const seq = a.dirs || [];
-                const dirs = seq.map((d, i) => arrowSvg(d, kind === 'hyper' || i === seq.length - 1)).join('');
-                return `<div class="bt-al-row ${kind}">
-                    <div class="bt-al-line"><span class="bt-al-name">${esc(a.name)}</span>
-                        <span class="bt-al-ap${a.cost ? ' cost' : ''}">${ap}</span></div>
-                    <div class="bt-al-dirs">${dirs}</div>
-                </div>`;
-            }).join('');
-            box.innerHTML = `<div class="bt-al-panel">
-                ${rows || '<div class="bt-al-empty">No Arts learned yet.</div>'}
-                <div class="bt-al-foot">
-                    <span><span class="key-badge">L1 / Q</span> <span class="key-badge">R1 / R</span> Page ${listPage + 1}/${pages}</span>
-                    <span><span class="key-badge">&#9651; / E</span> Close</span>
-                </div>
-            </div>`;
-        }
-        const clickable = box.querySelector('.bt-al-tab, .bt-al-foot');
-        if (clickable) {
-            clickable.onmouseenter = () => { if (window.InputMode) InputMode.useMouse(); };
-            clickable.onclick = () => toggleArtList();
-        }
+    /** Na tela final, o que cada um vai fazer, em cima do card. */
+    function planOf(s) {
+        const dirs = /^Attack/.test(s.what) && typed[s.who];
+        return `<div class="plan"><b>${esc(s.what)}</b>${s.target ? `<i>${esc(s.target)}</i>` : ''}${dirs ? `<p>${arrows(dirs, 0)}</p>` : ''}</div>`;
     }
 
+    function drawParty() {
+        const h = focus(), list = isSide() && h ? [h] : party;
+        K.set(el('bt-party'), list.map((p, i) => {
+            const s = view.screen === 'final' && (view.summary || []).find(r => r.who === p.name);
+            return K.heroPlate(p, { x: isSide() ? K.cornerX() : K.rowX(i, list.length), delay: i * .06, guard: s && s.what === 'Spirit', above: s ? planOf(s) : '' });
+        }).join(''));
+        if (h && isSide()) drawAP(h);
+    }
+
+    /** O AP do card, com a prévia do que a sequência digitada vai dar ou gastar. */
+    function drawAP(h) {
+        const n = el('bt-party').querySelector('.stat.ap');
+        if (!n) return;
+        const typing = view.screen === 'attack' || view.screen === 'target', end = typing ? preview(typed[h.name] || []).end : h.ap, d = end - h.ap;
+        n.className = `stat ap${h.ap >= h.maxap ? ' full' : ''}${d > 0 ? ' gain' : d < 0 ? ' spend' : ''}`;
+        n.style.setProperty('--v', K.ratio(Math.min(h.ap, end), h.maxap));
+        n.style.setProperty('--d', K.ratio(Math.abs(d), h.maxap));
+        n.querySelector('em').textContent = d ? (d > 0 ? '+' : '') + d : '';
+    }
+
+    function drawTargets() {
+        const t = view.targets;
+        K.set(el('bt-targets'), t ? (t.list || []).map((e, i) => `<div class="pick${i === t.cursor ? ' sel' : ''}" data-pick="${i},0">${esc(e.name)}</div>`).join('') : '');
+    }
+
+    function drawTactics() {
+        const t = view.tactics;
+        K.set(el('bt-rows'), !t ? '' : (t.rows || []).map((r, i) => `<div class="row${i === t.row ? ' cur' : ''}"><span class="name">${esc(r.name)}</span>` +
+            (t.options || []).map((o, k) => `<div class="blade ${['', 'up', 'right'][k] || ''}${k === r.pick ? ' sel' : ''}" data-pick="${i},${k}">${esc(o)}</div>`).join('') + '</div>').join('') +
+            `<div class="row${t.row === t.confirmRow ? ' cur' : ''}"><div class="blade${t.row === t.confirmRow ? ' sel' : ''}" data-pick="${t.confirmRow},0">${esc(t.confirm || 'Confirm')}</div></div>`);
+    }
+
+    /** A folha da esquerda: as Arts que ainda dá para completar. Devolve quantas páginas. */
+    function drawList() {
+        const h = focus(), on = !!view && view.screen === 'attack' && !!view.artlist && !!h && listOpen, box = el('bt-list');
+        box.classList.toggle('on', on);
+        if (!on) return 1;
+        const costOf = d => view.dpad[d] ? Math.max(0, view.dpad[d].cost) : 0;
+        const left = view.art.gauge > 0 ? view.art.left : Infinity;
+        const list = BattleArts.reachable(arts[h.name], chain.map(c => c.dir), left, view.art.slotsLeft, costOf);
+        const pages = Math.max(1, Math.ceil(list.length / PER_PAGE));
+        listPage = Math.max(0, Math.min(listPage, pages - 1));
+        box.style.height = 70 + Math.max(1, Math.min(PER_PAGE, list.length)) * 104 + (pages > 1 ? 50 : 0) + 'px';   // a altura não muda ao virar a página
+        K.set(box, list.slice(listPage * PER_PAGE, (listPage + 1) * PER_PAGE).map(({ art, done }) =>
+            `<div class="art k-${art.kind}${art.ap < -h.ap ? ' short' : ''}"><div><em>${esc(art.label)}</em><b>${apText(art.ap)}</b></div><p>${arrows(art.cmd, done)}</p></div>`).join('') +
+            (list.length ? '' : `<div class="none">${arts[h.name].some(a => a.known) ? 'No art fits from here.' : 'No arts learned yet.'}</div>`) +
+            (pages > 1 ? `<div class="foot"><kbd>Q</kbd><kbd>R</kbd>Page ${listPage + 1} / ${pages}</div>` : ''));
+        return pages;
+    }
+
+    function drawHints() {
+        const s = view.screen, hint = (k, t) => `<span><kbd>${k}</kbd>${t}</span>`;
+        K.set(el('bt-hints'), (s === 'start' ? hint('◀▲▶', 'Choose') : hint('◀▲▶▼', 'Choose')) +
+            (['attack', 'target', 'tactics'].includes(s) ? hint('Enter', 'Confirm') : '') +
+            (s === 'start' ? '' : hint('Esc', s === 'attack' && chain.length ? 'Undo' : 'Back')) + (s === 'attack' ? hint('E', 'Arts list') : ''));
+    }
+
+    function drawRefusal() {
+        const box = el('bt-refusal');
+        clearTimeout(refuseTimer);
+        if (view.refusal) box.textContent = view.refusal;
+        box.classList.toggle('on', !!view.refusal);
+        if (view.refusal) refuseTimer = setTimeout(() => { box.classList.remove('on'); repaint(); }, 1800);
+    }
+
+    function repaint() {
+        if (typeof kickUIRepaint === 'function') kickUIRepaint();
+    }
+
+    function draw() {
+        const stage = el('bt-stage'), h = focus();
+        party = view.party || [];
+        if (view.artlist && h) arts[h.name] = readArts(view.artlist);
+        if (view.screen === 'start') typed = {};
+        stage.dataset.screen = view.screen || 'start';
+        stage.toggleAttribute('data-side', isSide());
+        syncChain();
+        drawCrumbs(); drawPad(); drawTargets(); drawTactics(); drawParty(); drawList(); drawHints(); drawRefusal();
+    }
+
+    // ------------------------------------------------------------------ entrada
     function toggleArtList() {
         if (!view || !view.artlist) return;
         listOpen = !listOpen;
         listPage = 0;
-        drawArtList(view);
-        if (typeof kickUIRepaint === 'function') kickUIRepaint();
+        playSound(listOpen ? 'Open' : 'Close');
+        drawList();
+        repaint();
     }
 
     function pageArtList(delta) {
         if (!listOpen || !view || !view.artlist) return;
-        const pages = Math.max(1, Math.ceil(view.artlist.length / ARTS_PER_PAGE));
-        // Sem dar a volta: o L1 sobe e o R1 desce, e os dois param na primeira / na última página
-        const next = Math.max(0, Math.min(pages - 1, listPage + delta));
-        if (next === listPage) return;
-        listPage = next;
-        drawArtList(view);
-        if (typeof kickUIRepaint === 'function') kickUIRepaint();
+        const before = listPage, pages = drawList();
+        listPage = Math.max(0, Math.min(pages - 1, before + delta));   // sem dar a volta
+        if (listPage === before) return;
+        playSound('Next');
+        drawList();
+        repaint();
     }
 
-    function drawRefusal(v) {
-        const box = el('bt-refusal');
-        if (!box) return;
-        box.textContent = v.refusal || '';
-        box.classList.toggle('active', !!v.refusal);
-    }
-
-    // ------------------------------------------------------------------
-    // a tela
-    // ------------------------------------------------------------------
-
-    function draw(v) {
-        const stage = el('bt-stage');
-        if (stage) stage.setAttribute('data-screen', v.screen || 'start');
-
-        drawCrumbs(v);
-        drawAuto(v);
-        drawParty(v);
-        drawArt(v);
-        drawTargets(v);
-        drawTactics(v);
-        drawFinal(v);
-        drawArtList(v);
-        drawRefusal(v);
-
-        // O d-pad é a peça isolada (95_battle_dpad.js): a posição (centro ou à direita) é do CSS, pela tela
-        const dpad = el('bt-dpad');
-        if (dpad) {
-            dpad.setAttribute('data-pos', (v.screen === 'command' || v.screen === 'attack') ? 'right' : 'center');
+    /** O aperto acende uma cópia do botão: a tela já pode trocar, nada segura o próximo comando. */
+    function press(dir) {
+        const b = view && view.dpad && view.dpad[dir];
+        if (b && b.enabled) {
+            const [x, y] = padAt(), [ox, oy] = OFF[dir], hot = document.createElement('div');
+            hot.className = 'hot';
+            hot.textContent = b.label;
+            el('bt-pad').parentNode.append(hot);
+            const at = k => `translate(${x + ox * k - 190}px, ${y + oy * k - 58}px)`;
+            hot.animate([{ transform: at(.9) + ' scale(.96)', opacity: 1 }, { transform: at(1), opacity: 1, offset: .5 }, { transform: at(1), opacity: 0 }], { duration: 230 }).onfinish = () => hot.remove();
         }
-        if (window.JRPGBattleDpad) JRPGBattleDpad.render(dpad, v.dpad);
+        listPage = 0;
+        K.send(dir);
     }
 
     function hideSection() {
-        const sec = section();
+        const sec = el('screen-battle');
         if (sec) sec.classList.remove('active');
     }
-
-    // ------------------------------------------------------------------
-    // API pública
-    // ------------------------------------------------------------------
 
     const api = {
         /** opts.hidden: só o estado e o input, sem a seção do menu (a tela de resultados da vitória, que é do JRPGBattleHUD). */
@@ -320,30 +387,32 @@ window.JRPGBattle = (function () {
                 return;
             }
             if (typeof updateUIScaleFactor === 'function') updateUIScaleFactor();
+            K.preload();
             isOpen = true;
             view = null;
-            const sec = section();
+            const sec = el('screen-battle');
             if (sec && !(opts && opts.hidden)) sec.classList.add('active');
             UIState.set('battle_open');
-            if (typeof kickUIRepaint === 'function') kickUIRepaint();
+            repaint();
         },
 
         render(v) {
             if (!isOpen || !v) return;
             view = v;
-            draw(v);
+            draw();
             if (v.sfx) playSound(v.sfx);
-            if (typeof kickUIRepaint === 'function') kickUIRepaint();
+            repaint();
         },
 
         close() {
             if (!isOpen) return;
             isOpen = false;
             view = null;
+            clearChain();
             hideSection();
             // O C++ fechou por conta própria (a rodada toca): nada de bridge.closemenu aqui, o input já voltou ao jogo
             if (UIState.get() === 'battle_open') UIState.set('hud_only');
-            if (typeof kickUIRepaint === 'function') kickUIRepaint();
+            repaint();
         },
 
         forceCloseIfVisible() {
@@ -352,7 +421,17 @@ window.JRPGBattle = (function () {
             view = null;
         },
 
-        /** teclado e gamepad chegam aqui (handleUIInput); o mouse vai direto ao send dos próprios elementos. */
+        /** Para o HUD: o level do herói na última view, e a cor de uma Art pelo nome dela na tela ('' = não conhecida). */
+        levelOf(name) {
+            const h = party.find(p => p.name === name);
+            return h ? h.lv : undefined;
+        },
+        colorOf(name) {
+            const a = [].concat(...Object.values(arts)).find(x => x.label === name);
+            return a ? FX[a.kind].color : '';
+        },
+
+        /** teclado e gamepad chegam aqui (handleUIInput); o mouse, pelo clique no palco. */
         handleInput(action) {
             // A tela de resultados da vitória está de pé: o confirmar / cancelar é o "pular" dela
             if (window.JRPGBattleHUD && JRPGBattleHUD.resultsActive && JRPGBattleHUD.resultsActive()) {
@@ -361,15 +440,13 @@ window.JRPGBattle = (function () {
             }
             if (!isOpen) return;
             switch (action) {
-                case 'up': case 'down': case 'left': case 'right': case 'confirm': case 'cancel':
-                    send(action);
-                    break;
+                case 'up': case 'down': case 'left': case 'right': press(action); break;
+                case 'confirm': case 'cancel': K.send(action); break;
                 // A lista de consulta das Arts é só tela: abrir, fechar e paginar não falam com o C++
                 case 'list':     toggleArtList(); break;
                 case 'tab_prev': pageArtList(-1); break;
                 case 'tab_next': pageArtList(1);  break;
-                default:
-                    break;
+                default: break;
             }
         },
 
@@ -377,38 +454,41 @@ window.JRPGBattle = (function () {
             hideSection();
             isOpen = false;
             view = null;
-            listOpen = false;
+            listOpen = true;
             listPage = 0;
-            ['bt-crumbs', 'bt-auto', 'bt-art', 'bt-party', 'bt-targets-list', 'bt-tactics-rows', 'bt-final-rows', 'bt-refusal',
-             'bt-artlist'].forEach(id => { const n = el(id); if (n) n.innerHTML = ''; });
-            if (window.JRPGBattleDpad) JRPGBattleDpad.clear(el('bt-dpad'));
+            arts = {}; typed = {}; party = [];
+            clearTimeout(refuseTimer);
+            clearChain();
+            ['bt-crumbs', 'bt-auto', 'bt-pad', 'bt-targets', 'bt-rows', 'bt-party', 'bt-list', 'bt-gauge', 'bt-hints'].forEach(id => K.set(el(id), ''));
+            el('bt-refusal').classList.remove('on');
         },
 
         /**
          * Só para ver a tela no Chrome (a ponte fica offline): JRPGBattle.preview('start' | 'command' | 'attack' | 'target' |
-         * 'final' | 'tactics' | 'escape'). Os dados são de mentira; os apertos só vão para o log.
+         * 'final' | 'tactics' | 'escape', { mais campos da view }). Os dados são de mentira; os apertos só vão para o log.
          */
-        preview(screen) {
-            const party = [
-                { name: 'Vahn', lv: 6, hp: 347, maxhp: 397, mp: 60, maxmp: 60, ap: 100, maxap: 100, alive: true },
-                { name: 'Noa', lv: 7, hp: 308, maxhp: 384, mp: 47, maxmp: 47, ap: 40, maxap: 100, alive: true },
-                { name: 'Gala', lv: 6, hp: 358, maxhp: 445, mp: 80, maxmp: 80, ap: 0, maxap: 100, alive: true }
+        preview(screen, more) {
+            const heroes = [
+                { name: 'Vahn', lv: 6, hp: 347, maxhp: 397, mp: 60, maxmp: 60, ap: 55, maxap: 100, alive: true },
+                { name: 'Noa', lv: 7, hp: 108, maxhp: 384, mp: 47, maxmp: 47, ap: 40, maxap: 100, alive: true },
+                { name: 'Gala', lv: 6, hp: 358, maxhp: 445, mp: 80, maxmp: 80, ap: 100, maxap: 100, alive: true }
             ];
             const pad = (l, u, r, d) => ({ left: l, up: u, right: r, down: d });
             const b = (label, enabled, cost) => ({ label, enabled, cost: cost === undefined ? -1 : cost });
             const base = {
-                round: 1, sfx: '', crumbs: [], party, focus: -1, refusal: '', art: null, targets: null, tactics: null,
-                summary: [], autobattle: { on: false, pending: false }, artlist: null,
-                dpad: pad(null, null, null, null)
+                round: 1, sfx: '', crumbs: [], party: heroes, focus: -1, refusal: '', art: null, targets: null, tactics: null,
+                summary: [], autobattle: { on: false, pending: false }, artlist: null, dpad: pad(null, null, null, null)
             };
             const sampleArts = [
-                { name: 'Miracle Art', kind: 'miracle', ap: 100, cost: true, dirs: ['right', 'down', 'left', 'up', 'left', 'down', 'right', 'up'] },
-                { name: 'Tornado Flame', kind: 'hyper', ap: 30, cost: true, dirs: ['right', 'right', 'left'] },
-                { name: "Vahn's Craze", kind: 'super', ap: 60, cost: true, dirs: ['right', 'down', 'left', 'up', 'left', 'down', 'right'] },
-                { name: 'Slash Kick', kind: 'regular', ap: 12, cost: false, dirs: ['down', 'up', 'right'] },
+                { name: "Vahn's Craze", kind: 'miracle', ap: 99, cost: true, dirs: ['right', 'down', 'left', 'up', 'left', 'down', 'right', 'up', 'left'] },
+                { name: 'Tornado Flame (Hyper)', kind: 'hyper', ap: 30, cost: true, dirs: ['right', 'right', 'left'] },
+                { name: 'Tri-Somersault', kind: 'super', ap: 60, cost: true, dirs: ['up', 'down', 'up', 'up', 'up', 'down', 'up'] },
+                { name: 'Cross-Kick', kind: 'regular', ap: 12, cost: false, dirs: ['down', 'down', 'down', 'up'] },
+                { name: 'Cyclone', kind: 'regular', ap: 12, cost: false, dirs: ['down', 'up', 'up', 'up'], known: false },
                 { name: 'Hyper Elbow', kind: 'regular', ap: 9, cost: false, dirs: ['left', 'right', 'left'] },
-                { name: 'Somersault', kind: 'regular', ap: 8, cost: false, dirs: ['up', 'down', 'up'] },
-                { name: 'Power Punch', kind: 'regular', ap: 6, cost: false, dirs: ['left', 'left', 'up'] }
+                { name: 'Power Punch', kind: 'regular', ap: 9, cost: false, dirs: ['left', 'left', 'down'] },
+                { name: 'Slash Kick', kind: 'regular', ap: 9, cost: false, dirs: ['up', 'down', 'left'] },
+                { name: 'Somersault', kind: 'regular', ap: 9, cost: false, dirs: ['up', 'down', 'up'] }
             ];
             const screens = {
                 start: { screen: 'start', dpad: pad(b('Begin', true), b('Tactics', true), b('Escape', true), null) },
@@ -418,15 +498,14 @@ window.JRPGBattle = (function () {
                     dpad: pad(b('Attack', true), b('Item', false), b('Meta', false), b('Spirit', true))
                 },
                 attack: {
-                    screen: 'attack', crumbs: ['Begin', 'Vahn', 'Attack'], focus: 0, refusal: 'Not enough gauge for that button.',
-                    artlist: sampleArts,
-                    dpad: pad(b('Arms', true, 30), b('High', true, 54), b('Ra-Seru', true, 42), b('Low', false, 54)),
-                    art: { chips: [{ label: 'Ra-Seru', cost: 42 }, { label: 'Ra-Seru', cost: 42 }], gauge: 160, left: 76, slots: 5, slotsLeft: 2 }
+                    screen: 'attack', crumbs: ['Begin', 'Vahn', 'Attack'], focus: 0, artlist: sampleArts,
+                    dpad: pad(b('Arms', true, 30), b('High', true, 30), b('Ra-Seru', true, 30), b('Low', true, 30)),
+                    art: { chips: [], gauge: 200, left: 200, slots: 6, slotsLeft: 6 }
                 },
                 target: {
                     screen: 'target', crumbs: ['Begin', 'Vahn', 'Attack', 'Target'], focus: 0,
                     art: { chips: [{ label: 'Arms', cost: 30 }], gauge: 160, left: 130, slots: 5, slotsLeft: 4 },
-                    targets: { list: [{ name: 'Frog A' }, { name: 'Frog B' }], cursor: 0 }
+                    targets: { list: [{ name: 'Killer Bee A' }, { name: 'Killer Bee B' }, { name: 'Queen Bee' }], cursor: 1 }
                 },
                 tactics: {
                     screen: 'tactics', crumbs: ['Tactics'],
@@ -437,11 +516,11 @@ window.JRPGBattle = (function () {
                 },
                 final: {
                     screen: 'final', crumbs: ['Begin'], dpad: pad(b('Begin', true), null, b('Reselect', true), null),
-                    summary: [{ who: 'Vahn', what: 'Attack', target: 'Frog A' }, { who: 'Noa', what: 'Attack x3', target: 'Frog A' },
-                              { who: 'Gala', what: 'Attack', target: 'Frog B' }]
+                    summary: [{ who: 'Vahn', what: 'Attack x3', target: 'Killer Bee A' }, { who: 'Noa', what: 'Spirit', target: '' },
+                              { who: 'Gala', what: 'Attack', target: 'Queen Bee' }]
                 }
             };
-            const chosen = Object.assign({}, base, screens[screen] || screens.start);
+            const chosen = Object.assign({}, base, screens[screen] || screens.start, more);
             if (UIState.get() !== 'battle_open') {
                 resetUIShell();
                 api.open();
@@ -450,30 +529,31 @@ window.JRPGBattle = (function () {
         }
     };
 
-    // Teclado local (as mesmas ações semânticas — vale no Chrome e dentro do jogo, onde só o Escape vem por
-    // triggerAnimateOutAndClose). O gamepad chega por handleUIInput.
-    window.addEventListener('keydown', (event) => {
-        if (UIState.get() !== 'battle_open') return;
-
-        switch (event.key) {
-            case 'ArrowUp':    case 'w': case 'W': handleUIInput('up');      event.preventDefault(); break;
-            case 'ArrowDown':  case 's': case 'S': handleUIInput('down');    event.preventDefault(); break;
-            case 'ArrowLeft':  case 'a': case 'A': handleUIInput('left');    event.preventDefault(); break;
-            case 'ArrowRight': case 'd': case 'D': handleUIInput('right');   event.preventDefault(); break;
-            case 'Enter': case ' ':                handleUIInput('confirm'); event.preventDefault(); break;
-            case 'Escape': case 'Backspace':       handleUIInput('cancel');  event.preventDefault(); break;
-            // A lista de Arts: E abre / fecha (o Triângulo do controle), Q / R (ou PageUp / PageDown) trocam a página (L1 / R1)
-            case 'e': case 'E':                    handleUIInput('list');     event.preventDefault(); break;
-            case 'q': case 'Q': case 'PageUp':     handleUIInput('tab_prev'); event.preventDefault(); break;
-            case 'r': case 'R': case 'PageDown':   handleUIInput('tab_next'); event.preventDefault(); break;
-            default: break;
-        }
+    // O mouse: os botões e as escolhas dizem o que são no próprio elemento. Nunca move o cursor de navegação
+    const stageEl = el('bt-stage');
+    stageEl.addEventListener('mouseover', e => { if (e.target.closest('[data-act], [data-pick]') && window.InputMode) InputMode.useMouse(); });
+    stageEl.addEventListener('click', e => {
+        const n = e.target.closest('[data-act], [data-pick]');
+        if (!n || !isOpen) return;
+        if (n.dataset.pick) K.send('pick', ...n.dataset.pick.split(',').map(Number));
+        else if (n.dataset.act === 'cancel') K.send('cancel');
+        else press(n.dataset.act);
     });
 
-    // O d-pad devolve o aperto de uma direção como a mesma ação do teclado
-    if (window.JRPGBattleDpad) {
-        JRPGBattleDpad.onPress((dir) => send(dir));
-    }
+    // Teclado local (as mesmas ações semânticas — vale no Chrome e dentro do jogo, onde só o Escape vem por
+    // triggerAnimateOutAndClose). O gamepad chega por handleUIInput.
+    const KEYS = {
+        ArrowUp: 'up', w: 'up', ArrowDown: 'down', s: 'down', ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right',
+        Enter: 'confirm', ' ': 'confirm', Escape: 'cancel', Backspace: 'cancel',
+        // A lista de Arts: E abre / fecha (o Triângulo do controle), Q / R (ou PageUp / PageDown) trocam a página (L1 / R1)
+        e: 'list', q: 'tab_prev', PageUp: 'tab_prev', r: 'tab_next', PageDown: 'tab_next'
+    };
+    window.addEventListener('keydown', (event) => {
+        const action = KEYS[event.key.length === 1 ? event.key.toLowerCase() : event.key];
+        if (!action || UIState.get() !== 'battle_open') return;
+        handleUIInput(action);
+        event.preventDefault();
+    });
 
     return api;
 })();
