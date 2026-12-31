@@ -106,7 +106,7 @@ struct JRPGFRAMEWORK_API FJRPGBattleMenuArt
 	/** O AP que ela dá (Regular, APGain) ou tira (Hyper / Super / Miracle, APCost, bCost). */
 	int32 AP = 0;
 	bool bCost = false;
-	/** Falso: uma Regular que ele ainda não aprendeu, mas que sai se for digitada (a barra a mostra como "???", fora da lista). */
+	/** Falso: não está na lista dele, mas sai se for digitada. A barra a mostra como "???" (a Super, com o nome) e o painel não. */
 	bool bKnown = true;
 	/** Os botões do comando dela (a view os mostra como setas, pela mão do herói). */
 	TArray<EJRPGArtButton> Buttons;
@@ -143,7 +143,7 @@ struct JRPGFRAMEWORK_API FJRPGBattleMenuHero
 	/** Os botões das Arts Regulares que ele conhece (a Aggressive escolhe entre elas). */
 	TArray<TArray<EJRPGArtButton>> KnownArtCommands;
 	/**
-	 * Todas as Arts que ele conhece (e as Regulares por aprender, bKnown falso), para a lista de consulta: a Miracle sempre no topo, depois as Hyper, as Super e as Regulares; em
+	 * Todas as Arts que ele conhece (e as que saem se digitadas sem estar na lista, bKnown falso), para a lista de consulta: a Miracle sempre no topo, depois as Hyper, as Super e as Regulares; em
 	 * cada grupo, a de mais AP primeiro (o painel do original).
 	 */
 	TArray<FJRPGBattleMenuArt> ArtList;

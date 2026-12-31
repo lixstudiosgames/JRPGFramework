@@ -875,6 +875,31 @@ FJRPGArtChain UJRPGArtsRules::BuildChain(const UDataTable* Arts, const FJRPGArts
 	return Chain;
 }
 
+TArray<FName> UJRPGArtsRules::GetTypeableArts(const UDataTable* Arts, const FJRPGArtsContext& Context)
+{
+	// As mesmas travas da cadeia, sem o sorteio: qualquer chance de aprender no uso conta como "pode sair"
+	FJRPGArtsContext Sure = Context;
+	Sure.LearnOnUseChance = Context.LearnOnUseChance > 0 ? 100 : 0;
+	FRandomStream NoRng(1);
+	TMap<FName, bool> NoRolls;
+	const TArray<FArtsRowRef> Catalog = TokenArts(Arts, Context.Character);
+	TMap<FName, TArray<FName>> OwnCache;
+
+	TArray<FName> Out;
+	for (const FArtsRowRef& Ref : HeroRows(Arts, Context.Character))
+	{
+		if (Ref.Row->Kind == EJRPGArtKind::Part || Ref.Row->Command.IsEmpty())
+		{
+			continue;
+		}
+		if (IsTokenKind(Ref.Row->Kind) ? CanTokenMatch(Ref, Sure, NoRng, NoRolls) : IsSpecialUnlocked(Ref, Context, Catalog, OwnCache))
+		{
+			Out.Add(Ref.Key);
+		}
+	}
+	return Out;
+}
+
 TArray<FJRPGArtAvailability> UJRPGArtsRules::GetSpecialsAvailability(const UDataTable* Arts, const FJRPGArtsContext& Context,
 	const TArray<EJRPGArtButton>& TypedSoFar)
 {

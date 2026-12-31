@@ -775,6 +775,7 @@ FJRPGBattleMenuContext UJRPGBattleUISubsystem::BuildContext(const UBattleSubsyst
 	Ctx.bCanEscape = !State.bScriptedFight;
 
 	const UDataTable* Characters = UCoreSubsystem::ResolveDataTable(TEXT("DT_Characters"));
+	const UDataTable* ArtsTable = UCoreSubsystem::ResolveDataTable(TEXT("DT_Arts"));
 	const TMap<int32, FString> Labels = EnemyLabels(Battle.GetCombatants());
 
 	for (const FJRPGCombatant& C : Battle.GetCombatants())
@@ -820,25 +821,22 @@ FJRPGBattleMenuContext UJRPGBattleUISubsystem::BuildContext(const UBattleSubsyst
 			Hero.RaSeruName = Row->RaSeru.IsNone() ? FString() : Row->RaSeru.ToString();
 		}
 
-		// As Artes Regulares que ele conhece: o que a tática Aggressive pode escolher (as Hyper / Super gastam AP)
-		TArray<FName> ArtKeys = C.KnownArts;
-		for (const FName& ArtKey : UJRPGArtSequenceLibrary::HeroArts(C.Key, false))
-		{
-			ArtKeys.AddUnique(ArtKey);
-		}
-		for (const FName& ArtKey : ArtKeys)
+		// As Arts que saem se ele as digitar, pela regra da própria luta: as que conhece e as que ainda pode aprender digitando. As
+		// Regulares conhecidas são também o que a tática Aggressive pode escolher (as Hyper / Super gastam AP)
+		FJRPGArtsContext ArtsContext;
+		ArtsContext.Character = C.Key;
+		ArtsContext.KnownArts = C.KnownArts;
+		ArtsContext.bHasRaSeru = C.bHasRaSeru;
+		ArtsContext.LearnOnUseChance = C.LearnOnUseChance;
+		for (const FName& ArtKey : UJRPGArtsRules::GetTypeableArts(ArtsTable, ArtsContext))
 		{
 			const FJRPGArtData* Art = UArtsSubsystem::FindHeroArt(C.Key, ArtKey);
 			const bool bKnown = C.KnownArts.Contains(ArtKey);
-			if (Art && bKnown && Art->Kind == EJRPGArtKind::Regular && !Art->Command.IsEmpty())
+			if (Art && bKnown && Art->Kind == EJRPGArtKind::Regular)
 			{
 				Hero.KnownArtCommands.Add(Art->Command);
 			}
-			// A lista de consulta (o painel do Triângulo): toda Art que se digita (as Parts não). As Regulares que ele ainda pode
-			// aprender digitando vão marcadas, para a barra mostrar "???" quando saírem
-			const bool bLearnable = Art && Art->Kind == EJRPGArtKind::Regular && C.LearnOnUseChance > 0
-				&& UJRPGArtsRules::EffectiveUnlock(*Art) == EJRPGArtUnlock::OnUse;
-			if (Art && (bKnown || bLearnable) && Art->Kind != EJRPGArtKind::Part && !Art->Command.IsEmpty())
+			if (Art)
 			{
 				FJRPGBattleMenuArt& Entry = Hero.ArtList.AddDefaulted_GetRef();
 				Entry.Name = Art->DisplayName.IsEmpty() ? ArtKey.ToString() : Art->DisplayName.ToString();

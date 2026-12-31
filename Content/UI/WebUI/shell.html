@@ -4997,7 +4997,8 @@ html.kbd-mode #screen-dev, html.kbd-mode #screen-dev * { pointer-events: auto !i
 #bt-mult { right: 18px; top: 24px; width: 80px; text-align: center; font: italic 700 42px/76px Fira; text-shadow: 0 2px 0 #2a1204, 0 0 4px #2a1204, 0 0 4px #2a1204; }
 #bt-sweep-box { pointer-events: none; }
 #bt-sweep { position: absolute; top: 0; height: 76px; opacity: 0; background: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, .85) 50%, transparent 70%) no-repeat; }
-#bt-burst { left: 0; top: 0; width: 1920px; height: 1080px; opacity: 0; pointer-events: none; }
+/* o clarão da Art passa do palco para todos os lados: em ultrawide ele cobre a tela inteira, não só o meio 16:9 */
+#bt-burst { left: -1920px; right: -1920px; top: -1080px; bottom: -1080px; opacity: 0; pointer-events: none; }
 
 /* o nome da Art, com o traço cobrindo os blocos dela */
 #bt-tags { position: relative; margin-left: 24px; transition: height .18s var(--out); }
@@ -13164,7 +13165,7 @@ window.JRPGDemo = (function () {
 // mente até mudar aqui. O caminho certo é o C++ mandar as Arts da sequência em view.art, e este arquivo sair.
 //
 // Uma Art = { name, kind: 'Regular'|'Hyper'|'Super'|'Miracle', cmd: ['left', ...], ap (negativo = custa), known }, na ordem da
-// view.artlist. Um botão é a direção dele. known = false: ainda não aprendida (só as Regular; saem com o nome ???).
+// view.artlist. Um botão é a direção dele. known = false: fora da lista do herói, mas sai se for digitada (o nome vai ???, menos o da Super).
 
 window.BattleArts = (function () {
 
@@ -13194,7 +13195,7 @@ window.BattleArts = (function () {
      * não paga; e o AP no fim.
      */
     function build(arts, buttons, ap, maxap) {
-        const usable = arts.filter(a => a.cmd.length && (a.known || a.kind === 'Regular'));
+        const usable = arts.filter(a => a.cmd.length);
         const small = usable.filter(a => a.kind === 'Regular' || a.kind === 'Hyper');
         const large = usable.filter(a => a.kind === 'Super' || a.kind === 'Miracle');
         const excluded = new Set(), poorHyper = [], hits = (a, b) => !(a.last < b.first || a.first > b.last);
@@ -13349,8 +13350,8 @@ window.BattleKit = (function () {
 //       targets: {list:[{name}], cursor} | null,
 //       tactics: {rows:[{name,pick}], options:[...], row, confirmRow, confirm} | null,
 //       summary: [{who,what,target}],         (a tela Final)
-//       artlist: [{name,kind,ap,cost,known,dirs}] | null,   (só na tela Attack, já na ordem; known:false numa Regular ainda não
-//                                              aprendida = sai na barra como ??? e não entra na lista)
+//       artlist: [{name,kind,ap,cost,known,dirs}] | null,   (só na tela Attack, já na ordem; known:false = fora da lista do herói, mas
+//                                              sai se digitada: ??? na barra, ou o nome se for uma Super)
 //       autobattle: {on, pending} }
 //   JRPGBattle.close()        esconde a seção (o C++ já devolveu o input ao jogo)
 // JS -> C++
@@ -13544,8 +13545,9 @@ window.JRPGBattle = (function () {
             rows[r] = e.last;
             const x = list[e.first].x, w = list[e.last].x + list[e.last].cost * px() - x;
             if (BAR.x + x + w > 1340) under = Math.max(under, r);
-            const note = e.poor ? 'not enough AP' : e.art.known ? apText(e.art.ap) : '';
-            return `<div class="tag ${e.poor ? 'k-poor' : 'k-' + e.art.kind}" data-last="${e.last}" style="left:${x + 14}px;width:${w - 6}px;bottom:${r * 42}px"><b>${e.art.known ? esc(e.art.label) : '???'}</b><i>${note}</i></div>`;
+            const named = e.art.known || e.art.kind === 'Super';   // a Super sai sem entrar na lista: ??? ficaria para sempre
+            const note = e.poor ? 'not enough AP' : named ? apText(e.art.ap) : '';
+            return `<div class="tag ${e.poor ? 'k-poor' : 'k-' + e.art.kind}" data-last="${e.last}" style="left:${x + 14}px;width:${w - 6}px;bottom:${r * 42}px"><b>${named ? esc(e.art.label) : '???'}</b><i>${note}</i></div>`;
         }).join(''));
         if (!fresh) return out.entries;
         el('bt-tags').style.height = rows.length * 42 + 'px';

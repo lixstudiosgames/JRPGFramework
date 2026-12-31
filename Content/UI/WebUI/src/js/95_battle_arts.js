@@ -5,7 +5,7 @@
 // mente até mudar aqui. O caminho certo é o C++ mandar as Arts da sequência em view.art, e este arquivo sair.
 //
 // Uma Art = { name, kind: 'Regular'|'Hyper'|'Super'|'Miracle', cmd: ['left', ...], ap (negativo = custa), known }, na ordem da
-// view.artlist. Um botão é a direção dele. known = false: ainda não aprendida (só as Regular; saem com o nome ???).
+// view.artlist. Um botão é a direção dele. known = false: fora da lista do herói, mas sai se for digitada (o nome vai ???, menos o da Super).
 
 window.BattleArts = (function () {
 
@@ -35,7 +35,7 @@ window.BattleArts = (function () {
      * não paga; e o AP no fim.
      */
     function build(arts, buttons, ap, maxap) {
-        const usable = arts.filter(a => a.cmd.length && (a.known || a.kind === 'Regular'));
+        const usable = arts.filter(a => a.cmd.length);
         const small = usable.filter(a => a.kind === 'Regular' || a.kind === 'Hyper');
         const large = usable.filter(a => a.kind === 'Super' || a.kind === 'Miracle');
         const excluded = new Set(), poorHyper = [], hits = (a, b) => !(a.last < b.first || a.first > b.last);

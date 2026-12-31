@@ -114,7 +114,8 @@ off one at a time.
 The action bar names the Arts the typed buttons already make, and the hero's card previews the AP. That recognition is a trimmed
 copy of `UJRPGArtsRules::BuildChain` in `95_battle_arts.js`, **drawing only** (the C++ never reads it): if the rule changes in
 C++, change it there too, or send the chain's Arts in `view.art` and delete the file. An `artlist` entry may carry `known: false`
-(a Regular Art not learned yet, but learnable by typing it: `???` on the bar, not in the list).
+(not in the hero's list, but it fires if typed: `???` on the bar for a Regular Art or a Miracle, the name for a Super; never in the
+list). A Super is only sent when the hero knows every Art inside it (`UJRPGArtsRules::GetTypeableArts`).
 
 `dpad.*.enabled` false = drawn grey and not selectable. The game rules
 (what fits in the gauge, which direction is which button for a left-handed hero, who can be targeted,

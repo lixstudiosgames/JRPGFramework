@@ -195,7 +195,8 @@
 #bt-mult { right: 18px; top: 24px; width: 80px; text-align: center; font: italic 700 42px/76px Fira; text-shadow: 0 2px 0 #2a1204, 0 0 4px #2a1204, 0 0 4px #2a1204; }
 #bt-sweep-box { pointer-events: none; }
 #bt-sweep { position: absolute; top: 0; height: 76px; opacity: 0; background: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, .85) 50%, transparent 70%) no-repeat; }
-#bt-burst { left: 0; top: 0; width: 1920px; height: 1080px; opacity: 0; pointer-events: none; }
+/* o clarão da Art passa do palco para todos os lados: em ultrawide ele cobre a tela inteira, não só o meio 16:9 */
+#bt-burst { left: -1920px; right: -1920px; top: -1080px; bottom: -1080px; opacity: 0; pointer-events: none; }
 
 /* o nome da Art, com o traço cobrindo os blocos dela */
 #bt-tags { position: relative; margin-left: 24px; transition: height .18s var(--out); }

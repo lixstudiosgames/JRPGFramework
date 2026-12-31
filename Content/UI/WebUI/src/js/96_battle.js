@@ -17,8 +17,8 @@
 //       targets: {list:[{name}], cursor} | null,
 //       tactics: {rows:[{name,pick}], options:[...], row, confirmRow, confirm} | null,
 //       summary: [{who,what,target}],         (a tela Final)
-//       artlist: [{name,kind,ap,cost,known,dirs}] | null,   (só na tela Attack, já na ordem; known:false numa Regular ainda não
-//                                              aprendida = sai na barra como ??? e não entra na lista)
+//       artlist: [{name,kind,ap,cost,known,dirs}] | null,   (só na tela Attack, já na ordem; known:false = fora da lista do herói, mas
+//                                              sai se digitada: ??? na barra, ou o nome se for uma Super)
 //       autobattle: {on, pending} }
 //   JRPGBattle.close()        esconde a seção (o C++ já devolveu o input ao jogo)
 // JS -> C++
@@ -212,8 +212,9 @@ window.JRPGBattle = (function () {
             rows[r] = e.last;
             const x = list[e.first].x, w = list[e.last].x + list[e.last].cost * px() - x;
             if (BAR.x + x + w > 1340) under = Math.max(under, r);
-            const note = e.poor ? 'not enough AP' : e.art.known ? apText(e.art.ap) : '';
-            return `<div class="tag ${e.poor ? 'k-poor' : 'k-' + e.art.kind}" data-last="${e.last}" style="left:${x + 14}px;width:${w - 6}px;bottom:${r * 42}px"><b>${e.art.known ? esc(e.art.label) : '???'}</b><i>${note}</i></div>`;
+            const named = e.art.known || e.art.kind === 'Super';   // a Super sai sem entrar na lista: ??? ficaria para sempre
+            const note = e.poor ? 'not enough AP' : named ? apText(e.art.ap) : '';
+            return `<div class="tag ${e.poor ? 'k-poor' : 'k-' + e.art.kind}" data-last="${e.last}" style="left:${x + 14}px;width:${w - 6}px;bottom:${r * 42}px"><b>${named ? esc(e.art.label) : '???'}</b><i>${note}</i></div>`;
         }).join(''));
         if (!fresh) return out.entries;
         el('bt-tags').style.height = rows.length * 42 + 'px';
