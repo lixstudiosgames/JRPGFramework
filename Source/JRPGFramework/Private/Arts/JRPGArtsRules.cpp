@@ -712,8 +712,10 @@ FJRPGArtChain UJRPGArtsRules::BuildChain(const UDataTable* Arts, const FJRPGArts
 				Running -= Cost;
 				bEmitted = true;
 				Fired.Add(s);
-				// A Super aprendida no uso (Unlock = OnUse) entra na lista como uma Regular
-				if (UJRPGArtsRules::EffectiveUnlock(*S.Row) == EJRPGArtUnlock::OnUse)
+				// A Super aprendida no uso (Unlock = OnUse) entra na lista como uma Regular; a Miracle, no primeiro uso, é a do original
+				// (FUN_801EFBFC, 0x801EFD20: o id 0 é o único especial que se aprende sozinho)
+				const EJRPGArtUnlock Unlock = UJRPGArtsRules::EffectiveUnlock(*S.Row);
+				if (Unlock == EJRPGArtUnlock::OnUse || Unlock == EJRPGArtUnlock::RaSeru)
 				{
 					MarkNew(S.Key, &E);
 				}

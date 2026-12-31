@@ -495,6 +495,20 @@ bool FJRPGArtsLearnTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("Part"), UArtsSubsystem::AddLearnedArt(Vahn, TEXT("vahn_tri_somersault_finisher")));
 	TestEqual(TEXT("uma Art na lista"), Vahn.LearnedArts.Num(), 1);
 
+	// A Miracle entra na lista no primeiro uso, e só nele (FUN_801EFBFC deixa passar o id 0)
+	const UDataTable* Arts = RealArts(*this);
+	const FName Ark(TEXT("noa_noas_ark"));
+	const FJRPGArtData* ArkRow = Arts->FindRow<FJRPGArtData>(Ark, TEXT("Test"));
+	if (TestNotNull(TEXT("Noa's Ark"), ArkRow))
+	{
+		const FJRPGArtChain First = Build(Arts, MakeCtx(TEXT("Noa"), {}, 100), ArkRow->Command);
+		TestTrue(TEXT("a Miracle sai sem estar na lista"), Fired(First, Ark));
+		TestTrue(TEXT("e é aprendida"), First.NewlyLearned.Contains(Ark));
+		const FJRPGArtChain Again = Build(Arts, MakeCtx(TEXT("Noa"), { Ark }, 100), ArkRow->Command);
+		TestTrue(TEXT("sai de novo"), Fired(Again, Ark));
+		TestFalse(TEXT("já sabida: nada novo"), Again.NewlyLearned.Contains(Ark));
+	}
+
 	// A lista sobrevive ao save: grava e lê o UJRPGSaveGame em memória
 	UJRPGSaveGame* Save = NewObject<UJRPGSaveGame>();
 	Save->Party.Add(Vahn);
