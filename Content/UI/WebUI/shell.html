@@ -4969,10 +4969,9 @@ html.kbd-mode #screen-dev, html.kbd-mode #screen-dev * { pointer-events: auto !i
 #bh-count { right: 626px; bottom: 70px; min-width: 268px; font: italic 600 50px/84px Grenze; white-space: nowrap; text-shadow: 0 3px 0 #07061c, 0 0 4px #07061c; }
 #bh-count div { display: flex; justify-content: space-between; align-items: center; height: 98px; }
 #bh-count i { font-style: italic; margin-right: 26px; }
-#bh-count span { transform-origin: 100% 60%; line-height: 0; }
-#bh-count img { height: 88px; margin-left: -4px; }
+#bh-count div > span { transform-origin: 100% 60%; font: italic 700 96px/98px GrenzeNum; }
 #bh-count .total { height: 68px; }
-#bh-count .total img { height: 60px; margin-left: -3px; }
+#bh-count .total > span { font-size: 68px; line-height: 70px; }
 .b2 .plan { position: absolute; left: 234px; bottom: 214px; white-space: nowrap; text-shadow: 0 2px 0 #07061c, 0 0 3px #07061c, 0 0 3px #07061c; }
 .b2 .plate.noface .plan { left: 70px; }
 .b2 .plan b { font: italic 600 46px/50px Grenze; color: var(--hot); }
@@ -5166,22 +5165,35 @@ html.kbd-mode #screen-dev, html.kbd-mode #screen-dev * { pointer-events: auto !i
 #bh-count { transition: opacity .25s; }
 #bh-count.off { opacity: 0; }
 
-/* Os dígitos são imagens (Extras/generate_battle_digits.py): o Ultralight não pinta o degradê vermelho -> amarelo em texto */
-.bh-digit { height: 110px; margin-right: -4px; vertical-align: bottom; }
+/* Os algarismos do golpe. A Grenze só tem os antigos (sobem e descem da linha) e o Ultralight ignora o lnum, por isso esta
+   fonte é a mesma Grenze 700 com os alinhados no lugar deles */
+@font-face { font-family: GrenzeNum; src: url('fonts/Grenze-Italic-700-Lining.ttf') format('truetype'); font-weight: 700; font-style: italic; }
+.dg { position: relative; display: inline-block; height: 1em; margin-right: -3px; line-height: 1; transform-origin: 50% 70%; }
+/* a: o contorno e a sombra; b e c: a letra (as imagens do BattleKit.digits), em metade de cima e de baixo: na saída elas se separam */
+.dg img { position: absolute; left: -.1515em; top: -.0112em; width: .9091em; height: 1.1364em; }
+.dg-b { clip-path: polygon(0 0, 100% 0, 100% 48%, 0 58%); }
+.dg-c { clip-path: polygon(0 57%, 100% 47%, 100% 100%, 0 100%); }
+/* pede a fonte já no começo: os algarismos são desenhados com ela uma vez só */
+#battle-hud::after { content: '0'; position: absolute; left: -300px; top: 0; font: italic 700 20px GrenzeNum; }
 
-/* O JS põe o meio de cima dele no ponto (translate) e o tamanho (scale), a cada quadro */
-.bh-number { position: absolute; left: -400px; top: 0; width: 800px; line-height: 0; text-align: center; white-space: nowrap; transform-origin: 50% 0; }
+/* O JS o põe no ponto (translate) a cada quadro */
+.bh-number { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+.bh-number .run { position: absolute; left: 0; top: 0; white-space: nowrap; font: italic 700 132px/132px GrenzeNum; }
 
 /* O nome da Art de quem age, à direita, em cima do contador */
 .bh-art-name { position: absolute; left: 1120px; top: 752px; width: 1000px; text-align: center; white-space: nowrap; font: italic 600 48px Grenze; text-shadow: 0 3px 0 #07061c, 0 0 3px #07061c; }
 
-/* O banner "... ARTS!!": as quatro camadas (os três rastros e a palavra), uma em cima da outra; quem as anda é o JS */
-.bh-art-layer { position: absolute; left: 0; top: 732px; width: 1920px; height: 165px; display: flex; justify-content: center; }
-/* A imagem traz a folga da sombra e do itálico: a margem negativa a desconta entre as palavras, e a origem da escala é a borda da
-   letra, não a da imagem */
-.bh-art-layer img { flex: none; height: 165px; }
-.bh-art-layer img:first-child { margin-right: -44px; transform-origin: calc(100% - 36px) 50%; }
-.bh-art-layer img:last-child { transform-origin: 36px 50%; }
+/* O banner "... ARTS!!" (95_battle_banner.js): .ab é o meio dele, já inclinado; .ab-cut a janela que se abre no talho */
+.ab, .ab-in, .ab-in > div { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+/* alto o bastante para o "ARTS!!" não cobrir o HIT / TOTAL */
+.ab { left: 960px; top: 735px; }
+.ab-cut { position: absolute; overflow: hidden; }
+.ab-in { transform-origin: 0 0; }
+.ab-word, .ab-ghost, .ab-word > * { position: absolute; left: 0; top: 0; }
+.ab-word > img { width: 100%; height: 100%; }
+.ab-ghost { opacity: .15; }
+.ab-tex, .ab-heat { position: absolute; left: 0; top: 0; width: 200%; height: 400%; }
+.ab svg { position: absolute; left: 0; top: 0; overflow: visible; }
 
 /* Os resultados da vitória, na janela inteira (não no canvas): as colunas têm de casar com as vistas da tela dividida da engine */
 #bh-results { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: none; }
@@ -13157,6 +13169,42 @@ window.JRPGDemo = (function () {
     };
 })();
 ;
+// ==== 94_banner_glyphs.js ====
+// 94_banner_glyphs.js — GERADO pelo Extras/generate_art_banners.py: o contorno das palavras do banner das Arts (w e h antes do
+// size; d já no tamanho da tela). Quem usa é o 95_battle_banner.js.
+
+window.BANNER_GLYPHS = {
+ "size": 0.5,
+ "pad": 60,
+ "words": {
+  "new": {
+   "w": 900.1,
+   "h": 425.0,
+   "d": "M103.3 165.2 98.3 161.9 87.8 135.1Q86.7 131.9 85.1 127.8Q83.6 123.7 81.9 119.3Q80.2 114.8 78.8 110.7Q77.4 106.6 76.7 103.7H74.3L66.6 163.9H36.1L55.7 49.9H88L98.6 84.3Q99.4 86.9 100.7 90.8Q102 94.7 103.5 99.2Q105 103.7 106.4 107.8Q107.7 112 108.7 115.2H110.9L121.1 49.9H150.5L131.2 162.6ZM25.4 163.9 27.4 150.5 59.2 143.8 81.5 149 79.1 163.9ZM77.1 70 42.3 63.3 44.3 49.9H88ZM129.7 70 105.5 64.8 107.9 49.9H161.1L159.1 63.3ZM159.5 163.9 179 49.9H212.8L193.3 163.9ZM148.7 163.9 150.9 150.5 182.5 143.8 233.3 148.7 230.7 163.9ZM216.7 163.9 228.6 120.2H245.2L238.7 163.9ZM196.1 115 199.1 95.5 227 96.6 224 113.9ZM192.9 69.8 165.6 63.3 167.6 49.9H245.4L242.8 65ZM233.5 92.5 235.2 49.9H256.9L250 92.5ZM342.9 165.6 339.3 162.1 333.2 49.9H365.2L366.7 111.7L366.3 137.7H368.3L400.9 49.9L425.2 62L376.7 163.9ZM284.6 165.6 281.1 162.1 272.9 49.9H306.2L309.2 111.7L308.1 137.7H310.1L336 70L341.4 125.4H335.4L318.5 163.9ZM293.7 70 264 63.3 266 49.9H318.7L316.3 64.8ZM352 70 324.4 63.3 326.5 49.9H377.6L375.2 64.8ZM404.8 70 383 64.8 385.4 49.9H422.8L425.2 62Z"
+  },
+  "hyper": {
+   "w": 1199.9,
+   "h": 425.0,
+   "d": "M97.5 163.9 117 49.9H150.9L131.4 163.9ZM25.4 163.9 27.4 150.5 59.2 143.8 83.4 149 81 163.9ZM87.1 163.9 89.5 149 115 143.8 144.8 150.5 142.7 163.9ZM36.1 163.9 55.7 49.9H89.5L70 163.9ZM70.2 114.8 73 97.5H118L115.2 114.8ZM72 70 42.3 63.3 44.3 49.9H99.9L97.5 64.8ZM127.8 70 103.7 64.8 106.1 49.9H161.7L159.6 63.3ZM184.2 163.9 191.8 118.7 169.5 49.9H204.8L215.3 98.8H217.1L243.9 49.9L264 62L226.4 117.2L218.2 163.9ZM169.7 163.9 171.7 150.5 207.3 143.8 235.2 149 232.7 163.9ZM189 70 161.1 63.3 163.2 49.9H218.8L216.4 64.8ZM249.5 70 224.2 64.8 226.6 49.9H261.4L264 62ZM291.7 126.2 294.7 108.3H314.8Q320.9 108.3 324.4 105.1Q328 101.8 329.6 96.7Q331.1 91.6 331.5 86Q331.9 80.4 331.9 75.8Q331.9 68.7 330.1 66.3Q328.3 63.9 324.6 63.9Q323.7 63.9 321.2 64.5Q318.7 65.2 315.1 66.1Q311.6 67 308 68Q304.4 69.1 301.2 70L271.4 63.3L273.5 49.9H338.4Q345.8 49.9 352.2 52.5Q358.5 55.1 362.3 60.3Q366.1 65.5 366.1 73.7Q366.1 83.8 363.1 93.1Q360.2 102.4 354.7 109.9Q349.2 117.4 341.2 121.8Q333.2 126.2 323.1 126.2ZM254.5 163.9 256.5 150.5 288.4 143.8 320 149 317.6 163.9ZM265.3 163.9 284.8 49.9H318.7L299.1 163.9ZM368.1 163.9 387.7 49.9H421.5L402 163.9ZM357.4 163.9 359.6 150.5 391.2 143.8 442 148.7 439.4 163.9ZM425.4 163.9 437.3 120.2H453.9L447.4 163.9ZM404.8 115 407.8 95.5 435.7 96.6 432.7 113.9ZM401.6 69.8 374.3 63.3 376.3 49.9H454.1L451.5 65ZM442.2 92.5 443.9 49.9H465.6L458.7 92.5ZM497.6 119.3 500.8 101.2H518.4Q525.5 101.2 529.2 97.6Q532.9 94 534.2 88.1Q535.5 82.3 535.5 75.6Q535.5 69.4 534 66.6Q532.4 63.9 528.3 63.9Q527.2 63.9 524.6 64.5Q522 65.2 518.5 66.1Q515.1 67 511.4 68Q507.6 69.1 504.3 70L474.5 63.3L476.6 49.9H543.2Q554.7 49.9 562.2 54.9Q569.8 59.9 569.8 71.5Q569.8 80.4 566.9 88.9Q564 97.3 558.5 104.2Q553 111.1 545.4 115.2Q537.8 119.3 528.3 119.3ZM457.6 163.9 459.7 150.5 491.5 143.8 515.6 149 513.2 163.9ZM468.4 163.9 487.9 49.9H521.8L502.3 163.9ZM526.4 163.9 515.8 111.7H548L547.5 115.7Q549.1 120.6 550.5 124.5Q551.9 128.4 553.3 131.9Q554.7 135.5 556 138.7Q557.3 142 558.8 145.3L569.4 150.5L567.5 163.9Z"
+  },
+  "super": {
+   "w": 1163.5,
+   "h": 425.0,
+   "d": "M73.2 165.6Q65 165.6 56.6 165.3Q48.2 165 40.9 164.6Q33.5 164.1 28.1 163.7L44.1 144.4Q48.8 144.9 54.3 145.5Q59.8 146.1 65 146.4Q70.2 146.8 73.9 146.8Q75.2 146.8 76.3 145.9Q77.4 144.9 78.4 143.6Q79.3 142.3 79.8 140.9Q80.4 139.4 80.4 138.3Q80.4 134 78.1 130.3Q75.8 126.7 72 123.3Q68.3 119.8 64 116.5Q58.8 112.2 53.6 107.6Q48.4 102.9 45 97.3Q41.5 91.8 41.5 84.7Q41.5 81.3 42.6 77.2Q43.6 73 44.5 70.2Q46.6 67 52.1 63.1Q57.7 59.2 64.3 55.7Q70.9 52.1 76.6 49.8Q82.3 47.5 84.7 47.5Q86 47.5 90.6 47.8Q95.3 48 101.5 48.5Q107.7 49 113.7 49.5Q119.7 50.1 123.6 50.5L106.6 69.2Q103.3 68.5 97.9 67.8Q92.5 67 87.3 66.4Q82.1 65.7 79.3 65.7Q78 65.7 77.1 66.1Q76.1 66.5 75.6 67.3Q75 68.1 74.7 69.6Q74.5 71.1 74.5 73.3Q74.5 78.7 78.2 83.4Q81.9 88 87.1 92.7Q92.9 97.9 99.3 103.2Q105.7 108.5 110.2 114.7Q114.6 121 114.6 129.1Q114.6 132.3 113.7 136.5Q112.8 140.7 111.8 142.9Q109.4 146.4 104.1 150.4Q98.8 154.4 92.7 157.9Q86.5 161.3 81.2 163.5Q75.8 165.6 73.2 165.6ZM28.1 163.7 36.9 118.9H54.2L51 163.7ZM97.9 91.2 100.7 50.5H123.6L115.2 91.2ZM157.6 166.2Q143.8 166.2 135.8 160.2Q127.8 154.2 127.8 142.9Q127.8 140.7 128.1 138.1Q128.4 135.5 129.1 130.3Q129.9 125.2 131.6 115.7Q133.2 106.1 135.9 90.2Q138.6 74.3 142.7 49.9H176.6Q173.8 66.6 171.6 78.8Q169.5 91 168 99.6Q166.5 108.1 165.6 113.6Q164.7 119.1 164.2 122.3Q163.7 125.6 163.7 127.5Q163.7 133.6 165.8 135.6Q167.8 137.5 170.8 137.5Q172.5 137.5 175.5 136.7Q178.4 135.8 182.1 134.4Q185.7 133 189.3 131.6Q192.9 130.1 195.7 129V142.9Q191.6 145.7 185.7 149.6Q179.7 153.5 173.7 157.3Q167.6 161.1 163.2 163.6Q158.7 166.2 157.6 166.2ZM192.2 163.9 185.5 144.9 201.7 49.9H235.5L218.8 148.1L231.3 151.5L229.2 163.9ZM159.1 70 129.3 63.3 131.4 49.9H186.1L183.6 64.8ZM212.5 70 189.2 64.8 191.6 49.9H246.3L244.3 63.3ZM273.5 126.2 276.4 108.3H296.5Q302.7 108.3 306.2 105.1Q309.7 101.8 311.3 96.7Q312.9 91.6 313.3 86Q313.6 80.4 313.6 75.8Q313.6 68.7 311.9 66.3Q310.1 63.9 306.4 63.9Q305.5 63.9 303 64.5Q300.4 65.2 296.9 66.1Q293.4 67 289.7 68Q286.1 69.1 283 70L253.2 63.3L255.2 49.9H320.2Q327.6 49.9 333.9 52.5Q340.2 55.1 344.1 60.3Q347.9 65.5 347.9 73.7Q347.9 83.8 344.9 93.1Q341.9 102.4 336.4 109.9Q330.9 117.4 322.9 121.8Q315 126.2 304.9 126.2ZM236.3 163.9 238.3 150.5 270.1 143.8 301.7 149 299.3 163.9ZM247.1 163.9 266.6 49.9H300.4L280.9 163.9ZM349.9 163.9 369.4 49.9H403.3L383.8 163.9ZM339.1 163.9 341.4 150.5 373 143.8 423.8 148.7 421.2 163.9ZM407.2 163.9 419.1 120.2H435.7L429.2 163.9ZM386.6 115 389.5 95.5 417.4 96.6 414.5 113.9ZM383.4 69.8 356.1 63.3 358.1 49.9H435.9L433.2 65ZM423.9 92.5 425.6 49.9H447.4L440.5 92.5ZM479.4 119.3 482.5 101.2H500.2Q507.3 101.2 511 97.6Q514.7 94 516 88.1Q517.3 82.3 517.3 75.6Q517.3 69.4 515.7 66.6Q514.2 63.9 510.1 63.9Q508.9 63.9 506.3 64.5Q503.7 65.2 500.3 66.1Q496.9 67 493.1 68Q489.4 69.1 486.1 70L456.3 63.3L458.4 49.9H524.9Q536.5 49.9 544 54.9Q551.5 59.9 551.5 71.5Q551.5 80.4 548.7 88.9Q545.8 97.3 540.3 104.2Q534.8 111.1 527.2 115.2Q519.6 119.3 510.1 119.3ZM439.4 163.9 441.4 150.5 473.2 143.8 497.4 149 495 163.9ZM450.2 163.9 469.7 49.9H503.6L484 163.9ZM508.2 163.9 497.6 111.7H529.8L529.2 115.7Q530.9 120.6 532.3 124.5Q533.7 128.4 535.1 131.9Q536.5 135.5 537.8 138.7Q539.1 142 540.6 145.3L551.2 150.5L549.3 163.9Z"
+  },
+  "miracle": {
+   "w": 1360.0,
+   "h": 375.3,
+   "d": "M33.3 142.1 54.6 46.7H87.9L95.5 98H98.5L121.4 46.7H157.1L145.7 142.1H118L125.8 82.6H123.4Q123 83.9 122.5 85.1Q122 86.4 121.5 87.6Q120.9 88.9 120.4 89.9Q119.8 91 119.4 92Q118.9 93.1 118.4 94L98.7 135.3L80.4 138.1L74.4 136.2L68.6 100.4Q68.3 98.2 67.9 95.9Q67.5 93.5 67.1 91.1Q66.7 88.7 66.5 86.5Q66.3 84.3 66 82.5H63.6L52.4 142.1ZM23.9 142.1 25.6 130.9 51.5 125.3 67.8 129.6 65.8 142.1ZM108.8 142.1 110.8 129.6 131.4 125.3 156.3 130.9 154.6 142.1ZM66.9 63.5 42.8 57.9 44.5 46.7H87.9ZM138.2 63.5 121.4 46.7H166.4L164.8 57.9ZM168 142.1 184.3 46.7H212.6L196.3 142.1ZM158.9 142.1 160.6 130.9 187.3 125.3 208.3 129.6 206.3 142.1ZM198 63.5 173.1 57.9 174.8 46.7H222.1L220.1 59.1ZM245.6 104.7 248.3 89.6H263.1Q269 89.6 272.1 86.6Q275.2 83.6 276.3 78.7Q277.4 73.8 277.4 68.1Q277.4 63 276.1 60.7Q274.8 58.3 271.3 58.3Q270.4 58.3 268.2 58.9Q266 59.4 263.2 60.2Q260.3 61 257.2 61.8Q254.1 62.7 251.3 63.5L226.3 57.9L228.1 46.7H283.8Q293.4 46.7 299.8 50.9Q306.1 55.1 306.1 64.7Q306.1 72.2 303.6 79.3Q301.2 86.4 296.6 92.1Q292 97.9 285.7 101.3Q279.3 104.7 271.3 104.7ZM212.2 142.1 213.9 130.9 240.5 125.3 260.7 129.6 258.7 142.1ZM221.2 142.1 237.5 46.7H265.9L249.5 142.1ZM269.8 142.1 260.9 98.4H287.8L287.4 101.8Q288.8 105.8 289.9 109.1Q291.1 112.4 292.3 115.3Q293.4 118.3 294.5 121Q295.6 123.7 296.9 126.5L305.7 130.9L304.2 142.1ZM304.2 142.1 351.7 46.7 380 45.3 383 48.2 393.4 142.1H365.4L362.6 104.4L360.6 67.7H359.2L343.3 104.9L328.8 142.1ZM298 142.1 299.7 130.9 326.3 125.3 346.5 129.6 344.5 142.1ZM352.6 142.1 354.6 129.6 376 125.3 400.9 130.9 399.2 142.1ZM332.4 115.9 334.7 101.5H372.4L370.1 115.9ZM437.9 143.5Q433.7 143.5 428.8 141.9Q423.9 140.4 419.4 136.8Q414.9 133.2 412 127.3Q409.1 121.4 409.1 112.7Q409.1 107.4 410.1 100.8Q411.2 94.1 412.8 87.2Q414.4 80.3 416.4 74Q418.3 67.7 420.3 63Q424.7 60.2 430.6 57Q436.5 53.8 442.6 51Q448.7 48.2 453.5 46.5Q458.3 44.8 460.4 44.8Q461.4 44.8 464.6 44.9Q467.8 44.9 472 45.2Q476.2 45.4 480.6 45.6Q485 45.9 488.2 46.2L474.8 62.7Q471.4 61.5 467 60.6Q462.5 59.7 459.1 59.7Q457.4 59.7 455.6 60.1Q453.8 60.4 451.9 61.1Q450.1 61.9 448.1 66.4Q446.2 70.8 444.6 77.2Q442.9 83.6 441.6 90.4Q440.3 97.3 439.6 103.3Q438.9 109.3 438.9 112.7Q438.9 118.6 440.9 121.6Q442.9 124.5 446.3 125.4Q449.6 126.4 453.5 126.4H473.1L473 139.9Q471.3 140.4 467.4 140.9Q463.6 141.3 458.9 141.8Q454.1 142.3 449.6 142.6Q445.1 143 441.9 143.3Q438.7 143.5 437.9 143.5ZM453.5 139.9 464.2 107.2H477.8L473 139.9ZM466.7 81.2 469.1 46.2H488.2L481.2 81.2ZM489.8 142.1 506.1 46.7H534.5L518.1 142.1ZM480.8 142.1 482.6 130.9 509.1 125.3 551.6 128.6 549.4 142.1ZM536.2 142.1 546.6 108H561.1L556.1 142.1ZM519.8 63.5 494.9 57.9 496.6 46.7H547.9L545.8 59.1ZM571.2 142.1 587.6 46.7H615.9L599.6 142.1ZM562.2 142.1 564.1 130.9 590.5 125.3 633 129.3 630.8 142.1ZM619.2 142.1 629.1 105.5H643L637.5 142.1ZM601.9 101.2 604.4 84.8 627.7 85.7 625.2 100.2ZM599.2 63.3 576.4 57.9 578.1 46.7H643.1L641 59.3ZM633.2 82.3 634.6 46.7H652.8L647 82.3Z"
+  },
+  "arts": {
+   "w": 911.8,
+   "h": 334.8,
+   "d": "M28.3 124.3 68.3 44 92.1 42.8 94.6 45.3 103.4 124.3H79.8L77.4 92.6L75.7 61.7H74.5L61.2 93L49 124.3ZM23.1 124.3 24.5 114.9 46.9 110.2 63.9 113.8 62.2 124.3ZM69 124.3 70.7 113.8 88.7 110.2 109.6 114.9 108.2 124.3ZM52 102.3 54 90.1H85.7L83.7 102.3ZM138.2 92.9 140.4 80.2H152.9Q157.9 80.2 160.5 77.6Q163.1 75.1 164 70.9Q164.9 66.8 164.9 62.1Q164.9 57.8 163.8 55.8Q162.7 53.8 159.8 53.8Q159 53.8 157.2 54.3Q155.4 54.8 152.9 55.4Q150.5 56.1 147.9 56.8Q145.3 57.5 142.9 58.2L122 53.4L123.4 44H170.3Q178.4 44 183.7 47.6Q189 51.1 189 59.2Q189 65.5 187 71.5Q185 77.4 181.1 82.3Q177.2 87.1 171.9 90Q166.5 92.9 159.8 92.9ZM110 124.3 111.5 114.9 133.9 110.2 150.9 113.8 149.2 124.3ZM117.6 124.3 131.4 44H155.2L141.5 124.3ZM158.5 124.3 151 87.5H173.7L173.3 90.4Q174.5 93.8 175.5 96.5Q176.5 99.3 177.4 101.8Q178.4 104.3 179.3 106.6Q180.3 108.9 181.3 111.2L188.8 114.9L187.5 124.3ZM210.3 124.3 224 44H247.9L234.1 124.3ZM200 124.3 201.5 114.9 226.5 110.2 246.1 113.8 244.4 124.3ZM196.5 75.6 199.8 44H215L208.7 75.6ZM198.6 59.6 199.8 44H271.2L267.1 59.6L233.7 53.1ZM253.4 75.6 256 44H271.2L265.5 75.6ZM296.2 125.5Q290.4 125.5 284.5 125.3Q278.6 125.1 273.5 124.8Q268.3 124.5 264.5 124.2L275.8 110.6Q279 111 282.9 111.4Q286.8 111.7 290.4 112Q294.1 112.3 296.7 112.3Q297.6 112.3 298.4 111.6Q299.2 111 299.9 110Q300.5 109.1 300.9 108.1Q301.3 107 301.3 106.2Q301.3 103.2 299.7 100.7Q298 98.1 295.4 95.7Q292.8 93.3 289.8 90.9Q286.1 87.9 282.4 84.6Q278.8 81.4 276.3 77.4Q273.9 73.5 273.9 68.5Q273.9 66.2 274.6 63.2Q275.4 60.3 276 58.3Q277.5 56.1 281.4 53.3Q285.3 50.6 290 48.1Q294.6 45.6 298.6 44Q302.6 42.3 304.3 42.3Q305.2 42.3 308.5 42.5Q311.8 42.7 316.2 43Q320.6 43.4 324.7 43.8Q328.9 44.1 331.7 44.4L319.8 57.6Q317.4 57.1 313.6 56.6Q309.8 56.1 306.1 55.6Q302.5 55.2 300.5 55.2Q299.6 55.2 298.9 55.4Q298.3 55.7 297.9 56.3Q297.5 56.9 297.3 57.9Q297.1 59 297.1 60.5Q297.1 64.3 299.7 67.6Q302.3 70.9 306 74.1Q310.1 77.8 314.6 81.5Q319.1 85.3 322.3 89.7Q325.4 94.1 325.4 99.8Q325.4 102 324.8 105Q324.1 107.9 323.4 109.5Q321.7 112 318 114.8Q314.3 117.6 309.9 120.1Q305.6 122.5 301.8 124Q298 125.5 296.2 125.5ZM264.5 124.2 270.6 92.6H282.8L280.6 124.2ZM313.6 73.1 315.6 44.4H331.7L325.8 73.1ZM347.7 99.3Q347.2 99.3 345.8 98.3Q344.5 97.3 344.7 96.8L350.8 41.3Q354.5 40.6 358.6 39.9Q362.7 39.2 366.1 38.6Q369.6 38.1 370.7 38.1Q371.3 38.1 372.1 38.9Q373 39.7 373.7 40.7Q374.4 41.7 374.3 42.1L360.5 97.6Q357.4 98.1 353.4 98.7Q349.5 99.3 347.7 99.3ZM341.5 125.5Q340.9 125.5 339.9 124.6Q339 123.7 338.3 122.6Q337.6 121.4 337.7 120.9L341.4 107.6H360.5L358.8 124.2Q354.2 124.7 350.2 125.1Q346.1 125.5 341.5 125.5ZM396.1 99.3Q395.6 99.3 394.3 98.3Q393 97.3 393.1 96.8L399.3 41.3Q403 40.6 407.1 39.9Q411.2 39.2 414.6 38.6Q418 38.1 419.2 38.1Q419.7 38.1 420.6 38.9Q421.4 39.7 422.1 40.7Q422.9 41.7 422.7 42.1L409 97.6Q405.8 98.1 401.9 98.7Q398 99.3 396.1 99.3ZM390 125.5Q389.3 125.5 388.4 124.6Q387.5 123.7 386.8 122.6Q386.1 121.4 386.2 120.9L389.9 107.6H409L407.3 124.2Q402.7 124.7 398.6 125.1Q394.6 125.5 390 125.5Z"
+  }
+ }
+};
+;
 // ==== 95_battle_arts.js ====
 // 95_battle_arts.js — A PRÉVIA das Arts na barra de ação: quais já saem com o que foi digitado e quais ainda dão para completar.
 //
@@ -13260,6 +13308,164 @@ window.BattleArts = (function () {
     return { build, reachable };
 })();
 ;
+// ==== 95_battle_banner.js ====
+// 95_battle_banner.js — O banner "NEW / HYPER / SUPER / MIRACLE ARTS!!" do dash especial. Só desenha.
+//
+//   const b = ArtBanner.play(box, 'hyper');   // box = um elemento do tamanho do canvas (1920 x 1080)
+//   b.stop();   // a saída (OUT_S) e some          b.kill();   // some já
+//
+// Um talho cruza a tela e se parte em dois fios que se afastam; as duas palavras deslizam de dentro dele, uma de cada lado, e batem de
+// frente. Na saída os fios voltam e fecham em cima delas. A conta é fechada no tempo: draw(t, o) dá o quadro inteiro.
+//
+// O que pesa no Ultralight é pintar texto e canvas a cada quadro. Aqui a palavra é: a imagem do contorno, a textura correndo num
+// clip-path com a forma das letras e a imagem do brilho (Extras/generate_art_banners.py); lâminas e estilhaços são um path por cor.
+
+window.ArtBanner = (function () {
+    const G = window.BANNER_GLYPHS, SIZE = G.size, PAD = G.pad, IMG = 'images/battle/v2/';
+    /** A textura de cada palavra é a do bloco daquele tipo de Art na barra (.k-* do 96_battle.css; NEW = a Art comum). ARTS!! é neutro. */
+    const PAL = {
+        hyper: { tex: 'ember', hot: '#ffc27a', edge: '#ff4a1c', deep: '#7a0a12' },
+        super: { tex: 'rose', hot: '#ffe6fb', edge: '#ff45c8', deep: '#4c0a6a' },
+        miracle: { tex: 'sun', hot: '#fff6c8', edge: '#ffb01f', deep: '#6b2a00' },
+        new: { tex: 'aqua', hot: '#e2fdff', edge: '#35d6ff', deep: '#0a4a7a' },
+        arts: { tex: 'silver', hot: '#ffffff', edge: '#d5def5', deep: '#3a4468' }
+    };
+    /** Os instantes (s): o talho se abre, as palavras batem (o som UI_Art_Banner tem a batida neste ponto), quanto dura a saída. */
+    const CUT = .13, HIT = .36, OUT_S = .26;
+    /** A inclinação (rad). O lugar na tela é o .ab do CSS. */
+    const TILT = -.075;
+    /** Meia largura do recorte (sobra dos dois lados da tela) e o lado da textura. */
+    const HALF = 1300, TILE = Math.round(384 * SIZE);
+    const GHOSTS = 2;
+
+    const at = (t, a, b) => Math.max(0, Math.min(1, (t - a) / (b - a)));
+    const mix = (a, b, k) => a + (b - a) * k;
+    const outC = k => 1 - Math.pow(1 - k, 3), outX = k => k >= 1 ? 1 : 1 - Math.pow(2, -10 * k);
+    const rnd = s => { const v = Math.sin(s * 127.1 + 11.7) * 43758.5453; return v - Math.floor(v); };
+    const n = v => v.toFixed(1);
+    const move = (x, y) => `translate(${n(x)}px, ${n(y)}px)`;
+
+    /** Um polígono (pontos em volta de 0,0) girado e posto em x, y: o pedaço de path dele. */
+    function shape(points, x, y, ang) {
+        const c = Math.cos(ang), s = Math.sin(ang);
+        return 'M' + points.map(([a, b]) => n(x + a * c - b * s) + ' ' + n(y + a * s + b * c)).join('L') + 'Z';
+    }
+    /** Lâmina: um losango comprido, afiado nas duas pontas. */
+    const blade = (x, y, len, th, ang) => len < 1 || th < .3 ? '' :
+        shape([[-len / 2, 0], [-len * .12, -th / 2], [len * .3, -th * .34], [len / 2, 0], [len * .12, th / 2], [-len * .3, th * .34]], x, y, ang);
+
+    /** Estilhaços: from(s) -> [x, y, ângulo]; put(cor 0..3, path) recebe cada um. */
+    function shards(t, count, seed, power, from, put) {
+        if (t <= 0 || t > .72) return;
+        for (let i = 0; i < count; i++) {
+            const s = seed + i * 7.3, life = .3 + .42 * rnd(s + 1);
+            if (t > life) continue;
+            const p = from(s, i), a = p[2] + (rnd(s + 2) - .5) * .9, v = (500 + 1500 * Math.pow(rnd(s + 3), 2)) * power, slow = Math.exp(-5 * t), k = (1 - slow) / 5;
+            const q = 1 - t / life, len = (26 + 70 * rnd(s + 4)) * q * Math.min(1, t * 22 + .2), th = (5 + 11 * rnd(s + 5)) * q;
+            const vx = Math.cos(a) * v, vy = Math.sin(a) * v;
+            put(i % 4, shape([[len, 0], [-len * .25, -th / 2], [-len * .6, 0], [-len * .25, th / 2]],
+                p[0] + vx * k, p[1] + vy * k + 420 * t * t, Math.atan2(vy * slow + 840 * t, vx * slow)));
+        }
+    }
+    /** O tremor de uma pancada em t = 0. */
+    const quake = (t, power) => { if (t < 0 || t > .32) return [0, 0]; const q = power * Math.pow(1 - t / .32, 2); return [Math.sin(t * 95) * q, Math.cos(t * 81) * q * .7]; };
+
+    function wordHtml(key) {
+        const g = G.words[key], box = `width:${n(g.w * SIZE)}px;height:${n(g.h * SIZE)}px`, cut = `${box};clip-path:path('${g.d}')`;
+        let html = '';
+        for (let i = 0; i < GHOSTS; i++) html += `<div class="ab-ghost" style="${cut};background:${PAL[key].hot}"></div>`;
+        return html + `<div class="ab-word" style="${box}"><img src="${IMG}ab_${key}_back.png"><div style="${cut}">` +
+            `<div class="ab-tex" style="background-image:url(${IMG}t_${PAL[key].tex}.png);background-size:${TILE}px ${TILE}px;margin:-${TILE}px 0 0 -${TILE}px"></div>` +
+            `<div class="ab-heat" style="background:${PAL[key].hot}"></div></div><img src="${IMG}ab_${key}_rim.png"></div>`;
+    }
+
+    function play(box, key) {
+        const A = G.words[key], B = G.words.arts, pa = PAL[key], pb = PAL.arts;
+        // de baixo para cima
+        const COLORS = [pa.deep, pb.deep, pa.edge, pb.edge, pa.hot, pb.hot, '#fff'], DEEP = 0, EDGE = 2, HOT = 4, WHITE = 6;
+        const root = document.createElement('div');
+        root.className = 'ab';
+        root.innerHTML = `<div class="ab-cut" style="left:${-HALF}px;width:${HALF * 2}px"><div class="ab-in" style="left:${HALF}px"><div>${wordHtml(key)}</div><div>${wordHtml('arts')}</div></div></div>` +
+            `<svg width="10" height="10">${COLORS.map(c => `<path fill="${c}"/>`).join('')}</svg>`;
+        box.append(root);
+        const cut = root.children[0], inner = cut.children[0], svg = root.children[1], paths = Array.from(svg.children);
+        const words = Array.from(inner.children).map(w => ({ ghosts: Array.from(w.querySelectorAll('.ab-ghost')), body: w.querySelector('.ab-word'), tex: w.querySelector('.ab-tex'), heat: w.querySelector('.ab-heat') }));
+
+        // tudo daqui para baixo em px de antes do SIZE, com o 0,0 no meio do banner
+        const tot = (A.w - PAD * 2) + (B.w - PAD * 2) * .52, ax = -tot / 2 - PAD, bx = tot / 2 - B.w + PAD, ay = -280, by = -28;
+
+        function draw(t, o) {
+            const e = o >= 0 ? Math.pow(at(o, 0, .24), 3) : 0, out = o >= 0;
+            const open = t < CUT ? 0 : outC(at(t, CUT, HIT)) * (1 - e), spread = at(t, CUT, HIT + .06), h = 264 * open, hit = t - HIT, k = at(t, HIT, HIT + .3);
+            const q1 = quake(t - CUT, 14), q2 = quake(hit, 32);
+            root.style.transform = `${move((q1[0] + q2[0]) * SIZE, (q1[1] + q2[1]) * SIZE)} rotate(${TILT}rad)`;
+
+            // cada palavra vem do seu lado, bate, recua e segue andando devagar
+            const off = hit < 0 ? mix(-860, 46, Math.pow(at(t, CUT, HIT), 1.6)) : 46 * (1 - outC(at(t, HIT, HIT + .16))) - Math.sin(k * Math.PI) * 46 * (1 - k) + hit * 9;
+            const half = spread < 1 || out ? h * SIZE : 400;
+            cut.style.display = open > .01 ? '' : 'none';
+            cut.style.top = n(-half) + 'px';
+            cut.style.height = n(half * 2) + 'px';
+            inner.style.transform = `${move(0, half)} scale(1, ${mix(.45, 1, open).toFixed(3)})`;
+            const heat = hit < 0 ? .55 : .95 * (1 - at(t, HIT, HIT + .28)), trail = hit < 0 || out;
+            words.forEach((w, i) => {
+                const x = i ? bx : ax, y = i ? by : ay, side = i ? -1 : 1, d = off - e * 420;
+                w.ghosts.forEach((g, j) => {
+                    g.style.display = trail ? '' : 'none';
+                    if (trail) g.style.transform = move((x + side * (d - (j + 1) * 80 * (out ? -1 : 1))) * SIZE, y * SIZE);
+                });
+                w.body.style.transform = move((x + side * d) * SIZE, y * SIZE);
+                w.tex.style.transform = move(-((t * 210 * SIZE) % TILE), (t * 40 * SIZE) % TILE);
+                w.heat.style.opacity = heat.toFixed(3);
+            });
+
+            const d = COLORS.map(() => ''), S = SIZE, px = 120 * S;
+            if (k > 0 && k < 1) {                              // o X da pancada
+                d[HOT + 1] += blade(px, 0, 1240 * S * outX(k * 1.4), 60 * S * (1 - k), -.5);
+                d[EDGE] += blade(px, 0, 1000 * S * outX(k * 1.4), 44 * S * (1 - k), .95);
+            }
+            const of = side => (c, path) => { d[(c === 0 ? HOT : c === 3 ? DEEP : EDGE) + side] += path; };
+            const burst = (dir, spreadA) => s => [px + (rnd(s) - .5) * 260 * S, 0, dir + (rnd(s + 9) - .5) * spreadA];
+            shards(hit, 30, 17, 1.35 * S, burst(Math.PI, 2.6), of(0));
+            shards(hit, 26, 57, 1.35 * S, burst(0, 2.6), of(1));
+            shards(t - CUT, 26, 2100, .9 * S, (s, i) => [1920 * (rnd(s) - .5), 0, (i % 2 ? 1 : -1) * (Math.PI / 2 + rnd(s + 8) - .5)], of(0));
+            // o talho; os dois fios que se afastam; na saída, os fios que voltam e fecham
+            const z = 1 - at(t, CUT, CUT + .12), c = outC(at(t, 0, CUT));
+            if (z > 0) {
+                d[EDGE] += blade(mix(-1160, 0, c), 0, 2300 * c, 20 * z, 0);
+                d[WHITE] += blade(mix(-1160, 0, c), 0, 2300 * c, 8 * z, 0);
+            }
+            const f = out ? Math.sin(e * Math.PI) : t < CUT ? 0 : 1 - spread, len = out ? mix(.6, 1.1, e) : mix(1, .5, spread);
+            if (f > 0) [-1, 1].forEach((side, i) => {
+                d[EDGE + i] += blade(0, side * h * S, 2200 * len, 16 * f, 0);
+                d[WHITE] += blade(0, side * h * S, 1900 * len, 6 * f, 0);
+            });
+            const any = d.some(v => v);
+            svg.style.display = any ? '' : 'none';
+            if (any) d.forEach((v, i) => paths[i].setAttribute('d', v || 'M0 0'));
+        }
+
+        let t = 0, o = -1, last = Date.now(), dead = false;
+        const kill = () => { dead = true; root.remove(); };
+        // setTimeout e não requestAnimationFrame: no jogo ele para no quadro em que nada muda (ARCHITECTURE.md, regra 2)
+        const frame = () => {
+            if (dead) return;
+            const now = Date.now(), dt = Math.min(now - last, 60) / 1000;
+            last = now;
+            t += dt;
+            if (o >= 0) o += dt;
+            if (o > OUT_S) { kill(); if (typeof kickUIRepaint === 'function') kickUIRepaint(); return; }
+            draw(t, o);
+            setTimeout(frame, 15);
+        };
+        draw(0, -1);
+        setTimeout(frame, 15);
+        return { stop() { if (o < 0) o = 0; }, kill, draw(a, b) { dead = true; draw(a, b === undefined ? -1 : b); } };
+    }
+
+    return { play, images: Object.keys(PAL).map(k => [`ab_${k}_back`, `ab_${k}_rim`]).reduce((a, b) => a.concat(b), []) };
+})();
+;
 // ==== 95_battle_kit.js ====
 // 95_battle_kit.js — As peças que o menu (96_battle.js) e o HUD (97_battle_hud.js) da luta dividem: o card do herói, a placa do
 // inimigo, as barras, os dígitos e o cache das imagens. Só desenho.
@@ -13270,7 +13476,7 @@ window.BattleKit = (function () {
     const FACES = { Vahn: 'ember', Noa: 'gale', Gala: 'storm' };
     const IMAGES = ['bar_frame', 'blade_down', 'blade_hot', 'blade_left', 'blade_off', 'blade_right', 'blade_up', 'pad', 'panel', 'plate',
         'plate_bronze', 'plate_gold', 'shard_ember', 'shard_gale', 'shard_storm', 'vahn', 'noa', 'gala', 't_aqua', 't_azure', 't_crimson',
-        't_ember', 't_gold', 't_ink', 't_jade', 't_lapis', 't_rose', 't_sun'];
+        't_ember', 't_gold', 't_ink', 't_jade', 't_lapis', 't_rose', 't_silver', 't_sun'];
     const SHIELD = '<svg class="guard" viewBox="0 0 24 28"><path d="M12 1 23 5v8c0 7-5 11.5-11 14C6 24.500 1 20 1 13V5z"/></svg>';
 
     const el = id => document.getElementById(id);
@@ -13289,7 +13495,10 @@ window.BattleKit = (function () {
     /** Guardadas aqui, as imagens já estão decodificadas quando a tela aparece. Só a partir da primeira luta. */
     function preload() {
         if (images) return;
-        images = IMAGES.map(n => IMG + n + '.png').map(src => { const i = new Image(); i.src = src; return i; });
+        images = IMAGES.concat(ArtBanner.images).map(n => IMG + n + '.png').map(src => { const i = new Image(); i.src = src; return i; });
+        const all = document.createElement('div');             // os dez algarismos do golpe, desenhados antes do primeiro
+        all.innerHTML = digits(1234567890);
+        images.push(all);
     }
 
     const ratio = (cur, max) => max > 0 ? Math.max(0, Math.min(1, cur / max)) : 0;
@@ -13318,7 +13527,42 @@ window.BattleKit = (function () {
     const foePlate = (e, x) => `<div class="plate foe" style="left:${x}px"><img class="bg" src="${IMG}plate.png"><div class="body"><div class="who">${icon(e)}` +
         `<span class="name">${esc(e.name)}</span>${e.capture ? `<img class="ico" src="${IMG}capture.png">` : ''}${foeLv(e)}</div>${stat('hp', e.hp, e.maxhp, low(e.hp, e.maxhp))}</div></div>`;
 
-    const digits = (value, cls) => String(Math.max(value | 0, 0)).split('').map(d => `<img class="${cls || ''}" src="images/battle/digit_${d}.png">`).join('');
+    // O algarismo de um golpe com o degradê do original (vermelho -> amarelo), em duas imagens: o contorno com a sombra e a letra. O
+    // Ultralight não pinta degradê em texto, a máscara do CSS fura a página (na luta ela é transparente) e o contorno de texto pisca
+    // enorme dentro de um scale. Então a fonte desenha cada algarismo num canvas, uma vez, e o degradê entra só em cima da letra.
+    // 120 x 150 (no dobro), com a letra de 132 px em (20, 115): o .dg do 97_battle_hud.css conta com isso
+    const glyphs = {};
+    function glyph(d) {
+        if (glyphs[d]) return glyphs[d];
+        const make = (paint) => {
+            const c = document.createElement('canvas'), x = c.getContext('2d');
+            c.width = 240;
+            c.height = 300;
+            x.scale(2, 2);
+            x.font = 'italic 700 132px GrenzeNum';
+            paint(x);
+            return c.toDataURL();
+        };
+        let width = 0;
+        const back = make((x) => {
+            width = x.measureText(d).width;
+            x.fillStyle = 'rgba(0, 0, 0, .55)';
+            x.fillText(d, 27, 124);
+            x.fillStyle = '#292929';
+            for (let i = 0; i < 16; i++) x.fillText(d, 20 + 4.2 * Math.cos(i * Math.PI / 8), 115 + 4.2 * Math.sin(i * Math.PI / 8));
+        });
+        const face = make((x) => {
+            x.fillStyle = '#f6de6a';
+            x.fillText(d, 20, 115);
+            const g = x.createLinearGradient(0, 30, 0, 115);
+            [[0, '#a42008'], [.12, '#a42008'], [.92, '#f6de6a'], [1, '#f6de6a']].forEach(([at, color]) => g.addColorStop(at, color));
+            x.globalCompositeOperation = 'source-atop';
+            x.fillStyle = g;
+            x.fillRect(0, 0, 120, 150);
+        });
+        return (glyphs[d] = `<span class="dg" style="width:${(width / 132).toFixed(4)}em"><img class="dg-a" src="${back}"><img class="dg-b" src="${face}"><img class="dg-c" src="${face}"></span>`);
+    }
+    const digits = (value) => String(Math.max(value | 0, 0)).split('').map(glyph).join('');
 
     /** UM ponto de saída: o aperto vai ao C++, que confere tudo (regra 22). */
     function send(action, a, b) {
@@ -13910,8 +14154,8 @@ window.JRPGBattle = (function () {
 //   JRPGBattleHUD.foe({ slot, name, lv, hp, maxhp, el, capture, boss })
 //       o inimigo que apanha: a placa no canto; com boss, a barra grande no topo (sem número).
 //   JRPGBattleHUD.numbers([{ id, value, x, y, h }])
-//       todos os números de golpe no ar, a cada quadro (o que não vem na lista some): x = o meio, y = o topo e h = a altura, em
-//       frações da tela. Cada id novo também soma no contador fixo HIT / TOTAL.
+//       todos os números de golpe no ar, a cada quadro (o que não vem na lista some, cortado ao meio): x = o meio e y = o topo, em
+//       frações da tela (h, a altura do original, não é usada: o tamanho é o da fonte). Cada id novo também soma no contador fixo HIT / TOTAL.
 //   JRPGBattleHUD.summary({ hits, damage })
 //       o fim da ação: o contador fica com estes valores até o combatHide.
 //   JRPGBattleHUD.art({ name } | { banner: 'new'|'hyper'|'super'|'miracle' } | null)
@@ -13955,20 +14199,15 @@ window.JRPGBattleHUD = (function () {
     const TICK_EVERY_MS = 55;
 
     /** A altura do dígito no CSS (.bh-digit) */
-    const DIGIT_H = 110;
+    /** Um número de golpe: a batida da entrada, o atraso por dígito, o corte da saída e quanto ele fica no ar (os 37 quadros do C++). */
+    const SLAM_MS = 190, DIGIT_STEP_MS = 28, CUT_MS = 210, NUMBER_LIFE_MS = 617;
+    /** Os lugares para onde os números voam (px do canvas): o primeiro livre. Uma rajada não empilha. */
+    const PLACES = [[0, 0], [215, 14], [-215, 14], [0, 112], [215, 126], [-215, 126]];
     /** Sem golpe novo e sem o summary (o dano de veneno não tem), o contador some sozinho. Passa do clip de Art mais longo. */
     const COUNT_IDLE_MS = 12000;
 
-    // O banner das Arts (FUN_801E2524 / FUN_801E2650): um relógio que anda 8 por quadro de tela até 0xF0. Cada camada é a mesma
-    // palavra num ponto da viagem dela (offset) e some quando chega (gate); a opaca é a última
-    const BANNER_LAYERS = [
-        { offset: 0x30, gate: 0xF0, opacity: 0.1 },
-        { offset: 0x20, gate: 0xE0, opacity: 0.2 },
-        { offset: 0x10, gate: 0xD0, opacity: 0.4 },
-        { offset: 0, gate: Infinity, opacity: 1 }
-    ];
-    /** A largura parada de cada palavra no original (px de 320): dá o quanto ela começa esticada. */
-    const BANNER_WIDTH = { new: 72, hyper: 112, miracle: 128, super: 112, arts: 104 };
+    /** O som do banner das Arts: um asset do projeto do jogo (a batida cai no HIT do 95_battle_banner.js). */
+    const BANNER_SOUND = '/Game/Legaia/Battle/Party/Sounds/UI_Art_Banner.UI_Art_Banner';
 
     /** Uma fração da tela para o canvas 1920x1080 (o canvas é centrado e escalado por --scale-factor). */
     function toStage(fraction, windowSize, stageSize) {
@@ -14024,7 +14263,7 @@ window.JRPGBattleHUD = (function () {
     /** Quem está no canto: { key, hp }, e o boss na barra do topo. null = ninguém. */
     let corner = null, boss = null;
     let count = { hits: 0, total: 0, closed: false };
-    let countTimer = null, bannerTimer = null;
+    let countTimer = null, banner = null;
     /** Os números de golpe na tela: id -> o elemento. */
     let numberNodes = {};
 
@@ -14050,9 +14289,36 @@ window.JRPGBattleHUD = (function () {
         count.hits++;
         count.total += value | 0;
         drawCount();
-        el('bh-count').querySelectorAll('span').forEach(n => n.animate([{ transform: 'scale(1.25)' }, { transform: 'none' }], { duration: 170, easing: 'ease-out' }));
+        el('bh-count').querySelectorAll('div > span').forEach(n => n.animate([{ transform: 'scale(1.25)' }, { transform: 'none' }], { duration: 170, easing: 'ease-out' }));
         clearTimeout(countTimer);
         countTimer = setTimeout(clearCount, COUNT_IDLE_MS);
+    }
+
+    function showNumber(box, value) {
+        const node = document.createElement('div'), run = document.createElement('div');
+        node.className = 'bh-number';
+        run.className = 'run';
+        run.innerHTML = K.digits(value);
+        node.appendChild(run);
+        box.appendChild(node);
+        node.half = run.offsetWidth / 2;
+        node.born = performance.now();
+        const live = Object.values(numberNodes).sort((a, b) => a.born - b.born);
+        const place = PLACES.findIndex((_, i) => !live.some(n => n.place === i));
+        node.place = place < 0 ? live[0].place : place;        // tudo ocupado: o lugar do mais antigo, que some primeiro
+        [...run.children].forEach((d, i) => d.animate(
+            [{ transform: 'translate(0, -34px) scale(1.6)', opacity: .4 }, { transform: 'translate(0, 5px) scale(.88)', opacity: 1, offset: .55 }, { transform: 'none', opacity: 1 }],
+            { duration: SLAM_MS, delay: i * DIGIT_STEP_MS, easing: 'ease-out', fill: 'backwards' }));
+        return node;
+    }
+
+    /** A saída: uma lâmina passa e as duas metades escorregam. */
+    function cutNumber(node) {
+        const go = (sel, x, y) => node.querySelectorAll(sel).forEach(n => n.animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${x}px, ${y}px)`, opacity: 0 }], { duration: CUT_MS, easing: 'ease-in', fill: 'forwards' }));
+        go('.dg-b', 34, -16);
+        go('.dg-c', -34, 16);
+        node.querySelectorAll('.dg-a').forEach(n => { n.style.opacity = 0; });
+        setTimeout(() => { node.remove(); repaint(); }, CUT_MS);
     }
 
     function clearCount() {
@@ -14235,23 +14501,20 @@ window.JRPGBattleHUD = (function () {
             list.forEach((n) => {
                 let node = numberNodes[n.id];
                 if (!node) {
-                    node = document.createElement('div');
-                    node.className = 'bh-number';
-                    node.innerHTML = K.digits(n.value, 'bh-digit');
+                    node = showNumber(box, n.value);
+                    numberNodes[n.id] = node;                  // já ocupa o lugar para os outros desta mesma lista
                     hit(n.value);
-                    box.appendChild(node);
                     changed = true;
                 }
                 kept[n.id] = node;
                 const top = toStage(n.y, window.innerHeight, STAGE_H);
-                const height = toStage(n.y + n.h, window.innerHeight, STAGE_H) - top;
-                const half = String(n.value).length * height * 0.45 + EDGE;   // um dígito tem ~0,9 da altura de largura
-                const x = clamp(toStage(n.x, window.innerWidth, STAGE_W), left + half, right - half);
-                node.style.transform = 'translate(' + x.toFixed(1) + 'px,' + top.toFixed(1) + 'px) scale(' + (height / DIGIT_H).toFixed(3) + ')';
+                const [dx, dy] = PLACES[node.place], out = 1 - Math.pow(1 - Math.min((performance.now() - node.born) / NUMBER_LIFE_MS, 1), 3);
+                const x = clamp(toStage(n.x, window.innerWidth, STAGE_W) + dx * out, left + node.half + EDGE, right - node.half - EDGE);
+                node.style.transform = `translate(${(x - node.half).toFixed(1)}px, ${(top + dy * out).toFixed(1)}px) rotate(${((dx ? Math.sign(dx) * 5 : -4) * out).toFixed(2)}deg)`;
             });
             Object.keys(numberNodes).forEach((id) => {
                 if (!kept[id]) {
-                    numberNodes[id].remove();
+                    cutNumber(numberNodes[id]);
                     changed = true;
                 }
             });
@@ -14318,29 +14581,15 @@ window.JRPGBattleHUD = (function () {
         art(data) {
             const box = el('bh-art');
             if (!box) return;
-            clearTimeout(bannerTimer);
-            box.innerHTML = '';
+            const old = box.querySelector('.bh-art-name');
+            if (old) old.remove();
+            if (banner) banner.stop();                         // ele sai sozinho, por cima do nome que entra
+            banner = null;
             if (data && data.name) {
-                box.innerHTML = `<div class="bh-art-name" style="color:${JRPGBattle.colorOf(data.name)}">${esc(data.name)}</div>`;
+                box.insertAdjacentHTML('beforeend', `<div class="bh-art-name" style="color:${JRPGBattle.colorOf(data.name)}">${esc(data.name)}</div>`);
             } else if (data && data.banner) {
-                box.innerHTML = BANNER_LAYERS.map((l) => '<div class="bh-art-layer" style="opacity:' + l.opacity + '">' +
-                    '<img src="images/battle/art_' + data.banner + '.png"><img src="images/battle/art_arts.png"></div>').join('');
-                const layers = Array.from(box.children);
-                const t0 = Date.now();
-                // setTimeout e não requestAnimationFrame: no jogo ele para no quadro em que nada muda (ARCHITECTURE.md, regra 2)
-                const step = () => {
-                    const level = Math.min((Date.now() - t0) * 0.06 * 8, 0xF0);
-                    BANNER_LAYERS.forEach((l, i) => {
-                        const left = 480 - Math.min(level - l.offset + 0x30, 0xF0) * 2;   // quanto falta da viagem
-                        const high = 1 + left * 0.7 / 34;
-                        layers[i].style.display = level < l.gate ? '' : 'none';
-                        layers[i].children[0].style.transform = 'scale(' + (1 + left / BANNER_WIDTH[data.banner]).toFixed(3) + ',' + high.toFixed(3) + ')';
-                        layers[i].children[1].style.transform = 'scale(' + (1 + left / BANNER_WIDTH.arts).toFixed(3) + ',' + high.toFixed(3) + ')';
-                    });
-                    if (level < 0xF0) bannerTimer = setTimeout(step, 16);
-                    else repaint();
-                };
-                step();
+                banner = ArtBanner.play(box, data.banner);
+                play(BANNER_SOUND);
             }
             repaint();
         },

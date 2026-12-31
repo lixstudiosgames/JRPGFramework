@@ -10,22 +10,35 @@
 #bh-count { transition: opacity .25s; }
 #bh-count.off { opacity: 0; }
 
-/* Os dígitos são imagens (Extras/generate_battle_digits.py): o Ultralight não pinta o degradê vermelho -> amarelo em texto */
-.bh-digit { height: 110px; margin-right: -4px; vertical-align: bottom; }
+/* Os algarismos do golpe. A Grenze só tem os antigos (sobem e descem da linha) e o Ultralight ignora o lnum, por isso esta
+   fonte é a mesma Grenze 700 com os alinhados no lugar deles */
+@font-face { font-family: GrenzeNum; src: url('fonts/Grenze-Italic-700-Lining.ttf') format('truetype'); font-weight: 700; font-style: italic; }
+.dg { position: relative; display: inline-block; height: 1em; margin-right: -3px; line-height: 1; transform-origin: 50% 70%; }
+/* a: o contorno e a sombra; b e c: a letra (as imagens do BattleKit.digits), em metade de cima e de baixo: na saída elas se separam */
+.dg img { position: absolute; left: -.1515em; top: -.0112em; width: .9091em; height: 1.1364em; }
+.dg-b { clip-path: polygon(0 0, 100% 0, 100% 48%, 0 58%); }
+.dg-c { clip-path: polygon(0 57%, 100% 47%, 100% 100%, 0 100%); }
+/* pede a fonte já no começo: os algarismos são desenhados com ela uma vez só */
+#battle-hud::after { content: '0'; position: absolute; left: -300px; top: 0; font: italic 700 20px GrenzeNum; }
 
-/* O JS põe o meio de cima dele no ponto (translate) e o tamanho (scale), a cada quadro */
-.bh-number { position: absolute; left: -400px; top: 0; width: 800px; line-height: 0; text-align: center; white-space: nowrap; transform-origin: 50% 0; }
+/* O JS o põe no ponto (translate) a cada quadro */
+.bh-number { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+.bh-number .run { position: absolute; left: 0; top: 0; white-space: nowrap; font: italic 700 132px/132px GrenzeNum; }
 
 /* O nome da Art de quem age, à direita, em cima do contador */
 .bh-art-name { position: absolute; left: 1120px; top: 752px; width: 1000px; text-align: center; white-space: nowrap; font: italic 600 48px Grenze; text-shadow: 0 3px 0 #07061c, 0 0 3px #07061c; }
 
-/* O banner "... ARTS!!": as quatro camadas (os três rastros e a palavra), uma em cima da outra; quem as anda é o JS */
-.bh-art-layer { position: absolute; left: 0; top: 732px; width: 1920px; height: 165px; display: flex; justify-content: center; }
-/* A imagem traz a folga da sombra e do itálico: a margem negativa a desconta entre as palavras, e a origem da escala é a borda da
-   letra, não a da imagem */
-.bh-art-layer img { flex: none; height: 165px; }
-.bh-art-layer img:first-child { margin-right: -44px; transform-origin: calc(100% - 36px) 50%; }
-.bh-art-layer img:last-child { transform-origin: 36px 50%; }
+/* O banner "... ARTS!!" (95_battle_banner.js): .ab é o meio dele, já inclinado; .ab-cut a janela que se abre no talho */
+.ab, .ab-in, .ab-in > div { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+/* alto o bastante para o "ARTS!!" não cobrir o HIT / TOTAL */
+.ab { left: 960px; top: 735px; }
+.ab-cut { position: absolute; overflow: hidden; }
+.ab-in { transform-origin: 0 0; }
+.ab-word, .ab-ghost, .ab-word > * { position: absolute; left: 0; top: 0; }
+.ab-word > img { width: 100%; height: 100%; }
+.ab-ghost { opacity: .15; }
+.ab-tex, .ab-heat { position: absolute; left: 0; top: 0; width: 200%; height: 400%; }
+.ab svg { position: absolute; left: 0; top: 0; overflow: visible; }
 
 /* Os resultados da vitória, na janela inteira (não no canvas): as colunas têm de casar com as vistas da tela dividida da engine */
 #bh-results { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: none; }

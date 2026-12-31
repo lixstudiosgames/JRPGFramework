@@ -167,10 +167,9 @@
 #bh-count { right: 626px; bottom: 70px; min-width: 268px; font: italic 600 50px/84px Grenze; white-space: nowrap; text-shadow: 0 3px 0 #07061c, 0 0 4px #07061c; }
 #bh-count div { display: flex; justify-content: space-between; align-items: center; height: 98px; }
 #bh-count i { font-style: italic; margin-right: 26px; }
-#bh-count span { transform-origin: 100% 60%; line-height: 0; }
-#bh-count img { height: 88px; margin-left: -4px; }
+#bh-count div > span { transform-origin: 100% 60%; font: italic 700 96px/98px GrenzeNum; }
 #bh-count .total { height: 68px; }
-#bh-count .total img { height: 60px; margin-left: -3px; }
+#bh-count .total > span { font-size: 68px; line-height: 70px; }
 .b2 .plan { position: absolute; left: 234px; bottom: 214px; white-space: nowrap; text-shadow: 0 2px 0 #07061c, 0 0 3px #07061c, 0 0 3px #07061c; }
 .b2 .plate.noface .plan { left: 70px; }
 .b2 .plan b { font: italic 600 46px/50px Grenze; color: var(--hot); }

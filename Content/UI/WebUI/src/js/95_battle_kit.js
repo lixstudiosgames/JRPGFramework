@@ -7,7 +7,7 @@ window.BattleKit = (function () {
     const FACES = { Vahn: 'ember', Noa: 'gale', Gala: 'storm' };
     const IMAGES = ['bar_frame', 'blade_down', 'blade_hot', 'blade_left', 'blade_off', 'blade_right', 'blade_up', 'pad', 'panel', 'plate',
         'plate_bronze', 'plate_gold', 'shard_ember', 'shard_gale', 'shard_storm', 'vahn', 'noa', 'gala', 't_aqua', 't_azure', 't_crimson',
-        't_ember', 't_gold', 't_ink', 't_jade', 't_lapis', 't_rose', 't_sun'];
+        't_ember', 't_gold', 't_ink', 't_jade', 't_lapis', 't_rose', 't_silver', 't_sun'];
     const SHIELD = '<svg class="guard" viewBox="0 0 24 28"><path d="M12 1 23 5v8c0 7-5 11.5-11 14C6 24.500 1 20 1 13V5z"/></svg>';
 
     const el = id => document.getElementById(id);
@@ -26,7 +26,10 @@ window.BattleKit = (function () {
     /** Guardadas aqui, as imagens já estão decodificadas quando a tela aparece. Só a partir da primeira luta. */
     function preload() {
         if (images) return;
-        images = IMAGES.map(n => IMG + n + '.png').map(src => { const i = new Image(); i.src = src; return i; });
+        images = IMAGES.concat(ArtBanner.images).map(n => IMG + n + '.png').map(src => { const i = new Image(); i.src = src; return i; });
+        const all = document.createElement('div');             // os dez algarismos do golpe, desenhados antes do primeiro
+        all.innerHTML = digits(1234567890);
+        images.push(all);
     }
 
     const ratio = (cur, max) => max > 0 ? Math.max(0, Math.min(1, cur / max)) : 0;
@@ -55,7 +58,42 @@ window.BattleKit = (function () {
     const foePlate = (e, x) => `<div class="plate foe" style="left:${x}px"><img class="bg" src="${IMG}plate.png"><div class="body"><div class="who">${icon(e)}` +
         `<span class="name">${esc(e.name)}</span>${e.capture ? `<img class="ico" src="${IMG}capture.png">` : ''}${foeLv(e)}</div>${stat('hp', e.hp, e.maxhp, low(e.hp, e.maxhp))}</div></div>`;
 
-    const digits = (value, cls) => String(Math.max(value | 0, 0)).split('').map(d => `<img class="${cls || ''}" src="images/battle/digit_${d}.png">`).join('');
+    // O algarismo de um golpe com o degradê do original (vermelho -> amarelo), em duas imagens: o contorno com a sombra e a letra. O
+    // Ultralight não pinta degradê em texto, a máscara do CSS fura a página (na luta ela é transparente) e o contorno de texto pisca
+    // enorme dentro de um scale. Então a fonte desenha cada algarismo num canvas, uma vez, e o degradê entra só em cima da letra.
+    // 120 x 150 (no dobro), com a letra de 132 px em (20, 115): o .dg do 97_battle_hud.css conta com isso
+    const glyphs = {};
+    function glyph(d) {
+        if (glyphs[d]) return glyphs[d];
+        const make = (paint) => {
+            const c = document.createElement('canvas'), x = c.getContext('2d');
+            c.width = 240;
+            c.height = 300;
+            x.scale(2, 2);
+            x.font = 'italic 700 132px GrenzeNum';
+            paint(x);
+            return c.toDataURL();
+        };
+        let width = 0;
+        const back = make((x) => {
+            width = x.measureText(d).width;
+            x.fillStyle = 'rgba(0, 0, 0, .55)';
+            x.fillText(d, 27, 124);
+            x.fillStyle = '#292929';
+            for (let i = 0; i < 16; i++) x.fillText(d, 20 + 4.2 * Math.cos(i * Math.PI / 8), 115 + 4.2 * Math.sin(i * Math.PI / 8));
+        });
+        const face = make((x) => {
+            x.fillStyle = '#f6de6a';
+            x.fillText(d, 20, 115);
+            const g = x.createLinearGradient(0, 30, 0, 115);
+            [[0, '#a42008'], [.12, '#a42008'], [.92, '#f6de6a'], [1, '#f6de6a']].forEach(([at, color]) => g.addColorStop(at, color));
+            x.globalCompositeOperation = 'source-atop';
+            x.fillStyle = g;
+            x.fillRect(0, 0, 120, 150);
+        });
+        return (glyphs[d] = `<span class="dg" style="width:${(width / 132).toFixed(4)}em"><img class="dg-a" src="${back}"><img class="dg-b" src="${face}"><img class="dg-c" src="${face}"></span>`);
+    }
+    const digits = (value) => String(Math.max(value | 0, 0)).split('').map(glyph).join('');
 
     /** UM ponto de saída: o aperto vai ao C++, que confere tudo (regra 22). */
     function send(action, a, b) {

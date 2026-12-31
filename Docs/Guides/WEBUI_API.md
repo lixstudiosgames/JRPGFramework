@@ -129,7 +129,8 @@ whether the fight can be escaped) are already decided in the view — the JS nev
 | `'confirm'` / `'cancel'` | Enter / Space / A, and Esc / Backspace / B (Esc arrives through `triggerAnimateOutAndClose`) |
 | `'pick'`, `a`, `b` | A click that chooses by position (never the mouse hover): on Target `a` = the enemy (index in the living list); on Tactics `a` = the row (the last row is the Confirm button) and `b` = the option |
 
-The files: `95_battle_kit.js` (the cards, bars and digits shared with the HUD), `95_battle_arts.js`, `96_battle.*`,
+The files: `95_battle_kit.js` (the cards, bars and digits shared with the HUD), `95_battle_banner.js` (the Arts banner; its words, images and
+letter outlines come from `Extras/generate_art_banners.py`, where `SIZE` sets how big it is), `95_battle_arts.js`, `96_battle.*`,
 `97_battle_hud.*`; the textures are in `images/battle/v2`. Everything sits in a `.b2` stage scaled with **`zoom`**, not
 `transform`: in Ultralight, text inside a second `scale` comes out small and spread. The block and Art sounds are disc assets of
 the host project (`/Game/Legaia/Battle/Party/Sounds/UI_*`, one per pitch step); without them the menu is only silent.
@@ -189,12 +190,13 @@ is the one part that talks back to the bridge.
 - `JRPGBattleHUD.introHide()` · `JRPGBattleHUD.reset()` · `JRPGBattleHUD.preview()` (browser test only).
 - The fight in progress (`UJRPGBattleUISubsystem::HandleBattleEvent`): `numbers([{id, value, x, y, h}])` (every hit
   number in the air, sent each logic frame while there is one; middle, top and height as 0..1 fractions of the screen; an id missing
-  from the list is removed; the digits are images made by `Extras/generate_battle_digits.py`) · `hp({slot, name, hp, maxhp, from})` (the hero under attack:
+  from the list is cut in two and removed; the digits are drawn with the font `GrenzeNum`, Grenze 700 italic with the lining figures in place of the
+  old-style ones, because Ultralight ignores `lnum`; outline, shadow and the red to yellow gradient are painted once per digit on a canvas: `BattleKit.digits`) · `hp({slot, name, hp, maxhp, from})` (the hero under attack:
   the card in the bottom right corner, from `from`; with `mp`, `maxmp`, `ap`, `maxap` and `gained`, the AP won in this action) ·
   `foe({slot, name, lv, hp, maxhp, el, capture, boss})` (the enemy a hero is attacking; a boss gets the big
   bar at the top instead of the plate) · `summary({hits, damage})` (the end of one combatant's action: the
   `HIT` / `TOTAL` counter, which has been counting the new ids of `numbers`, stays at these values until `combatHide`) · `art({name} | {banner: 'new' | 'hyper' | 'super' | 'miracle'} | null)` (the Art's name, or the
-  `... ARTS!!` banner sliding in; `null` removes it) · `combatHide()` · `previewCombat()` (browser test only).
+  `... ARTS!!` banner of `95_battle_banner.js`, with the host sound `UI_Art_Banner`; `null` starts its exit, and it leaves on its own) · `combatHide()` · `previewCombat()` (browser test only).
 - `JRPGBattleHUD.results({split, gold, sounds: {tick, levelUp}, cards: [{name, lvBefore, lvAfter, expBefore, gained,
   thresholds, hp, maxHpBefore, maxHpAfter, mp, maxMpBefore, maxMpAfter}]})` — the victory results screen, on the whole window
   (not the 1920 canvas; the card, Gold and Skip are drawn in canvas px scaled by `--scale-factor`): one column per card, in the
