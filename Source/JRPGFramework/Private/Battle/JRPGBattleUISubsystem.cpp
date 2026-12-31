@@ -247,15 +247,7 @@ void UJRPGBattleUISubsystem::HandleBattleEvent(const FJRPGBattleEvent& Event)
 		ActionSlot = Event.SlotIndex;
 		ActionLearnedArts.Reset();
 		VictimSlot = INDEX_NONE;
-		// A barra do boss fica a execução inteira, também na vez dele e na dos outros
-		for (const FJRPGCombatant& C : Combatants)
-		{
-			FJRPGEnemyData Row;
-			if (C.Side == EJRPGBattleSide::Enemy && C.bAlive && UJRPGEncounterLibrary::GetEnemyData(C.Key, Row) && Row.bIsBoss)
-			{
-				ShowFoe(C);
-			}
-		}
+		// A vida do inimigo (a placa ou a barra do boss) só entra quando um herói ataca ele
 		if (bTargetIsEnemy && Combatants.IsValidIndex(Event.SlotIndex) && Combatants[Event.SlotIndex].Side == EJRPGBattleSide::Party)
 		{
 			ShowFoe(*Target);

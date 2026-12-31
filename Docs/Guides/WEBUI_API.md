@@ -191,8 +191,8 @@ is the one part that talks back to the bridge.
   number in the air, sent each logic frame while there is one; middle, top and height as 0..1 fractions of the screen; an id missing
   from the list is removed; the digits are images made by `Extras/generate_battle_digits.py`) · `hp({slot, name, hp, maxhp, from})` (the hero under attack:
   the card in the bottom right corner, from `from`; with `mp`, `maxmp`, `ap`, `maxap` and `gained`, the AP won in this action) ·
-  `foe({slot, name, lv, hp, maxhp, el, capture, boss})` (the enemy under attack, or the big boss bar at the top,
-  which stays for the whole execution) · `summary({hits, damage})` (the end of one combatant's action: the
+  `foe({slot, name, lv, hp, maxhp, el, capture, boss})` (the enemy a hero is attacking; a boss gets the big
+  bar at the top instead of the plate) · `summary({hits, damage})` (the end of one combatant's action: the
   `HIT` / `TOTAL` counter, which has been counting the new ids of `numbers`, stays at these values until `combatHide`) · `art({name} | {banner: 'new' | 'hyper' | 'super' | 'miracle'} | null)` (the Art's name, or the
   `... ARTS!!` banner sliding in; `null` removes it) · `combatHide()` · `previewCombat()` (browser test only).
 - `JRPGBattleHUD.results({split, gold, sounds: {tick, levelUp}, cards: [{name, lvBefore, lvAfter, expBefore, gained,
