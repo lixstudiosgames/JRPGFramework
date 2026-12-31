@@ -6,6 +6,7 @@
 #include "Battle/JRPGAnimNotify_AuraFlash.h"
 #include "Battle/JRPGAnimNotify_LoopWindow.h"
 #include "Battle/JRPGBattleArena.h"
+#include "Camera/CameraSubsystem.h"
 #include "Core/CoreSubsystem.h"
 #include "Field/JRPGFieldEnemyAnimInstance.h"
 #include "VFX/JRPGVFXRecipe.h"
@@ -2424,7 +2425,16 @@ void AJRPGBattlePawn::NoteHitResult(const FJRPGBattleEvent& Event)
 		return;
 	}
 	HitResults.Add(Event.HitIndex, Event.Type);
-	if (Event.Type == EJRPGBattleEventType::Damage)
+	if (Event.Type == EJRPGBattleEventType::Damage && Action.Hits.IsValidIndex(Event.HitIndex) && Action.Hits[Event.HitIndex].Source == EJRPGHitSource::Art)
+	{
+		// O golpe de uma Art não tem o efeito de impacto (a Art já tem o dela): fica só o tremor da câmera, que vinha na receita dele
+		const UGameInstance* GameInstance = GetGameInstance();
+		if (UCameraSubsystem* Camera = GameInstance && !HitVFXId.IsNone() ? GameInstance->GetSubsystem<UCameraSubsystem>() : nullptr)
+		{
+			Camera->PlayCameraShake(ECameraShakePreset::HitImpact);
+		}
+	}
+	else if (Event.Type == EJRPGBattleEventType::Damage)
 	{
 		// O efeito de impacto, no alvo. O som do golpe diz qual (o de corte tem linha própria no DT_VFX): se ele já chegou e
 		// espera o resultado, decide agora; senão espera uns quadros por ele (UpdateHeldSounds toca o padrão no prazo)

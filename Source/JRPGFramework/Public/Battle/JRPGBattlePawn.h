@@ -569,7 +569,7 @@ public:
 	TObjectPtr<USoundBase> MissSound;
 
 	/**
-	 * O efeito de impacto de todo golpe deste pawn que conecta (Damage): a linha do DT_VFX tocada no alvo. No Block e no Miss
+	 * O efeito de impacto de todo golpe comum deste pawn que conecta (Damage): a linha do DT_VFX tocada no alvo. Na Art (EJRPGHitSource::Art), no Block e no Miss
 	 * não há efeito, como o som do impacto. Um golpe cujo som de impacto tem uma linha própria no DT_VFX, "Hit_<nome do asset
 	 * do som>" (ex.: "Hit_SW_Battle_Cue04" apontando a receita do corte), toca essa no lugar: é o som que diz se o golpe é de
 	 * lâmina. Vazio = nenhum efeito.

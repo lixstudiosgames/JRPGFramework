@@ -165,7 +165,7 @@ VFX->PlayEffectById(TEXT("TornadoFlame"), Context);   // by DT_VFX row
 | `StopEffect(Handle, bImmediate)` | Soft (fades over `FadeOutTime`) or at once |
 | `StopAllEffects(bImmediate)` | End of a fight, a scene change |
 | `IsEffectPlaying(Handle)` | |
-| `WarmUp(Seconds)` | Once, with the screen still: plays every recipe's systems, meshes and post-processes behind what the camera sees, and keeps the recipes loaded. The first use of an effect loads it and compiles its shaders, which costs a visible hitch. Every fight also loads all the `DT_VFX` recipes ahead (`UJRPGBattleSceneSubsystem::PreloadFight`). Set `r.CreateShadersOnLoad=1` in the game's `[SystemSettings]`: DX11 has no PSO precaching |
+| `WarmUp(Seconds)` | Once, with the screen still: plays every recipe's systems, meshes and post-processes behind what the camera sees, and keeps the recipes loaded. The first use of an effect loads it and compiles its shaders, which costs a visible hitch. Every fight also loads all the `DT_VFX` recipes ahead (`UJRPGBattleSceneSubsystem::PreloadFight`). Set `r.CreateShadersOnLoad=1` in the game's `[SystemSettings]`: DX11 has no PSO precaching. In the editor also set `fx.Niagara.OnDemandCompileEnabled=0` there: by default a Niagara system is only compiled when it first plays, and a heavy one (Tornado Flame, 0.9 s) shows up after the hit |
 
 `DT_VFX` follows the other tables: `/Game/Data/DT_VFX`, falling back to the plugin's `Data/` folder.
 
@@ -352,8 +352,14 @@ dynamic input `ReturnCameraPosition`, written to `Emitter.CamPos` in Emitter Upd
 direction hit point → camera, so it does not work in split screen (the dynamic input says so). `rotate: even`
 is `(UniqueID mod N + 0.5 ± 0.3) / N × 360` on `Particles.SpriteRotation`.
 
-**In the fight.** `AJRPGBattlePawn` plays the impact on the target of every hit of its action that connects
-(`Damage`). A `Block` or a `Miss` plays none, the same rule as the impact sound. Which one:
+**The effect used now.** Both recipes play `NS_Hit` (host project, `/Game/Legaia/VFX/Hit`): the original's own burst, 17 thin
+rays with the disc's shapes (`SM_Hit_Raios`, static mesh) and timing (they grow for 12 frames of 1/60 s and are gone at 22), a small
+flash and a few sparks, all hidden by depth. The cut is the same system with the user parameter `Corte` at 1 (a scalar track of
+`VFX_HitSlash`), which adds the blade line. `NS_HitPunch` / `NS_HitSlash` above are the previous version and no recipe uses them.
+
+**In the fight.** `AJRPGBattlePawn` plays the impact on the target of every common hit of its action that connects
+(`Damage`). A hit of an Art (`EJRPGHitSource::Art`) only shakes the camera: the Art has its own effect. A `Block` or a `Miss` plays
+none, the same rule as the impact sound. Which one:
 
 - The default is the pawn's `HitVFXId`, `HitPunch`.
 - A hit whose impact sound has its own `DT_VFX` row plays that row instead. The row is named
