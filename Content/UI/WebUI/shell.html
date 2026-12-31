@@ -4627,342 +4627,177 @@ html.kbd-mode .ui-section * {
 /* ============================================================
    90_devmenu.css — DEV MENU
 
-   Cara de ferramenta, não de jogo: monoespaçada, densa, cinza. Isso é
-   intencional — num print ou num vídeo você nunca confunde com a UI real.
+   O estilo da UI da luta (96_battle.css: as mesmas letras e texturas), só que mais simples. O forte são os cards dos heróis, o
+   resto é texto sobre um painel escuro. Uma regra de cor: azul é o normal, cor quente é o que está escolhido. A lâmina
+   (.dv-blade) é o botão principal da aba, um por aba.
 
-   Nada de radial-gradient(ellipse) aqui (o Ultralight renderiza como círculo)
-   e nada de <use>/sprite SVG (falha em silêncio, sem devtools).
+   Ultralight: escala com zoom, nunca transform (as letras se espalham); nada de clip-path dentro de outro.
    ============================================================ */
 
 #screen-dev {
-    display: none;
+    --ivory: #fbf3de;
+    --gold: #f2c766;
+    --mute: #b9bbe6;
+    --ink: #0b0929;
+    --cell: rgba(120, 128, 255, .15);
+    --line: rgba(150, 156, 255, .2);
+    --hot: linear-gradient(180deg, #c4452a, #96261c);
 }
 
-#screen-dev.active {
-    display: block;
-}
+#screen-dev.active { display: flex; position: fixed; left: 0; top: 0; width: 100%; height: 100%; align-items: center; justify-content: center; }
+#dev-bg { position: fixed; left: 0; top: 0; width: 100%; height: 100%; background: rgba(4, 3, 16, .6); }
+#dev-root { position: relative; flex: none; width: 1920px; height: 1080px; zoom: var(--scale-factor, 1); font: 500 28px/1.2 Fira, sans-serif; color: var(--ivory); }
 
-/* Fundo FORA do canvas escalado: cobre o viewport inteiro em ultrawide.
-   position: fixed dentro de um elemento com transform ancoraria no elemento,
-   por isso ele vive aqui, irmão do #dev-root. */
-#dev-bg {
-    position: fixed;
-    inset: 0;
-    background: rgba(6, 8, 12, 0.92);
-    z-index: 0;
-}
+#dev-root button, #dev-root input, #dev-root select { font: inherit; color: inherit; border: 0; }
+#dev-root button { background: none; text-align: left; cursor: pointer; }
+#dev-root button:disabled { opacity: .35; cursor: default; }
+#dev-root button:focus-visible, #dev-root input:focus, #dev-root select:focus { outline: 2px solid var(--gold); outline-offset: 1px; }
+#dev-root p { font-size: 24px; color: var(--mute); }
+#dev-root h3 { font: italic 600 38px/46px Grenze; margin: 26px 0 10px; }
+#dev-root h3:first-child { margin-top: 0; }
 
-#dev-root {
-    position: fixed;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    width: 1460px;
-    max-width: 96vw;
-    /* Altura fixa de propósito: sem isso o painel pula de tamanho a cada troca
-       de aba, já que cada uma tem um número diferente de linhas. */
-    height: 620px;
-    max-height: 92vh;
-    z-index: 1;
+/* ------------------------------------------------ as abas: os heróis e as outras */
+#dev-heroes { position: absolute; left: 40px; top: 26px; display: flex; }
+#dev-heroes button { position: relative; width: 292px; height: 166px; background: url(images/battle/v2/plate.png) 0 22px / 100% 150px no-repeat; text-shadow: 0 2px 0 #0a0930; }
+#dev-heroes button.on { background-image: url(images/battle/v2/plate_bronze.png); }
+#dev-heroes img { position: absolute; }
+#dev-heroes .shard { left: 6px; top: 36px; width: 112px; height: 126px; }
+#dev-heroes .face { left: -4px; top: 18px; width: 138px; height: 138px; }
+#dev-heroes .portrait { left: 10px; top: 42px; width: 106px; height: 106px; clip-path: polygon(17% 0, 100% 0, 83% 100%, 0 100%); }
+#dev-heroes .out .face, #dev-heroes .out .portrait { opacity: .45; }
+#dev-heroes .out .shard { display: none; }
+#dev-heroes span { position: absolute; }
+#dev-heroes .name { left: 132px; top: 32px; font: italic 600 40px/44px Grenze; }
+#dev-heroes .lv { right: 30px; top: 38px; font: italic 600 22px/40px Fira; color: var(--gold); }
+#dev-heroes .lv b { margin-left: 4px; font-size: 32px; color: var(--ivory); }
+#dev-heroes .hp { left: 132px; right: 30px; top: 80px; display: flex; align-items: baseline; font: italic 600 22px/34px Fira; white-space: nowrap; }
+#dev-heroes .hp b { font: italic 700 32px/34px Fira; }
+#dev-heroes .hp s { margin-left: 5px; text-decoration: none; color: var(--mute); }
+#dev-heroes .hp em { position: absolute; left: 0; top: 48px; font-style: normal; font-weight: 500; line-height: 24px; color: var(--mute); }
+#dev-heroes .out .hp em { top: 4px; }
+#dev-heroes .on .hp s, #dev-heroes .on .hp em { color: #f0d9ae; }
+#dev-heroes .track { left: 132px; right: 30px; top: 115px; height: 11px; background: #05041a; }
+#dev-heroes .track u { display: block; height: 11px; background: url(images/battle/v2/t_jade.png) 0 0 / 260px; }
+#dev-heroes button:hover .name, #dev-nav button:hover { color: var(--gold); }
 
-    display: flex;
-    flex-direction: column;
+#dev-nav { position: absolute; left: 1224px; right: 40px; top: 48px; height: 124px; display: flex; justify-content: space-between; }
+#dev-nav button { position: relative; padding: 0 12px; font: italic 600 42px/124px Grenze; text-shadow: 0 3px 0 #07061c, 0 0 6px #07061c; }
+#dev-nav button.on { color: var(--gold); }
+#dev-nav button.on::after { content: ''; position: absolute; left: 8px; right: 8px; bottom: 24px; height: 6px; background: url(images/battle/v2/t_gold.png) 0 0 / 200px; clip-path: polygon(0 50%, 12px 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 12px 100%); }
 
-    background: #14171d;
-    border: 1px solid #2f3641;
-    border-radius: 4px;
-    box-shadow: 0 18px 60px rgba(0, 0, 0, 0.7);
+/* ------------------------------------------------ o painel */
+#dev-sheet { position: absolute; left: 40px; right: 40px; top: 184px; height: 800px; padding: 36px 44px; overflow-y: auto;
+    border-top: 5px solid #c8964a; background: linear-gradient(rgba(9, 7, 36, .72), rgba(9, 7, 36, .72)), url(images/battle/v2/t_ink.png) 0 0 / 900px; }
+.dv-page { display: none; height: 100%; }
+.dv-page.on { display: block; }
+.dv-page[data-page="hero"].on, .dv-page[data-page="battle"].on { display: flex; gap: 48px; }
+.dv-page[data-page="items"].on { display: flex; flex-direction: column; }
+#dev-sheet.absent .dv-page { display: none; }
 
-    font-family: Consolas, "Courier New", monospace;
-    font-size: 13px;
-    color: #c9d1d9;
-}
+/* ------------------------------------------------ controles */
+.dv-row, .dv-line { display: flex; align-items: center; gap: 10px; min-height: 60px; }
+.dv-row > label { flex: none; width: 270px; color: var(--mute); }
+.dv-row > span { margin-left: 10px; font-size: 24px; color: var(--mute); }
+.dv-line > i { flex: 1; }
 
-/* ---------------------------------------------------------- cabeçalho */
-#dev-head {
-    display: flex;
-    align-items: baseline;
-    gap: 12px;
-    padding: 10px 14px;
-    background: #1b1f27;
-    border-bottom: 1px solid #2f3641;
-}
+#dev-root .dv-btn { height: 48px; padding: 0 20px; background: var(--cell); white-space: nowrap; }
+#dev-root .dv-btn:hover { background: rgba(140, 148, 255, .34); }
+#dev-root .dv-btn:active { background: var(--hot); }
+#dev-root .dv-btn.bad { color: #ff9d8a; }
 
-#dev-title {
-    font-weight: bold;
-    letter-spacing: 1px;
-    color: #e5b567;
-}
+#dev-root .dv-blade { width: 380px; height: 116px; margin: 0 -10px; background: url(images/battle/v2/blade_left.png) center / 100% 100%; font: italic 600 40px/106px Grenze; text-align: center; text-shadow: 0 3px 0 rgba(8, 6, 36, .85); }
+#dev-root .dv-blade:hover { background-image: url(images/battle/v2/blade_hot.png); }
+#dev-root .dv-blade:disabled { opacity: 1; color: #8f90a8; background-image: url(images/battle/v2/blade_off.png); }
 
-#dev-sub {
-    color: #6e7681;
-    font-size: 11px;
-}
+.dv-seg { display: flex; gap: 2px; }
+#dev-root .dv-seg button { height: 48px; padding: 0 20px; background: var(--cell); white-space: nowrap; }
+#dev-root .dv-seg button:hover { background: rgba(140, 148, 255, .34); }
+#dev-root .dv-seg button.on { background: var(--hot); }
 
-#dev-close {
-    margin-left: auto;
-    cursor: pointer;
-    color: #6e7681;
-    padding: 0 4px;
-}
+#dev-root input, #dev-root select { height: 48px; padding: 0 16px; background: #05041a; border-bottom: 2px solid var(--line); user-select: text; -webkit-user-select: text; }
+#dev-root input[type="number"] { width: 120px; -webkit-appearance: textfield; appearance: textfield; }
+#dev-root input::-webkit-inner-spin-button { -webkit-appearance: none; }
+#dev-root input::placeholder { color: #8587b5; }
+/* Sem a aparência nativa: no Ultralight ela é um botão cinza antigo. A seta são dois triângulos de gradiente */
+#dev-root select { min-width: 130px; padding-right: 46px; -webkit-appearance: none; appearance: none; background: linear-gradient(45deg, transparent 50%, var(--gold) 50%) right 24px center / 8px 8px no-repeat, linear-gradient(-45deg, transparent 50%, var(--gold) 50%) right 16px center / 8px 8px no-repeat, #05041a; }
+#dev-root option { background: var(--ink); color: var(--ivory); }
 
-#dev-close:hover {
-    color: #e2586b;
-}
+/* ------------------------------------------------ busca + lista */
+.dv-pick { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+[data-page="battle"] .dv-pick { flex: 0 0 620px; }
+[data-page="hero"] .dv-pick { position: relative; }
+[data-page="hero"] .dv-pick input { position: absolute; right: 0; top: -2px; width: 250px; }
+#dev-root .dv-pick h3 { margin-top: 0; }
+[data-page="items"] .dv-pick { margin-top: 14px; }
+.dv-list { flex: 1; min-height: 0; margin-top: 8px; overflow-y: auto; }
+.dv-list::-webkit-scrollbar, #dev-out::-webkit-scrollbar, #dev-sheet::-webkit-scrollbar { width: 8px; }
+.dv-list::-webkit-scrollbar-thumb, #dev-out::-webkit-scrollbar-thumb, #dev-sheet::-webkit-scrollbar-thumb { background: #7a5c34; }
+#dev-root .dv-list > button, .dv-list > div { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 56px; padding: 0 18px; border-bottom: 1px solid var(--line); }
+#dev-root .dv-list > button:hover { background: var(--cell); }
+#dev-root .dv-list > button.on { background: var(--hot); }
+.dv-list b { font-weight: 500; white-space: nowrap; }
+.dv-list small { margin-left: auto; font-size: 24px; text-align: right; white-space: pre-wrap; color: var(--mute); }
+.dv-list .on small { color: #ffe3c4; }
+.dv-list em { font: italic 600 23px Fira; color: var(--gold); white-space: nowrap; }
+.dv-list .on em { color: var(--ivory); }
+#dev-items small { margin-left: 0; }
+#dev-items span { margin-left: auto; color: #a5f08a; }
+#dev-gold { min-width: 150px; font: italic 700 40px Fira; color: var(--gold); }
 
-/* ---------------------------------------------------------------- abas */
-#dev-tabs {
-    display: flex;
-    background: #171a21;
-    border-bottom: 1px solid #2f3641;
-}
+/* ------------------------------------------------ luta */
+.dv-form { flex: 1; min-width: 0; }
+#dev-lineup { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-height: 52px; margin-bottom: 10px; }
+#dev-root #dev-lineup button { height: 48px; padding: 0 18px; background: var(--hot); }
+#dev-root #dev-lineup button:hover { text-decoration: line-through; }
+#dev-lineup i { margin-left: 12px; font-style: normal; }
+.dv-form .dv-row > label:empty { display: none; }
 
-.dev-tab {
-    padding: 8px 16px;
-    background: transparent;
-    border: 0;
-    border-right: 1px solid #2f3641;
-    border-bottom: 2px solid transparent;
-    color: #8b949e;
-    font-family: inherit;
-    font-size: 12px;
-    cursor: pointer;
-}
+/* ------------------------------------------------ herói */
+.dv-gear { flex: 0 0 470px; }
+#dev-slots { margin-bottom: 14px; }
+#dev-slots > div { display: flex; border-bottom: 1px solid var(--line); }
+#dev-slots > div:hover { background: var(--cell); }
+#dev-slots > div.on { background: var(--hot); }
+#dev-slots button[data-slot] { flex: 1; min-width: 0; display: flex; align-items: center; height: 52px; padding: 0 0 0 14px; }
+#dev-slots small { flex: none; width: 140px; font-size: 24px; color: var(--mute); }
+#dev-slots .on small { color: #ffe3c4; }
+#dev-slots b { font-weight: 500; white-space: nowrap; }
+#dev-slots .none { color: #8587b5; }
+#dev-slots .on .none { color: #ffe3c4; }
+#dev-slots button[data-cmd] { width: 50px; text-align: center; font-size: 32px; }
+#dev-slots button[data-cmd]:hover { color: var(--gold); }
+#dev-tryout { display: flex; align-items: center; gap: 16px; margin-top: 4px; }
+#dev-root #dev-tryout .dv-blade { width: 300px; height: 96px; font-size: 36px; line-height: 88px; }
+#dev-tryout p { flex: 1; }
 
-.dev-tab:hover {
-    background: #1e222b;
-    color: #c9d1d9;
-}
+.dv-sheet { flex: 0 0 520px; }
+#dev-base { display: flex; flex-wrap: wrap; margin-bottom: 10px; }
+#dev-base label { display: flex; align-items: center; width: 50%; height: 58px; }
+#dev-base i { width: 58px; font: italic 600 26px Fira; color: var(--gold); }
+#dev-root #dev-base input { width: 104px; }
+#dev-base b { margin-left: 14px; font: italic 700 32px Fira; color: #a5f08a; }
+#dev-base b.less { color: #ff9d8a; }
 
-.dev-tab.selected {
-    color: #e5b567;
-    border-bottom-color: #e5b567;
-    background: #14171d;
-}
+#dev-roster > div { display: flex; align-items: center; gap: 24px; min-height: 68px; border-bottom: 1px solid var(--line); }
+#dev-roster > div > b { width: 110px; font: italic 600 38px Grenze; }
+#dev-roster .bad { margin-left: auto; }
 
-/* --------------------------------------------------------------- corpo */
-/* Duas colunas: controles à esquerda, console à direita. */
-#dev-main {
-    flex: 1 1 auto;
-    display: flex;
-    min-height: 0;
-}
+/* ------------------------------------------------ a última resposta e o console */
+#dev-foot { position: absolute; left: 40px; right: 40px; top: 1000px; height: 54px; display: flex; align-items: center; gap: 30px; text-shadow: 0 2px 0 #07061c, 0 0 6px #07061c; }
+#dev-last { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#dev-foot button { color: var(--mute); }
+#dev-foot button:hover { color: var(--gold); }
+#dev-foot kbd { margin-right: 10px; padding: 3px 12px 5px; border: 1px solid #7a5c34; background: var(--ink); font: inherit; color: var(--ivory); }
 
-#dev-body {
-    flex: 1 1 auto;
-    overflow-y: auto;
-    padding: 14px 16px;
-    min-width: 0;
-}
+#dev-console { display: none; position: absolute; left: 40px; right: 40px; top: 560px; height: 424px; flex-direction: column; background: #05041a; border-top: 5px solid #c8964a; }
+#dev-console.open { display: flex; }
+#dev-out { flex: 1; min-height: 0; padding: 18px 30px; overflow-y: auto; white-space: pre-wrap; word-break: break-word; font: 20px/1.45 Consolas, monospace; user-select: text; -webkit-user-select: text; }
+#dev-out .echo { color: #8587b5; }
+#dev-cmdline { flex: none; display: flex; gap: 10px; padding: 0 30px 18px; }
+#dev-root #dev-cmd { flex: 1; background: var(--ink); }
 
-.dev-panel {
-    display: none;
-}
-
-.dev-panel.active {
-    display: block;
-}
-
-.dev-row {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
-    padding: 7px 0;
-    border-bottom: 1px solid #21262d;
-}
-
-.dev-row:last-child {
-    border-bottom: 0;
-}
-
-.dev-row > label {
-    flex: 0 0 108px;
-    min-width: 108px;
-    color: #8b949e;
-    font-size: 12px;
-}
-
-.dev-note {
-    color: #6e7681;
-    font-size: 11px;
-    flex: 1 1 100%;
-}
-
-/* -------------------------------------------------- barra de alvo (party) */
-#dev-target {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    margin-bottom: 10px;
-    padding: 9px 12px;
-    background: #1b2029;
-    border: 1px solid #3a424e;
-    border-left: 3px solid #e5b567;
-    border-radius: 3px;
-}
-
-.dev-target-label {
-    color: #e5b567;
-    font-size: 11px;
-    letter-spacing: 2px;
-    text-transform: uppercase;
-}
-
-#dev-target select {
-    font-size: 13px;
-    padding: 4px 10px;
-    min-width: 120px;
-}
-
-.dev-target-hint {
-    color: #6e7681;
-    font-size: 11px;
-}
-
-/* Botão que age no alvo ganha o ponto dourado — assim dá para ver de relance
-   quais linhas mexem em UM personagem e quais mexem no grupo todo. */
-.dev-btn.alvo::before {
-    content: '\25CF';
-    color: #e5b567;
-    margin-right: 6px;
-    font-size: 9px;
-    vertical-align: 1px;
-}
-
-/* ------------------------------------------------------------ controles */
-.dev-btn {
-    padding: 5px 12px;
-    background: #21262d;
-    border: 1px solid #3a424e;
-    border-radius: 3px;
-    color: #c9d1d9;
-    font-family: inherit;
-    font-size: 12px;
-    cursor: pointer;
-}
-
-.dev-btn:hover {
-    background: #2d333b;
-    border-color: #58636f;
-    color: #fff;
-}
-
-.dev-btn:active {
-    background: #1a1e24;
-}
-
-.dev-btn.danger:hover {
-    border-color: #e2586b;
-    color: #ff9aa8;
-}
-
-#dev-body input,
-#dev-body select,
-#dev-cmd {
-    padding: 5px 8px;
-    background: #0d1117;
-    border: 1px solid #3a424e;
-    border-radius: 3px;
-    color: #c9d1d9;
-    font-family: inherit;
-    font-size: 12px;
-}
-
-#dev-body input[type="number"] {
-    width: 70px;
-}
-
-#dev-body input[type="text"] {
-    width: 240px;
-}
-
-#dev-body input:focus,
-#dev-body select:focus,
-#dev-cmd:focus {
-    outline: none;
-    border-color: #e5b567;
-}
-
-/* ------------------------------------------------------------- console */
-#dev-side {
-    flex: 0 0 470px;
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-    border-left: 1px solid #2f3641;
-    background: #0d1117;
-}
-
-#dev-console-head {
-    flex: 0 0 auto;
-    display: flex;
-    justify-content: space-between;
-    padding: 5px 12px;
-    background: #171a21;
-    color: #6e7681;
-    font-size: 11px;
-    letter-spacing: 1px;
-}
-
-#dev-clear {
-    cursor: pointer;
-}
-
-#dev-clear:hover {
-    color: #c9d1d9;
-}
-
-#dev-out {
-    flex: 1 1 auto;
-    margin: 0;
-    padding: 10px 12px;
-    overflow-y: auto;
-    white-space: pre-wrap;
-    word-break: break-word;
-    font-family: inherit;
-    font-size: 12px;
-    line-height: 1.5;
-    color: #9fb3c8;
-}
-
-#dev-out .dev-echo {
-    color: #6e7681;
-}
-
-#dev-out .dev-fail {
-    color: #ff9aa8;
-}
-
-/* ---------------------------------------------------------- linha de cmd */
-#dev-cmdline {
-    flex: 0 0 auto;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 8px 12px;
-    border-top: 1px solid #2f3641;
-    background: #14171d;
-}
-
-.dev-prompt {
-    color: #e5b567;
-}
-
-#dev-cmd {
-    flex: 1 1 auto;
-}
-
-/* O dev menu é ferramenta de mouse: o kbd-mode global desliga pointer-events
-   das seções, o que aqui atrapalharia mais do que ajuda. */
-html.kbd-mode #screen-dev * {
-    pointer-events: auto !important;
-}
-
-html.kbd-mode #screen-dev,
-html.kbd-mode #screen-dev * {
-    cursor: auto !important;
-}
+/* Ferramenta de mouse: o kbd-mode global desliga o ponteiro das seções, o que aqui atrapalharia mais do que ajuda. */
+html.kbd-mode #screen-dev, html.kbd-mode #screen-dev * { pointer-events: auto !important; cursor: auto !important; }
 
 /* ==== 96_battle.css ==== */
 /* ============================================================
@@ -6772,379 +6607,225 @@ html.kbd-mode #screen-dev * {
 </div>
 
 <!-- ============ SEÇÃO: DEV MENU ============
-     Tela de TESTE. De propósito ela NÃO usa o tema do jogo: é densa, monoespaçada
-     e cinza, para nunca ser confundida com a UI real num print ou num vídeo.
-     Sai do build em Shipping pelo lado do C++ (UWebUISubsystem::OpenDevMenu). -->
+     Tela de TESTE, no estilo da UI da luta (as peças são as de images/battle/v2). Sai do build em Shipping pelo lado do C++
+     (UWebUISubsystem::OpenDevMenu).
+
+     data-cmd="linha"      manda a linha como está
+     data-tpl="x {campo}"  troca {hero} pelo herói da aba e {campo} pelo valor do #dev-campo
+     data-show             o comando é uma consulta: abre o console para a resposta aparecer inteira
+     data-is="campo:valor" o botão fica aceso quando o estado que veio do C++ tem esse valor -->
 <div id="screen-dev" class="ui-section">
+<div id="dev-bg"></div>
+<div id="dev-root">
 
-    <!-- Fundo próprio, FORA do canvas escalado (position: fixed), para cobrir
-         o viewport inteiro em qualquer aspect ratio. -->
-    <div id="dev-bg"></div>
+    <!-- As abas: um card por herói e depois as outras -->
+    <div id="dev-heroes"></div>
+    <div id="dev-nav">
+        <button data-go="party">Grupo</button>
+        <button data-go="battle">Luta</button>
+        <button data-go="items">Itens</button>
+        <button data-go="rules">Regras</button>
+        <button data-go="world">Mundo</button>
+    </div>
 
-    <div id="dev-root">
+    <div id="dev-sheet">
 
-        <div id="dev-head">
-            <span id="dev-title">DEV MENU</span>
-            <span id="dev-sub">build de desenvolvimento &middot; some no Shipping</span>
-            <span id="dev-close" title="Fechar (Esc)">&#10005;</span>
-        </div>
-
-        <div id="dev-tabs">
-            <button class="dev-tab selected" data-tab="0">Estado</button>
-            <button class="dev-tab" data-tab="1">Progress&atilde;o</button>
-            <button class="dev-tab" data-tab="2">Itens &amp; Gold</button>
-            <button class="dev-tab" data-tab="3">Mundo &amp; Save</button>
-            <button class="dev-tab" data-tab="4">Party</button>
-            <button class="dev-tab" data-tab="5">Telas</button>
-            <button class="dev-tab" data-tab="6">Battle</button>
-        </div>
-
-        <div id="dev-main">
-        <div id="dev-body">
-
-            <!-- ---------- 0: ESTADO ---------- -->
-            <div class="dev-panel active" data-panel="0">
-                <div class="dev-row">
-                    <button class="dev-btn" data-cmd="info">Atualizar estado</button>
-                    <span class="dev-note">Mostra gold, dificuldade e se as DataTables foram importadas.</span>
+            <!-- UM HERÓI: o que ele veste, level, atributos, Arts -->
+            <div class="dv-page" data-page="hero">
+                <div class="dv-gear">
+                    <h3>Equipamento</h3>
+                    <div id="dev-slots"></div>
+                    <button class="dv-btn" data-tpl="equip.clear {hero}">Tirar tudo</button>
+                    <div id="dev-tryout"></div>
+                </div>
+                <div class="dv-pick">
+                    <input id="dev-gearq" type="text" placeholder="Procurar" spellcheck="false">
+                    <h3 id="dev-geartitle"></h3>
+                    <div id="dev-gear" class="dv-list"></div>
+                </div>
+                <div class="dv-sheet">
+                    <h3>Level</h3>
+                    <div class="dv-line">
+                        <button class="dv-btn" data-tpl="party.levelup {hero} 1">+1</button>
+                        <button class="dv-btn" data-tpl="party.levelup {hero} 5">+5</button>
+                        <button class="dv-btn" data-tpl="party.levelup {hero} 10">+10</button>
+                        <i></i>
+                        <input id="dev-plevel" type="number" value="20" min="1" max="500">
+                        <button class="dv-btn" data-tpl="party.setlevel {hero} {plevel}">Ir para esse</button></div>
+                    <h3>Atributos</h3>
+                    <div id="dev-base"></div>
+                    <p>O campo é o valor base: escreva e aperte Enter. Ao lado, o valor com o equipamento.</p>
+                    <h3>Arts e HP</h3>
+                    <div class="dv-line">
+                        <button class="dv-btn" data-tpl="arts.learnall {hero}">Aprender todas as Arts</button>
+                        <button class="dv-btn" data-tpl="party.revive {hero}">Reviver</button>
+                        <button class="dv-btn bad" data-tpl="party.damage {hero} 99999">Matar</button></div>
                 </div>
             </div>
 
-            <!-- ---------- 1: PROGRESSÃO ---------- -->
-            <div class="dev-panel" data-panel="1">
-                <div class="dev-row">
-                    <label>Dificuldade</label>
-                    <button class="dev-btn" data-cmd="diff.set 3">Easy</button>
-                    <button class="dev-btn" data-cmd="diff.set 0">Normal</button>
-                    <button class="dev-btn" data-cmd="diff.set 1">Hard</button>
-                    <button class="dev-btn" data-cmd="diff.set 2">Juggernaut</button>
-                </div>
+            <!-- GRUPO -->
+            <div class="dv-page" data-page="party">
+                <h3>Quem est&aacute; no grupo</h3>
+                <div id="dev-roster"></div>
+                <h3>Todos juntos</h3>
+                <div class="dv-row"><label>Vagas na luta</label>
+                    <div class="dv-seg">
+                        <button data-cmd="party.max 1" data-is="slots:1">1</button><button data-cmd="party.max 3" data-is="slots:3">3</button><button data-cmd="party.max 4" data-is="slots:4">4</button>
+                    </div></div>
+                <div class="dv-row"><label>HP e MP</label>
+                    <button class="dv-btn" data-cmd="party.heal">Encher de todos</button></div>
+                <div class="dv-row"><label>Arts</label>
+                    <button class="dv-btn" data-cmd="arts.learnall all">Aprender todas, de todos</button></div>
+                <div class="dv-row"><label>XP de batalha</label>
+                    <button class="dv-btn" data-cmd="party.xp 1000">1.000</button>
+                    <button class="dv-btn" data-cmd="party.xp 10000">10.000</button>
+                    <button class="dv-btn" data-cmd="party.xp 500000">500.000</button>
+                    <span>dividido entre os vivos que est&atilde;o na luta</span></div>
+                <div class="dv-row"><label>Consultar</label>
+                    <button class="dv-btn" data-cmd="party" data-show>Ficha de todos</button>
+                    <button class="dv-btn" data-cmd="party.field" data-show>Grupo no mapa</button></div>
+            </div>
 
-                <div class="dev-row">
-                    <label>Ficha</label>
-                    <select id="dev-char">
-                        <option>Vahn</option>
-                        <option>Noa</option>
-                        <option>Gala</option>
-                        <option>Terra</option>
-                    </select>
-                    <label>Level</label>
-                    <input id="dev-level" type="number" value="1" min="1" max="500">
-                    <button class="dev-btn" data-tpl="prog.sheet {char} {level}">Ver os 8 atributos</button>
-                </div>
+            <!-- LUTA -->
+            <div class="dv-page" data-page="battle">
+                                    <div class="dv-pick">
+                        <input id="dev-enemyq" type="text" placeholder="Procurar inimigo" spellcheck="false">
+                        <div id="dev-enemies" class="dv-list"></div>
+                    </div>
+                    <div class="dv-form">
+                        <h3>Quem voc&ecirc; vai enfrentar</h3>
+                        <div id="dev-lineup"></div>
+                        <div class="dv-row"><label>Level deles</label>
+                            <input id="dev-elevel" type="number" value="1" min="1" max="99"></div>
+                        <div class="dv-row"><label>Quem come&ccedil;a</label>
+                            <div class="dv-seg" id="dev-adv">
+                                <button data-val="roll" class="on">Sorteio</button><button data-val="none">Normal</button><button data-val="first">N&oacute;s, de surpresa</button><button data-val="back">Eles, pelas costas</button>
+                            </div></div>
+                        <div class="dv-row"><label>Transi&ccedil;&atilde;o</label>
+                            <select id="dev-etrans">
+                                <option value="auto">Autom&aacute;tica</option>
+                                <option value="shatter">Shatter</option>
+                                <option value="shatter1">Shatter 1 (avan&ccedil;a)</option>
+                                <option value="shatter2">Shatter 2 (radial)</option>
+                                <option value="scatter">Scatter</option>
+                                <option value="scatter2">Scatter 2 (branco)</option>
+                                <option value="spinup">Spin-up</option>
+                                <option value="curtain">Cortina</option>
+                                <option value="swirl">Swirl</option>
+                                <option value="fade">Fade</option>
+                                <option value="cut">Corte</option>
+                            </select></div>
+                        <div class="dv-row"><label>AP dos her&oacute;is</label>
+                            <div class="dv-seg">
+                                <button data-cmd="battle.ap off" data-is="fullap:false">Normal</button><button data-cmd="battle.ap on" data-is="fullap:true">Sempre 100</button>
+                            </div></div>
+                        <div class="dv-row"><label></label>
+                            <button class="dv-blade" data-act="fight">Come&ccedil;ar a luta</button></div>
 
-                <div class="dev-row">
-                    <label>Um atributo</label>
-                    <select id="dev-stat">
-                        <option>HP</option><option>MP</option><option>AGL</option><option>ATK</option>
-                        <option>UDF</option><option>LDF</option><option>SPD</option><option>INT</option>
-                    </select>
-                    <button class="dev-btn" data-tpl="prog.stat {char} {stat} {level}">Consultar</button>
-                    <span class="dev-note">Mostra o valor, o ganho do pr&oacute;ximo level e se cresce na dificuldade atual.</span>
-                </div>
+                        <h3>Luta em andamento</h3>
+                        <div class="dv-row"><label>Encerrar com</label>
+                            <button class="dv-btn" data-cmd="battle.end victory">Vit&oacute;ria</button>
+                            <button class="dv-btn" data-cmd="battle.end defeat">Derrota</button>
+                            <button class="dv-btn" data-cmd="battle.end escape">Fuga</button>
+                            <button class="dv-btn" data-cmd="battle.end abort">Cancelar</button></div>
+                    </div>
+            </div>
 
-                <div class="dev-row">
-                    <label>XP do level</label>
-                    <button class="dev-btn" data-tpl="prog.xp {level}">Comparar os 4</button>
-                    <span class="dev-note">A Terra usa a curva base, igual ao Vahn.</span>
-                </div>
-
-                <div class="dev-row">
-                    <label>Teto de level</label>
-                    <button class="dev-btn" data-cmd="level.max 99">99 (original)</button>
-                    <button class="dev-btn" data-cmd="level.max 200">200</button>
-                    <button class="dev-btn" data-cmd="level.max 500">500 (m&aacute;ximo)</button>
-                    <span class="dev-note">Base do New Game+. Acima do 99 a curva &eacute; extrapolada &mdash; sem tabela nova.</span>
-                </div>
-
-                <div class="dev-row">
-                    <label>Cap de atributo</label>
-                    <button class="dev-btn" data-tpl="stat.cap {stat}">Ver</button>
-                    <button class="dev-btn" data-cmd="stat.cap HP 99999">HP &rarr; 99999</button>
-                    <button class="dev-btn" data-cmd="stat.cap AGL 500">AGL &rarr; 500</button>
-                    <span class="dev-note">O de AGL &eacute; recusado de prop&oacute;sito: 280 &eacute; o m&aacute;ximo de art blocks.</span>
+            <!-- ITENS E GOLD -->
+            <div class="dv-page" data-page="items">
+                <div class="dv-row"><label>Gold</label>
+                    <b id="dev-gold"></b>
+                    <button class="dv-btn" data-cmd="gold.add -1000">&minus;1.000</button>
+                    <button class="dv-btn" data-cmd="gold.add 100">+100</button>
+                    <button class="dv-btn" data-cmd="gold.add 1000">+1.000</button>
+                    <button class="dv-btn" data-cmd="gold.add 10000">+10.000</button></div>
+                <div class="dv-row"><label>De quanto em quanto</label>
+                    <div class="dv-seg" id="dev-qty">
+                        <button data-val="1" class="on">1</button><button data-val="10">10</button><button data-val="99">99</button>
+                    </div></div>
+                <div class="dv-pick">
+                    <input id="dev-itemq" type="text" placeholder="Procurar item" spellcheck="false">
+                    <div id="dev-items" class="dv-list"></div>
                 </div>
             </div>
 
-            <!-- ---------- 2: ITENS & GOLD ---------- -->
-            <div class="dev-panel" data-panel="2">
-                <div class="dev-row">
-                    <label>Gold</label>
-                    <button class="dev-btn" data-cmd="gold.add 100">+100</button>
-                    <button class="dev-btn" data-cmd="gold.add 1000">+1000</button>
-                    <button class="dev-btn" data-cmd="gold.add 10000">+10000</button>
-                    <button class="dev-btn" data-cmd="gold.add -1000">&minus;1000</button>
-                </div>
+            <!-- REGRAS -->
+            <div class="dv-page" data-page="rules">
+                <h3>Valem agora</h3>
+                <div class="dv-row"><label>Dificuldade</label>
+                    <div class="dv-seg">
+                        <button data-cmd="diff.set 3" data-is="diff:3">Easy</button><button data-cmd="diff.set 0" data-is="diff:0">Normal</button><button data-cmd="diff.set 1" data-is="diff:1">Hard</button><button data-cmd="diff.set 2" data-is="diff:2">Juggernaut</button>
+                    </div></div>
+                <div class="dv-row"><label>Level m&aacute;ximo</label>
+                    <div class="dv-seg">
+                        <button data-cmd="level.max 99" data-is="maxlv:99">99</button><button data-cmd="level.max 200" data-is="maxlv:200">200</button><button data-cmd="level.max 500" data-is="maxlv:500">500</button>
+                    </div></div>
+                <div class="dv-row"><label>Limite de atributo</label>
+                    <select id="dev-capstat"><option>HP</option><option>MP</option><option>AGL</option><option>ATK</option><option>UDF</option><option>LDF</option><option>SPD</option><option>INT</option></select>
+                    <input id="dev-cap" type="number" value="99999" min="1" max="99999">
+                    <button class="dv-btn" data-tpl="stat.cap {capstat} {cap}">Mudar</button>
+                    <button class="dv-btn" data-tpl="stat.cap {capstat}">Ver</button>
+                    <span>o de AGL para em 280, por causa dos blocos</span></div>
 
-                <div class="dev-row">
-                    <label>Item</label>
-                    <input id="dev-item" type="text" placeholder="row name (ex: healing_leaf)">
-                    <label>Qtd</label>
-                    <input id="dev-qty" type="number" value="1" min="1" max="99">
-                    <button class="dev-btn" data-tpl="item.add {item} {qty}">Adicionar</button>
-                    <button class="dev-btn" data-tpl="item.remove {item} {qty}">Remover</button>
-                </div>
-                <div class="dev-row">
-                    <span class="dev-note">O row name &eacute; a primeira coluna do DT_Items &mdash; d&aacute; para ver no LegaiaStudio.</span>
-                </div>
+                <h3>Consultar o crescimento</h3>
+                <div class="dv-row"><label>No level</label>
+                    <input id="dev-level" type="number" value="50" min="1" max="500">
+                    <button class="dv-btn" data-tpl="prog.sheet {hero} {level}" data-show>Atributos de <span data-name></span></button>
+                    <button class="dv-btn" data-tpl="prog.xp {level}" data-show>XP dos quatro</button></div>
+                <div class="dv-row"><label>Ganho no level seguinte</label>
+                    <select id="dev-stat"><option>HP</option><option>MP</option><option>AGL</option><option>ATK</option><option>UDF</option><option>LDF</option><option>SPD</option><option>INT</option></select>
+                    <button class="dv-btn" data-tpl="prog.stat {hero} {stat} {level}" data-show>Ver o de <span data-name></span></button></div>
             </div>
 
-            <!-- ---------- 3: MUNDO & SAVE ---------- -->
-            <div class="dev-panel" data-panel="3">
-                <div class="dev-row">
-                    <label>Campo</label>
-                    <button class="dev-btn" data-cmd="world.field 1">bIsInField = true</button>
-                    <button class="dev-btn" data-cmd="world.field 0">bIsInField = false</button>
-                    <span class="dev-note">&Eacute; o que libera a aba SAVE.</span>
-                </div>
+            <!-- MUNDO E TELAS -->
+            <div class="dv-page" data-page="world">
+                <h3>Abrir uma tela</h3>
+                <div class="dv-row"><label>Do jogo</label>
+                    <button class="dv-btn" data-cmd="screen.menu">Menu de pausa</button>
+                    <button class="dv-btn" data-cmd="screen.options">Op&ccedil;&otilde;es</button>
+                    <button class="dv-btn" data-cmd="screen.save">Salvar</button>
+                    <button class="dv-btn" data-cmd="screen.load">Carregar</button>
+                    <button class="dv-btn" data-cmd="screen.mainmenu">Tela inicial</button>
+                    <button class="dv-btn" data-cmd="screen.popup Item_de_Teste 3">Aviso de item</button></div>
+                <div class="dv-row"><label>Loja</label>
+                    <select id="dev-shop"></select>
+                    <button class="dv-btn" data-tpl="screen.shop {shop}">Abrir</button></div>
 
-                <div class="dev-row">
-                    <label>Event flag</label>
-                    <input id="dev-flag" type="text" placeholder="flag id">
-                    <button class="dev-btn" data-tpl="world.flag {flag} 1">Ligar</button>
-                    <button class="dev-btn" data-tpl="world.flag {flag} 0">Desligar</button>
-                </div>
-
-                <div class="dev-row">
-                    <label>Slot</label>
+                <h3>Mundo</h3>
+                <div class="dv-row"><label>Pode salvar aqui</label>
+                    <div class="dv-seg">
+                        <button data-cmd="world.field 1" data-is="field:true">Sim</button><button data-cmd="world.field 0" data-is="field:false">N&atilde;o</button>
+                    </div></div>
+                <div class="dv-row"><label>Marca da hist&oacute;ria</label>
+                    <input id="dev-flag" type="text" placeholder="met_gala" spellcheck="false">
+                    <button class="dv-btn" data-tpl="world.flag {flag} 1">Ligar</button>
+                    <button class="dv-btn" data-tpl="world.flag {flag} 0">Desligar</button></div>
+                <div class="dv-row"><label>Save direto no slot</label>
                     <input id="dev-slot" type="number" value="0" min="0" max="14">
-                    <button class="dev-btn" data-tpl="save.save {slot}">Salvar</button>
-                    <button class="dev-btn danger" data-tpl="save.load {slot}">Carregar</button>
-                    <span class="dev-note">Carregar troca de mapa na hora.</span>
-                </div>
+                    <button class="dv-btn" data-tpl="save.save {slot}">Salvar</button>
+                    <button class="dv-btn bad" data-tpl="save.load {slot}">Carregar</button>
+                    <span>carregar troca de mapa na hora</span></div>
+                <div class="dv-row"><label>Tabelas de dados</label>
+                    <button class="dv-btn" data-cmd="info" data-show>Conferir</button></div>
             </div>
 
-            <!-- ---------- 4: PARTY ---------- -->
-            <div class="dev-panel" data-panel="4">
+            <div id="dev-absent"></div>
+    </div>
 
-                <!-- ALVO: fica no topo e em destaque de propósito. Tudo abaixo
-                     que fala de UM personagem cai neste. -->
-                <div id="dev-target">
-                    <span class="dev-target-label">alvo</span>
-                    <select id="dev-member">
-                        <option>Vahn</option>
-                        <option>Noa</option>
-                        <option>Gala</option>
-                        <option>Terra</option>
-                    </select>
-                    <span class="dev-target-hint">os bot&otilde;es marcados com &#9679; aplicam neste personagem</span>
-                </div>
-
-                <div class="dev-row">
-                    <button class="dev-btn" data-cmd="party">Ver roster e forma&ccedil;&atilde;o</button>
-                    <span class="dev-note">Estado, atributos e XP de cada um. [ATIVO] luta, [banco] fica de fora, [fora] saiu da hist&oacute;ria.</span>
-                </div>
-
-                <div class="dev-row">
-                    <label>Recrutar</label>
-                    <button class="dev-btn" data-cmd="party.recruit Vahn">Vahn</button>
-                    <button class="dev-btn" data-cmd="party.recruit Noa">Noa</button>
-                    <button class="dev-btn" data-cmd="party.recruit Gala">Gala</button>
-                    <button class="dev-btn" data-cmd="party.recruit Terra">Terra</button>
-                    <span class="dev-note">Recrutar de novo N&Atilde;O reseta quem j&aacute; &eacute; seu &mdash; s&oacute; devolve &agrave; hist&oacute;ria.</span>
-                </div>
-
-                <div class="dev-row">
-                    <label>Forma&ccedil;&atilde;o</label>
-                    <button class="dev-btn alvo" data-tpl="party.active {member} 1">Ativar</button>
-                    <button class="dev-btn alvo" data-tpl="party.active {member} 0">Tirar</button>
-                    <span class="dev-note">Tirar o &uacute;ltimo &eacute; recusado &mdash; a forma&ccedil;&atilde;o nunca fica vazia.</span>
-                </div>
-
-                <div class="dev-row">
-                    <label>Hist&oacute;ria</label>
-                    <button class="dev-btn alvo" data-tpl="party.available {member} 0">Sai do grupo</button>
-                    <button class="dev-btn alvo" data-tpl="party.available {member} 1">Volta</button>
-                    <span class="dev-note">O caso da Terra ap&oacute;s o Mount Rikuroa: sai, mas os dados ficam intactos.</span>
-                </div>
-
-                <div class="dev-row">
-                    <label>Vagas</label>
-                    <button class="dev-btn" data-cmd="party.max 1">1</button>
-                    <button class="dev-btn" data-cmd="party.max 3">3 (original)</button>
-                    <button class="dev-btn" data-cmd="party.max 4">4</button>
-                </div>
-
-                <div class="dev-row">
-                    <label>Subir level</label>
-                    <button class="dev-btn alvo" data-tpl="party.levelup {member} 1">+1</button>
-                    <button class="dev-btn alvo" data-tpl="party.levelup {member} 5">+5</button>
-                    <button class="dev-btn alvo" data-tpl="party.levelup {member} 10">+10</button>
-                    <span class="dev-note">Cada level passa pelo crescimento de verdade, com jitter &mdash; mostra o antes e o depois dos 8 atributos.</span>
-                </div>
-
-                <div class="dev-row">
-                    <label>Ir para o level</label>
-                    <input id="dev-plevel" type="number" value="20" min="1" max="500">
-                    <button class="dev-btn alvo" data-tpl="party.setlevel {member} {plevel}">Aplicar</button>
-                    <span class="dev-note">Simula level por level. Para BAIXAR, refaz do 1 &mdash; n&atilde;o d&aacute; para desrolar o jitter j&aacute; ganho.</span>
-                </div>
-
-                <div class="dev-row">
-                    <label>Ra-Seru</label>
-                    <input id="dev-raseru" type="number" value="1" min="0" max="10">
-                    <button class="dev-btn alvo" data-tpl="party.raseru {member} {raseru}">Aplicar</button>
-                    <button class="dev-btn alvo" data-tpl="party.raseru {member}">Ler</button>
-                    <span class="dev-note">0 = sem o Ra-Seru (o come&ccedil;o do jogo). 1..10 = o level: o bra&ccedil;o, o ATK do tier e o golpe do bot&atilde;o mudam com ele (acima do teto original do her&oacute;i &mdash; Meta 9, Terra 8, Ozma 7 &mdash; repete o &uacute;ltimo).</span>
-                </div>
-
-                <div class="dev-row">
-                    <label>Atributo</label>
-                    <select id="dev-pstat">
-                        <option>HP</option><option>MP</option><option>AP</option><option>ATK</option>
-                        <option>UDF</option><option>LDF</option><option>SPD</option><option>INT</option><option>AGL</option>
-                    </select>
-                    <input id="dev-pval" type="number" value="500" min="0" max="9999">
-                    <button class="dev-btn alvo" data-tpl="party.stat {member} {pstat} {pval}">Escrever</button>
-                    <button class="dev-btn alvo" data-tpl="party.stat {member} {pstat}">Ler</button>
-                    <span class="dev-note">HP e MP escrevem o M&Aacute;XIMO; o atual acompanha se passar dele.</span>
-                </div>
-
-                <div class="dev-row">
-                    <label>Roster</label>
-                    <button class="dev-btn danger alvo" data-tpl="party.unrecruit {member}">Apagar do roster</button>
-                    <span class="dev-note">Apaga o registro de vez. Para s&oacute; sair da hist&oacute;ria, use &quot;Sai do grupo&quot; acima.</span>
-                </div>
-
-                <div class="dev-row">
-                    <label>XP de batalha</label>
-                    <button class="dev-btn" data-cmd="party.xp 1000">1000</button>
-                    <button class="dev-btn" data-cmd="party.xp 10000">10000</button>
-                    <button class="dev-btn" data-cmd="party.xp 500000">500000</button>
-                    <span class="dev-note">&times;3/4 e dividido entre os VIVOS da forma&ccedil;&atilde;o. Sozinho, um leva tudo.</span>
-                </div>
-
-                <div class="dev-row">
-                    <label>Vitals</label>
-                    <button class="dev-btn danger alvo" data-tpl="party.damage {member} 99999">Matar</button>
-                    <button class="dev-btn alvo" data-tpl="party.revive {member}">Reviver</button>
-                    <button class="dev-btn" data-cmd="party.heal">Curar todos</button>
-                    <span class="dev-note">Mate um e rode o XP de novo: os vivos passam a levar mais.</span>
-                </div>
-
-                <div class="dev-row">
-                    <label>No mapa</label>
-                    <button class="dev-btn" data-cmd="party.field">Ver party no mapa</button>
-                    <button class="dev-btn" data-cmd="party.lead">Trocar (R3)</button>
-                    <button class="dev-btn alvo" data-tpl="party.lead {member}">Controlar</button>
-                    <span class="dev-note">Quem o jogador controla e quem segue. &quot;Controlar&quot; troca a qualquer dist&acirc;ncia; o R3 s&oacute; para quem est&aacute; perto.</span>
-                </div>
-            </div>
-
-            <!-- ---------- 5: TELAS ---------- -->
-            <div class="dev-panel" data-panel="5">
-                <div class="dev-row">
-                    <button class="dev-btn" data-cmd="screen.menu">Menu de pausa</button>
-                    <button class="dev-btn" data-cmd="screen.save">Save</button>
-                    <button class="dev-btn" data-cmd="screen.load">Load</button>
-                    <button class="dev-btn" data-cmd="screen.options">Op&ccedil;&otilde;es</button>
-                    <button class="dev-btn" data-cmd="screen.mainmenu">Main menu</button>
-                </div>
-                <div class="dev-row">
-                    <label>Loja</label>
-                    <input id="dev-shop" type="text" placeholder="row name do DT_Shops">
-                    <button class="dev-btn" data-tpl="screen.shop {shop}">Abrir loja</button>
-                </div>
-                <div class="dev-row">
-                    <label>Popup</label>
-                    <button class="dev-btn" data-cmd="screen.popup Item_de_Teste 3">Mostrar popup de item</button>
-                </div>
-                <div class="dev-row">
-                    <span class="dev-note">Abrir uma tela FECHA o dev menu &mdash; as telas do jogo exigem o estado HudOnly.</span>
-                </div>
-            </div>
-
-            <!-- ---------- 6: BATTLE ---------- -->
-            <div class="dev-panel" data-panel="6">
-                <div class="dev-row">
-                    <label>Inimigos</label>
-                    <input id="dev-enemy" type="text" value="gimard" placeholder="key do DT_Enemies, ou v&aacute;rias: gimard,vera,vera">
-                    <label>Qtd</label>
-                    <input id="dev-ecount" type="number" value="1" min="1" max="8">
-                    <label>Level</label>
-                    <input id="dev-elevel" type="number" value="1" min="1" max="99">
-                    <label>Forma&ccedil;&atilde;o</label>
-                    <select id="dev-eadv">
-                        <option value="roll">sorteio</option>
-                        <option value="none">normal</option>
-                        <option value="back">pelas costas</option>
-                        <option value="first">surpresa</option>
-                    </select>
-                    <label>Transi&ccedil;&atilde;o</label>
-                    <select id="dev-etrans">
-                        <option value="auto">auto</option>
-                        <option value="shatter">shatter</option>
-                        <option value="shatter1">shatter 1 (avan&ccedil;a)</option>
-                        <option value="shatter2">shatter 2 (radial)</option>
-                        <option value="scatter">scatter</option>
-                        <option value="scatter2">scatter 2 (branco)</option>
-                        <option value="spinup">spin-up</option>
-                        <option value="curtain">cortina</option>
-                        <option value="swirl">swirl</option>
-                        <option value="fade">fade</option>
-                        <option value="cut">corte</option>
-                    </select>
-                    <button class="dev-btn" data-tpl="battle.start {enemy} {ecount} {elevel} {eadv} {etrans}">Come&ccedil;ar luta</button>
-                </div>
-                <div class="dev-row">
-                    <span class="dev-note">Uma key repete &quot;Qtd&quot; vezes; v&aacute;rias keys separadas por v&iacute;rgula entram uma de cada. A luta come&ccedil;a onde o jogador est&aacute; e fecha o dev menu.</span>
-                </div>
-                <div class="dev-row">
-                    <label>R&aacute;pidas</label>
-                    <button class="dev-btn" data-cmd="battle.start gimard 1 1">Gimard</button>
-                    <button class="dev-btn" data-cmd="battle.start gimard 3 1">3 Gimard</button>
-                    <button class="dev-btn" data-cmd="battle.start vera 2 1">2 Vera (voa)</button>
-                    <button class="dev-btn" data-cmd="battle.start evil_fly 1 1">Evil Fly (voa)</button>
-                    <button class="dev-btn" data-cmd="battle.start gimard,vera,evil_fly 1 1">Misto</button>
-                </div>
-                <div class="dev-row">
-                    <label>Procurar</label>
-                    <input id="dev-efilter" type="text" placeholder="parte do nome (vazio = todos)">
-                    <button class="dev-btn" data-tpl="battle.enemies {efilter}">Listar keys</button>
-                </div>
-                <div class="dev-row">
-                    <label>Encerrar</label>
-                    <button class="dev-btn" data-cmd="battle.end victory">Vit&oacute;ria</button>
-                    <button class="dev-btn" data-cmd="battle.end defeat">Derrota</button>
-                    <button class="dev-btn" data-cmd="battle.end escape">Fuga</button>
-                    <button class="dev-btn" data-cmd="battle.end abort">Abortar</button>
-                    <span class="dev-note">A vit&oacute;ria daqui paga EXP e Gold de todos os inimigos, vivos tamb&eacute;m.</span>
-                </div>
-                <div class="dev-row">
-                    <label>AP</label>
-                    <button class="dev-btn" data-cmd="battle.ap on">AP sempre 100</button>
-                    <button class="dev-btn" data-cmd="battle.ap off">AP normal</button>
-                    <span class="dev-note">Todos os her&oacute;is ficam com o AP no m&aacute;ximo a cada quadro (nesta luta e nas pr&oacute;ximas da sess&atilde;o).</span>
-                </div>
-                <div class="dev-row">
-                    <label>Arts</label>
-                    <button class="dev-btn" data-cmd="arts.learnall all">Liberar todas</button>
-                    <button class="dev-btn" data-cmd="arts.learnall Vahn">S&oacute; Vahn</button>
-                    <button class="dev-btn" data-cmd="arts.learnall Noa">S&oacute; Noa</button>
-                    <button class="dev-btn" data-cmd="arts.learnall Gala">S&oacute; Gala</button>
-                    <span class="dev-note">Todas as Arts do DT_Arts (menos as Parts) de quem est&aacute; no roster.</span>
-                </div>
-            </div>
-
-        </div>
-
-        <!-- Console ao LADO, não embaixo: empilhado ele comia a altura toda e
-             sobrava pouco espaço para as opções. -->
-        <div id="dev-side">
-            <div id="dev-console-head">
-                <span>sa&iacute;da</span>
-                <span id="dev-clear" title="Limpar">limpar</span>
-            </div>
-            <pre id="dev-out"></pre>
-            <div id="dev-cmdline">
-                <span class="dev-prompt">&gt;</span>
-                <input id="dev-cmd" type="text" spellcheck="false"
-                       placeholder="comando manual — Enter roda, seta pra cima repete">
-            </div>
-        </div>
-
+    <!-- A última resposta fica sempre à vista; o console inteiro só abre quando se pede -->
+    <div id="dev-console">
+        <pre id="dev-out"></pre>
+        <div id="dev-cmdline">
+            <input id="dev-cmd" type="text" spellcheck="false" placeholder="Digite um comando. Enter manda, seta para cima repete.">
+            <button class="dv-btn" data-act="clear">Limpar</button>
         </div>
     </div>
+    <div id="dev-foot">
+        <span id="dev-last"></span>
+        <button data-act="console">Console</button>
+        <button data-act="close"><kbd>Esc</kbd>Fechar</button>
+    </div>
+</div>
 </div>
 
 <!-- ============ SEÇÃO: MENU DE COMANDOS DA LUTA ============
@@ -13016,30 +12697,50 @@ window.JRPGItems = (function () {
 // ==== 90_devmenu.js ====
 // 90_devmenu.js — DEV MENU
 //
-// Tela de teste. Todo botão monta uma linha de comando e manda pelo MESMO
-// caminho da ponte (bridge.ondevcommand); o C++ responde chamando
-// JRPGDev.result(texto). Botão novo = só mais um data-cmd no HTML.
+// Tela de teste. Todo botão monta uma linha de comando e manda pelo MESMO caminho da ponte (bridge.ondevcommand). O C++
+// responde com três chamadas:
 //
-// A ponte é resolvida SEMPRE lazy via getBridge() — capturar numa const fica
-// stale entre sessões PIE.
+//     JRPGDev.catalog({ enemies, items, gear, shops })   uma vez, ao abrir: o que existe nas tabelas
+//     JRPGDev.state({ gold, diff, ..., heroes, inv })    ao abrir e depois de cada comando: como o jogo está
+//     JRPGDev.result(texto)                              a resposta escrita do comando
+//
+// Botão novo = só mais um data-cmd / data-tpl no HTML (a lista dos atributos está no 90_devmenu.html).
+// A ponte é resolvida SEMPRE lazy via getBridge() — capturar numa const fica stale entre sessões PIE.
 
 window.JRPGDev = (function () {
 
+    const $ = id => document.getElementById('dev-' + id);
     const section = () => document.getElementById('screen-dev');
-    const out = () => document.getElementById('dev-out');
+    const all = sel => section().querySelectorAll(sel);
+    const esc = s => String(s === undefined || s === null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-    let tabIndex = 0;
+    const HEROES = ['Vahn', 'Noa', 'Gala', 'Terra'];
+    // As categorias como o C++ as manda (ItemCategoryToJS)
+    const CATS = { consumable: 'Consumível', permanent: 'Atributo permanente', artbook: 'Livro de Art', key: 'Item-chave', lure: 'Isca', weapon: 'Arma', armor: 'Armadura', accessory: 'Acessório' };
+    const STATS = ['HP', 'MP', 'ATK', 'UDF', 'LDF', 'SPD', 'INT', 'AGL'];
+    // Na ordem do EJRPGEquipSlot; os três de acessório aceitam qualquer acessório. O Ra-Seru não é slot, é um level
+    const SLOTS = ['Arma', 'Corpo', 'Cabeça', 'Pés', 'Acessório 1', 'Acessório 2', 'Acessório 3', 'Ra-Seru'];
+    const RASERU = 7, MAX_ENEMIES = 5;
+    const IMG = 'images/battle/v2/', SHARDS = { Vahn: 'ember', Noa: 'gale', Gala: 'storm' };   // a Terra não tem o rosto recortado
+
+    let cat = { enemies: [], items: [], gear: [], shops: [] };
+    let st = { heroes: [], inv: {} };
+    let page = 'hero', hero = 'Vahn', slot = 0;
+    let lineup = ['gimard'];
     let wired = false;
     const history = [];
     let historyPos = -1;
 
-    // ------------------------------------------------------------------
-    // console
-    // ------------------------------------------------------------------
+    const heroState = id => st.heroes.find(h => h.id === id) || { id, in: false, equip: [], stats: {} };
+    const gearById = id => cat.gear.find(g => g.id === id);
+    // Os Serus mais fortes têm o mesmo nome na tabela (vera, vera_lv2): o level vem da key
+    const enemyName = key => (cat.enemies.find(e => e[0] === key) || [key, key])[1] + (/_lv(\d)$/.test(key) ? ' Lv' + RegExp.$1 : '');
+    const segValue = id => $(id).querySelector('.on').dataset.val;
+
+    // ------------------------------------------------------------------ console
 
     function write(text, cls) {
-        const el = out();
-        if (!el) return;
+        const el = $('out');
         const line = document.createElement('span');
         if (cls) line.className = cls;
         line.textContent = text + '\n';
@@ -13047,124 +12748,203 @@ window.JRPGDev = (function () {
         el.scrollTop = el.scrollHeight;
     }
 
+    function showConsole(on) {
+        $('console').classList.toggle('open', on);
+        $('out').scrollTop = $('out').scrollHeight;
+    }
+
     function send(cmd) {
         if (!cmd) return;
-        write('> ' + cmd, 'dev-echo');
-
+        write('> ' + cmd, 'echo');
         history.push(cmd);
         historyPos = history.length;
 
         const bridge = getBridge();
-        if (bridge && typeof bridge.ondevcommand === 'function') {
-            bridge.ondevcommand(cmd);
-        } else {
-            // Fora do jogo (Chrome) a ponte não existe: dá para conferir o
-            // layout mesmo assim.
-            write('(sem ponte — rodando fora do jogo)', 'dev-fail');
-        }
+        if (bridge && typeof bridge.ondevcommand === 'function') bridge.ondevcommand(cmd);
+        else api.result('Sem ligação com o jogo: o comando não rodou.');
     }
 
-    // ------------------------------------------------------------------
-    // templates: "prog.stat {char} {stat} {level}" -> lê os campos da tela
-    // ------------------------------------------------------------------
-
-    const FIELDS = {
-        char:  'dev-char',
-        stat:  'dev-stat',
-        level: 'dev-level',
-        item:  'dev-item',
-        qty:   'dev-qty',
-        flag:  'dev-flag',
-        slot:  'dev-slot',
-        shop:  'dev-shop',
-        member: 'dev-member',
-        plevel: 'dev-plevel',
-        pstat:  'dev-pstat',
-        pval:   'dev-pval',
-        raseru: 'dev-raseru',
-        enemy:  'dev-enemy',
-        ecount: 'dev-ecount',
-        elevel: 'dev-elevel',
-        eadv: 'dev-eadv',
-        etrans: 'dev-etrans',
-        efilter: 'dev-efilter'
-    };
-
+    // "prog.stat {hero} {stat} {level}": {hero} é o personagem marcado, o resto é o campo #dev-<nome>
     function fill(tpl) {
         return tpl.replace(/\{(\w+)\}/g, (whole, key) => {
-            const id = FIELDS[key];
-            const el = id && document.getElementById(id);
-            if (!el) return whole;
-            // espaço quebraria o parse do lado do C++ (split por espaço)
-            return String(el.value).trim().replace(/\s+/g, '_');
+            const el = $(key);
+            const value = key === 'hero' ? hero : el ? el.value : whole;
+            return String(value).trim().replace(/\s+/g, '_');   // o C++ separa por espaço
         });
     }
 
-    // ------------------------------------------------------------------
-    // abas
-    // ------------------------------------------------------------------
+    // ------------------------------------------------------------------ desenho
 
-    function showTab(i) {
-        const root = section();
-        if (!root) return;
-        const tabs = root.querySelectorAll('.dev-tab');
-        const panels = root.querySelectorAll('.dev-panel');
-        if (!tabs.length) return;
-
-        tabIndex = (i + tabs.length) % tabs.length;
-        tabs.forEach((t, n) => t.classList.toggle('selected', n === tabIndex));
-        panels.forEach((p, n) => p.classList.toggle('active', n === tabIndex));
+    function list(id, html, empty) {
+        const el = $(id), top = el.scrollTop;
+        el.innerHTML = html || `<p>${empty}</p>`;
+        el.scrollTop = top;
     }
 
-    // ------------------------------------------------------------------
-    // wiring (uma vez só — o documento sobrevive entre sessões PIE)
-    // ------------------------------------------------------------------
+    const search = id => $(id).value.trim().toLowerCase();
+    const matches = (q, ...texts) => !q || texts.some(t => String(t).toLowerCase().includes(q));
+
+    function drawHeroes() {
+        $('heroes').innerHTML = HEROES.map(id => {
+            const h = heroState(id), shard = SHARDS[id];
+            const face = shard ? `<img class="shard" src="${IMG}shard_${shard}.png" alt=""><img class="face" src="${IMG}${id.toLowerCase()}.png" alt="">`
+                : `<img class="portrait" src="images/${id.toLowerCase()}.png" alt="">`;
+            const where = !h.avail ? 'Saiu da história' : !h.active ? 'No banco' : '';
+            return `<button data-hero-id="${id}" class="${page === 'hero' && id === hero ? 'on' : ''}${h.in ? '' : ' out'}">${face}<span class="name">${id}</span>${
+                h.in ? `<span class="lv">Lv<b>${h.lv}</b></span><span class="hp">${where ? `<em>${where}</em>` : ''}<b>${h.hp}</b><s>/ ${h.maxhp}</s></span>
+                <span class="track"><u style="width:${h.maxhp ? Math.min(100, h.hp / h.maxhp * 100) : 0}%"></u></span>` : '<span class="hp"><em>Fora do grupo</em></span>'}</button>`;
+        }).join('');
+        all('[data-name]').forEach(el => { el.textContent = hero; });
+    }
+
+    function drawEnemies() {
+        const q = search('enemyq');
+        list('enemies', cat.enemies.filter(e => matches(q, e[0], e[1])).map(e =>
+            `<button data-enemy="${esc(e[0])}"><b>${esc(enemyName(e[0]))}</b>${e[2] ? '<em>chefe</em>' : ''}<small>${esc(e[0])}</small></button>`).join(''),
+            'Nenhum inimigo com esse nome.');
+        $('lineup').innerHTML = lineup.map((k, i) => `<button data-drop="${i}" title="Tirar">${esc(enemyName(k))}<i>&times;</i></button>`).join('')
+            + (lineup.length ? '' : '<p>Escolha na lista ao lado. Clicar de novo põe mais um.</p>');
+        section().querySelector('[data-act="fight"]').disabled = !lineup.length;
+    }
+
+    const plus = n => (n > 0 ? '+' : '') + n;
+
+    function gearText(g) {
+        const nums = STATS.filter(s => g.stats[s]).map(s => `${s} ${plus(g.stats[s])}`).join('  ');
+        return nums || g.desc || '';
+    }
+
+    function drawEquip() {
+        const h = heroState(hero);
+        $('slots').innerHTML = SLOTS.map((name, i) => {
+            const id = i === RASERU ? h.rs : h.equip[i], g = i === RASERU ? null : gearById(id);
+            const text = i === RASERU ? (h.rs ? 'Level ' + h.rs : '') : g ? g.name : id;
+            const off = i === RASERU ? `party.raseru ${hero} 0` : `equip.off ${hero} ${i}`;
+            return `<div class="${i === slot ? 'on' : ''}"><button data-slot="${i}"><small>${name}</small><b class="${text ? '' : 'none'}">${esc(text || 'vazio')}</b></button>${
+                text ? `<button data-cmd="${off}" title="Tirar">&times;</button>` : ''}</div>`;
+        }).join('');
+
+        $('gearq').style.display = slot === RASERU ? 'none' : '';
+        $('geartitle').textContent = SLOTS[slot];
+        if (slot === RASERU) {
+            list('gear', Array.from({ length: 11 }, (_, n) => `<button data-cmd="party.raseru ${hero} ${n}" class="${n === h.rs ? 'on' : ''}">
+                <b>${n ? 'Level ' + n : 'Sem o Ra-Seru'}</b>${n === h.rs ? '<em>agora</em>' : ''}</button>`).join(''));
+        } else {
+            const kind = Math.min(slot, 4), q = search('gearq');
+            const fits = cat.gear.filter(g => g.slot === kind && (!g.who || g.who.includes(hero)));
+            list('gear', fits.filter(g => matches(q, g.id, g.name, g.desc)).map(g => {
+                const on = h.equip[slot] === g.id;
+                return `<button data-cmd="equip.set ${hero} ${esc(g.id)} ${slot}" class="${on ? 'on' : ''}"><b>${esc(g.name)}</b>${
+                    on ? '<em>equipado</em>' : ''}${g.nomesh && g.nomesh.includes(hero) ? '<em class="warn">sem modelo na luta</em>' : ''}<small>${esc(gearText(g))}</small></button>`;
+            }).join(''), fits.length ? 'Nenhum equipamento com esse nome.' : `${hero} não tem equipamento para este lugar.`);
+        }
+
+        $('tryout').innerHTML = h.active
+            ? '<button class="dv-blade" data-cmd="battle.start gimard 1 1 none">Ver na luta</button><p>Contra um Gimard level 1</p>'
+            : `<button class="dv-blade" data-cmd="party.active ${hero} 1">Pôr na luta</button><p>${hero} está no banco</p>`;
+        drawStats(h);
+    }
+
+    function drawStats(h) {
+        const grid = $('base');
+        if (!grid.children.length) {
+            grid.innerHTML = STATS.concat('AP').map(s => `<label><i>${s}</i><input type="number" min="0" data-stat="${s}"><b></b></label>`).join('');
+        }
+        grid.querySelectorAll('input').forEach(el => {
+            const [base, now] = el.dataset.stat === 'AP' ? [h.ap || 0, h.ap || 0] : h.stats[el.dataset.stat] || [0, 0];
+            if (el !== document.activeElement) el.value = base;
+            el.nextSibling.textContent = now === base ? '' : now;
+            el.nextSibling.className = now < base ? 'less' : '';
+        });
+    }
+
+    function drawRoster() {
+        const pair = (on, yes, no, a, b) => `<div class="dv-seg"><button data-cmd="${a}" class="${on ? 'on' : ''}">${yes}</button><button data-cmd="${b}" class="${on ? '' : 'on'}">${no}</button></div>`;
+        $('roster').innerHTML = HEROES.map(id => {
+            const h = heroState(id);
+            if (!h.in) return `<div><b>${id}</b><button class="dv-btn" data-cmd="party.recruit ${id}">Colocar no grupo</button></div>`;
+            return `<div><b>${id}</b>${pair(h.active, 'Na luta', 'No banco', `party.active ${id} 1`, `party.active ${id} 0`)
+                }${pair(h.avail, 'Na história', 'Saiu', `party.available ${id} 1`, `party.available ${id} 0`)
+                }<button class="dv-btn" data-cmd="party.lead ${id}">Controlar no mapa</button><button class="dv-btn bad" data-cmd="party.unrecruit ${id}">Apagar do grupo</button></div>`;
+        }).join('');
+    }
+
+    function drawItems() {
+        const q = search('itemq'), n = segValue('qty');
+        $('gold').textContent = String(st.gold || 0).replace(/\B(?=(\d{3})+$)/g, '.');
+        list('items', cat.items.filter(i => matches(q, i[0], i[1], CATS[i[2]])).map(i => {
+            const have = st.inv[i[0]] || 0;
+            return `<div><b>${esc(i[1])}</b><small>${esc(CATS[i[2]])}</small><span>${have ? 'tem ' + have : ''}</span>
+                <button class="dv-btn" data-cmd="item.remove ${esc(i[0])} ${Math.min(n, have)}" ${have ? '' : 'disabled'}>&minus;${n}</button><button class="dv-btn" data-cmd="item.add ${esc(i[0])} ${n}">+${n}</button></div>`;
+        }).join(''), 'Nenhum item com esse nome.');
+    }
+
+    const DRAW = { hero: drawEquip, party: drawRoster, battle: drawEnemies, items: drawItems };
+
+    function draw() {
+        drawHeroes();
+        all('#dev-nav button').forEach(b => b.classList.toggle('on', b.dataset.go === page));
+        all('.dv-page').forEach(p => p.classList.toggle('on', p.dataset.page === page));
+        all('[data-is]').forEach(b => {
+            const [key, value] = b.dataset.is.split(':');
+            b.classList.toggle('on', String(st[key]) === value);
+        });
+        // Fora do grupo, só há uma coisa a fazer com ele
+        const absent = page === 'hero' && !heroState(hero).in;
+        $('sheet').classList.toggle('absent', absent);
+        $('absent').innerHTML = absent ? `<h3>${hero} não está no grupo</h3><button class="dv-blade" data-cmd="party.recruit ${hero}">Colocar no grupo</button>` : '';
+        if (!absent && DRAW[page]) DRAW[page]();
+    }
+
+    // ------------------------------------------------------------------ cliques (uma vez só: o documento sobrevive entre PIEs)
+
+    const ACTS = {
+        close: () => api.close(),
+        clear: () => { $('out').textContent = ''; },
+        console: () => showConsole(!$('console').classList.contains('open')),
+        fight: () => send(`battle.start ${lineup.join(',')} 1 ${Math.max(1, parseInt($('elevel').value, 10) || 1)} ${segValue('adv')} ${$('etrans').value}`)
+    };
+
+    function click(e) {
+        const b = e.target.closest('button');
+        if (!b || b.disabled) return;
+        const d = b.dataset;
+        if (d.act) return ACTS[d.act]();
+        if (d.show !== undefined) showConsole(true);
+        if (d.cmd) return send(d.cmd);
+        if (d.tpl) return send(fill(d.tpl));
+
+        if (d.go) { page = d.go; showConsole(false); }
+        else if (d.heroId) { page = 'hero'; hero = d.heroId; showConsole(false); }
+        else if (d.slot) { slot = +d.slot; $('gearq').value = ''; $('gear').scrollTop = 0; }
+        else if (d.enemy) { if (lineup.length < MAX_ENEMIES) lineup.push(d.enemy); }
+        else if (d.drop) lineup.splice(+d.drop, 1);
+        else if (d.val) b.parentNode.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+        else return;
+        draw();
+    }
 
     function wire() {
         if (wired) return;
-        const root = section();
-        if (!root) return;
         wired = true;
+        section().addEventListener('click', click);
+        ['enemyq', 'gearq', 'itemq'].forEach(id => { $(id).oninput = () => { draw(); }; });
+        $('base').addEventListener('change', e => send(`party.stat ${hero} ${e.target.dataset.stat} ${parseInt(e.target.value, 10) || 0}`));
 
-        root.querySelectorAll('.dev-tab').forEach(tab => {
-            tab.onclick = () => showTab(parseInt(tab.dataset.tab, 10) || 0);
-        });
-
-        root.querySelectorAll('[data-cmd]').forEach(btn => {
-            btn.onclick = () => send(btn.dataset.cmd);
-        });
-
-        root.querySelectorAll('[data-tpl]').forEach(btn => {
-            btn.onclick = () => send(fill(btn.dataset.tpl));
-        });
-
-        const close = document.getElementById('dev-close');
-        if (close) close.onclick = () => api.close();
-
-        const clear = document.getElementById('dev-clear');
-        if (clear) clear.onclick = () => { const el = out(); if (el) el.textContent = ''; };
-
-        const cmd = document.getElementById('dev-cmd');
-        if (cmd) {
-            cmd.onkeydown = (e) => {
-                if (e.key === 'Enter') {
-                    send(cmd.value.trim());
-                    cmd.value = '';
-                } else if (e.key === 'ArrowUp' && history.length) {
-                    historyPos = Math.max(0, historyPos - 1);
-                    cmd.value = history[historyPos] || '';
-                } else if (e.key === 'ArrowDown' && history.length) {
-                    historyPos = Math.min(history.length, historyPos + 1);
-                    cmd.value = history[historyPos] || '';
-                }
-                // Esc cai no dispatcher global (99_boot) e fecha a tela
-            };
-        }
+        const cmd = $('cmd');
+        cmd.onkeydown = e => {
+            if (e.key === 'Enter') {
+                send(cmd.value.trim());
+                cmd.value = '';
+            } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+                historyPos = Math.max(0, Math.min(history.length, historyPos + (e.key === 'ArrowUp' ? -1 : 1)));
+                cmd.value = history[historyPos] || '';
+            }
+            // Esc cai no dispatcher global (99_boot) e fecha a tela
+        };
     }
 
-    // ------------------------------------------------------------------
-    // API pública (chamada pelo C++ e pelo dispatcher de input)
-    // ------------------------------------------------------------------
+    // ------------------------------------------------------------------ API pública (C++ e dispatcher de input)
 
     const api = {
         open() {
@@ -13173,56 +12953,67 @@ window.JRPGDev = (function () {
                 return;
             }
             if (typeof updateUIScaleFactor === 'function') updateUIScaleFactor();
-
             wire();
-            showTab(tabIndex);
-
-            const root = section();
-            if (root) root.classList.add('active');
+            section().classList.add('active');
             UIState.set('dev_open');
+            showConsole(false);
+            draw();
 
             // O dev menu é ferramenta de mouse: garante o ponteiro visível.
             if (window.InputMode) InputMode.useMouse();
-
             // Abrir de uma página quase-vazia pode perder o frame no Ultralight.
             if (typeof kickUIRepaint === 'function') kickUIRepaint();
         },
 
+        catalog(c) {
+            cat = Object.assign(cat, c);
+            cat.enemies.sort((a, b) => a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : a[0] < b[0] ? -1 : 1);
+            $('shop').innerHTML = cat.shops.map(s => `<option value="${esc(s[0])}">${esc(s[1])}</option>`).join('');
+            draw();
+        },
+
+        state(s) {
+            st = Object.assign(st, s);
+            draw();
+        },
+
         /** O C++ devolveu a saída de um comando. */
         result(text) {
-            write(String(text === undefined ? '' : text));
+            const t = String(text === undefined ? '' : text).trim();
+            write(t);
+            $('last').textContent = t.split('\n')[0];
         },
 
         close() {
-            const root = section();
-            if (root) root.classList.remove('active');
+            section().classList.remove('active');
             UIState.set('hud_only');
 
             const bridge = getBridge();
-            if (bridge && typeof bridge.closemenu === 'function') {
-                bridge.closemenu();
-            }
+            if (bridge && typeof bridge.closemenu === 'function') bridge.closemenu();
             if (typeof kickUIRepaint === 'function') kickUIRepaint();
         },
 
         /** Esconde sem falar com o C++ — usado quando outra tela assume. */
         forceCloseIfVisible() {
-            const root = section();
-            if (root) root.classList.remove('active');
+            if (section()) section().classList.remove('active');
         },
 
         handleInput(action) {
             if (action === 'cancel') { api.close(); return; }
-            if (action === 'left')  { showTab(tabIndex - 1); return; }
-            if (action === 'right') { showTab(tabIndex + 1); return; }
+            // Esquerda / direita trocam de aba, menos com um campo em uso (ali a seta é do campo)
+            const at = document.activeElement;
+            if ((action !== 'left' && action !== 'right') || (at && /INPUT|SELECT/.test(at.tagName))) return;
+            const tabs = HEROES.concat(Array.from(all('#dev-nav button'), b => b.dataset.go));
+            const next = tabs[(tabs.indexOf(page === 'hero' ? hero : page) + (action === 'left' ? -1 : 1) + tabs.length) % tabs.length];
+            if (HEROES.includes(next)) { page = 'hero'; hero = next; } else page = next;
+            draw();
         },
 
         reset() {
-            const root = section();
-            if (root) root.classList.remove('active');
-            const el = out();
-            if (el) el.textContent = '';
-            tabIndex = 0;
+            if (!section()) return;
+            section().classList.remove('active');
+            $('out').textContent = '';
+            $('last').textContent = '';
             history.length = 0;
             historyPos = -1;
         }
@@ -13356,7 +13147,7 @@ window.JRPGDemo = (function () {
         dev() {
             UIState.set('hud_only');
             JRPGDev.open();
-            JRPGDev.result('(sem C++: os botoes nao executam nada aqui)');
+            JRPGDev.result('Sem ligação com o jogo: os botões não executam nada aqui.');
             return 'JRPGDev.open() chamado';
         },
 

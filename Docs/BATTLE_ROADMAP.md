@@ -1833,8 +1833,8 @@ Phase 7 (Spirit, formation advantage, the transition, the camera, voices, music,
 
 1. **A fix pass on Phase 5** — the three bugs still open in
    [BATTLE_PHASE5_BUGS.md](BATTLE_PHASE5_BUGS.md): the light floor on night maps (85), the impact
-   sound on a blocked hit (86), the Ra-Seru equipped from the start (87). With it, one feature: the
-   dev menu's equipment tab (88).
+   sound on a blocked hit (86), the Ra-Seru equipped from the start (87).
+   The dev menu's equipment tab (88) is done.
 2. **The rest of Phase 7's rules** — Item (reserve, consume, `ApplyBattleItemEffect`), the escape
    roll, drop / steal.
 3. **The rest of Phase 7's presentation** — the HUD (enemy row, AP bar with cost markers, HP
