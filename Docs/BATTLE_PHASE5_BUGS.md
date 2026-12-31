@@ -1047,6 +1047,17 @@ To measure before deciding.
 99. **The Muscle Dome scored the enemy's combo.** `BestComboThisFight` took `ComboTotal`'s `SlotIndex` (who hits) for the target, so
     the Hits bonus and the ranking's max hit came from the enemy. **Fixed (to re-test).**
 
+#### Pass 25 (2026-12-31)
+
+100. **Every weapon attacks with the bare-hand swing.** On the disc each weapon, Ra-Seru level and pair of shoes has its own swing
+     clip (Vahn's Astral Sword is a two-handed one); we only imported the default ones. The damage, hit frame and gauge cost
+     already follow the item (`DT_HeroSwings`), so today they play over the wrong clip: with the Astral Sword the hit lands on
+     beat 29 of a 25-frame punch. **Open, put off by the user (2026-12-31).** The clip list and the plan are in
+     [PS1_ASSETS.md](Guides/PS1_ASSETS.md) › Swings per equipped item.
+101. **Dev menu: with `battle.ap on`, the bar says "not enough AP" in the first fight, and the Art fires anyway.** The AP is filled
+     one frame after the menu takes its snapshot of the heroes (`UBattleSubsystem`, `bDebugFullAP`). From the second fight on the
+     AP is already full. Only the cheat is affected. **Open.**
+
 #### Status of the open entries (user, 2026-11-10)
 
 The entries above keep the text of the day they were written. What the user confirmed since, playing:
@@ -1059,7 +1070,8 @@ The entries above keep the text of the day they were written. What the user conf
 - **Fixed too:** 84 (two Hypers in a row, the second without its fanfare).
 - **Closed:** 89 (user, 2026-11-12: the end of the fight now frames the three heroes together, the split-screen victory).
 - **Done:** the level-up sound on the results screen (`AJRPGBattleArena::VictoryResultsLevelUpSound`).
-- **Still open, for the next fix pass:** 85 (the light floor on night maps). 86 and 87: fixed 2026-11-12, see pass 23.
+- **Still open, for the next fix pass:** 85 (the light floor on night maps), 101 (`battle.ap` in the first fight).
+  Put off: 100 (swings per equipped item). 86 and 87: fixed 2026-11-12, see pass 23.
 - **Done, a feature:** 88 (the dev menu's equipment, 2026-12-31): each hero card is a tab with the slots, see
   [DEV_MENU.md](Guides/DEV_MENU.md).
 - **Fixed, the heroes' pieces (2026-12-31):** Noa's robe also recolours her legs and arms and Vahn's boots his hips; Noa no longer

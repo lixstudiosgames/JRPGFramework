@@ -324,6 +324,44 @@ Sounds (`FUN_8004FE5C` on a party slot):
   Spirit flourish (`0x10` → `0x11`) playing `0xA1` from the monster's bank. The first two come
   from `ps1_battle_voices.py`, below.
 
+### Swings per equipped item (not done)
+
+In the original each weapon, Ra-Seru level and pair of shoes brings its **own swing clip**. We only have the default ones (nothing
+equipped), so every weapon punches. Read from the disc on 2026-12-31: 76 clips besides the defaults. Ids are the item ids in hex;
+items on the same line share one clip.
+
+| Hero | Arms (23 clips) | Ra-Seru (23) | Shoes, Low + High (30) |
+|---|---|---|---|
+| Vahn | `1A` · `1B` Ra-Seru Blade · `22-23` knives · `24-26` · `27` Chaos Breaker · `28-2B` gloves and claws · `2E-33` clubs and axes · `BA` Astral Sword | levels 2 to 9, one each (level 1 = the default) | `5A-5F`, one pair each (`59` = the default) |
+| Noa | `1C` · `1D` · `1E` · `1F` Ra-Seru Fangs · `22-25` · `28-29` · `2A-2B` · `2C-2D` · `2E-33` | levels 1 to 8, one each | `60-64`, one pair each |
+| Gala | `20` Mace · `21` Ra-Seru Club · `22-27` · `28-2B` · `2E-30` clubs · `31-33` axes | levels 1 to 7, one each | `66-69`, one pair each |
+
+Vahn's `1A`, Noa's `1C` and Gala's `20` have no row in `DT_HeroSwings` today: check whether anyone can equip them before spending
+time on those three.
+
+The Astral Sword is a true two-handed swing: 70 frames against the punch's 25, with the hands together in 24 of them.
+
+**What already follows the item:** power bytes, hit frames, rate and gauge cost (`DT_HeroSwings`), and the piece on the body. Only
+the clip is missing, so the hit frames play over the wrong motion.
+
+**Where the clip is:** in the player's battle file (PROT 0863 / 0864 / 0865), in the item's own section. The word at `+0x04` points
+to the swing entry; for shoes, `+0x04` is Low and `+0x08` High. The entry has the layout of every clip: rate at `+0x78`, cues, eyes,
+mouth and hand windows, then at `+0xAC` a part count, a frame count and 9 bytes per part per frame. The `.glb` files of
+`equip-site/` only carry the Idle, so they do not help.
+
+**Plan:**
+
+1. A script that reads those entries and writes them as clips on the hero's `battle-arts.glb`, then `ps1_glb_to_fbx.py`. Check it by
+   writing the default swing too: it must match the one the `.glb` already has.
+2. Import on the existing skeletons with the same settings as the default swings (RateScale 2), plus sounds and Chain Cut.
+3. A clip column in `DT_HeroSwings`, carried by `FJRPGBattleSwingProfile`; the resolver puts it in the step's `ClipName` instead of
+   the default `SwingL/R/U/D`. A missing clip falls back to the default.
+4. Rows for the new clips in `DT_HeroClipTracks`: Noa's hand windows and the faces differ per item.
+5. The loose weapon: Noa's `1C`, `1D`, `1E` and Gala's Ra-Seru levels 4, 6 and 7 move one or two parts more than the body has. The
+   cutter leaves those extra objects out today.
+
+Start with Vahn's Astral Sword, for approval, before the rest.
+
 ### The battle voices (Arts shout, starter fanfare, block grunt)
 
 The CD-XA voices the fight picks at run time, outside the clips' cue tracks. Same `exports/xa`
@@ -504,5 +542,5 @@ the roadmap assumed made everything 1.8× too big.
   multiply by 2 in the material.
 - **Arts with irregular key spacing** (1/22.5 s, 1/52.5 s) are sampled on whole frames; not yet
   checked in the editor.
-- **The party's Arts banks per equipped weapon** are not in yet (the swings of the default
-  section only — see "The party's clips and sounds").
+- **The party's swings per equipped item** are not in yet: every weapon plays the bare-hand swing (see "Swings per equipped
+  item").
