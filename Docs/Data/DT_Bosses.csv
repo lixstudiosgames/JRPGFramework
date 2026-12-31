@@ -29,3 +29,9 @@ dark_ogre_expert,dark_ogre_expert,Dark Ogre,Muscle Dome,,(dark_ogre),True,3500,0
 gold_bison_expert,gold_bison_expert,Gold Bison,Muscle Dome,,(gold_bison),True,3500,0,(),(),0,0,,,Expert,,,False
 ironman_expert,ironman_expert,Ironman,Muscle Dome,,(ironman),True,2500,0,(),(),0,0,,,Expert,,,False
 viguro_lv2_master,viguro_lv2_master,Viguro Lv2,Muscle Dome,,(viguro_lv2),True,1200,0,(),(),0,0,,,Master,,,False
+red_piura_story,red_piura_story,Red Piura,Snowdrift Cave,,(red_piura),True,0,0,(),(),0,0,,,,Formation flagged as scripted on the disc (cave01 row 10). Not in bosses.toml.,,False
+black_piura_story,black_piura_story,Black Piura,Snowdrift Cave,,(black_piura),True,0,0,(),(),0,0,,,,Formation flagged as scripted on the disc (cave01 row 11). Not in bosses.toml.,,False
+golem_story,golem_story,Golem,Mt. Rikuroa,,(golem),True,0,0,(),(),0,0,,,,Formation flagged as scripted on the disc (rikuroa row 16). Not in bosses.toml.,,False
+kemarox2,kemarox2,Kemaro,,,"(kemaro,kemaro)",True,0,0,(),(),0,0,,,,"Formation flagged as scripted on the disc (retockin row 6, edretoin row 6). Not in bosses.toml.",,False
+puerax2,puerax2,Puera,Floating Castle,,"(puera,puera)",True,0,0,(),(),0,0,,,,Formation flagged as scripted on the disc (taiku row 7). Not in bosses.toml.,,False
+puera_story,puera_story,Puera,Floating Castle,,(puera),True,0,0,(),(),0,0,,,,Formation flagged as scripted on the disc (taiku row 8). Not in bosses.toml.,,False

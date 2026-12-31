@@ -1235,6 +1235,7 @@ void UWebUISubsystem::RunDevCommand(const FString& Command)
 					Enemy.Level = Level;
 				}
 			}
+			Setup.bScriptedFight = UJRPGEncounterLibrary::ResolveScriptedFight(Setup.Enemies);
 			UWorld* GameWorld = GI->GetWorld();
 			const APlayerController* PC = GameWorld ? GameWorld->GetFirstPlayerController() : nullptr;
 			if (const APawn* PlayerPawn = PC ? PC->GetPawn() : nullptr)

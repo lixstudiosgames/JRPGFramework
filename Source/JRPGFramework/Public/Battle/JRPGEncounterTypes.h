@@ -103,17 +103,17 @@ public:
 	/**
 	 * A flag de luta roteirizada (FJRPGBattleSetup::bScriptedFight) de uma luta pelos inimigos que entram nela. Quem
 	 * monta a luta (o AJRPGFieldEnemy, o AJRPGBattleWaves) copia isto para o Setup antes do BeginBattle:
-	 *  - nenhum inimigo é bIsBoss (DT_Enemies): encontro aleatório, falso;
-	 *  - senão, a linha do DT_Bosses cujos lutadores são exatamente estes (qualquer ordem): o bScriptedFight dela
-	 *    (a Lapis e o treino do Tetsu são lutas da história com a flag desligada);
+	 *  - a linha do DT_Bosses cujos lutadores são exatamente estes (qualquer ordem): o bScriptedFight dela (a Lapis e o
+	 *    treino do Tetsu são lutas da história com a flag desligada). Vale também para quem não é bIsBoss (o Golem, o Koru);
+	 *  - sem linha e nenhum inimigo é bIsBoss (DT_Enemies): encontro aleatório, falso;
 	 *  - chefe sem linha no DT_Bosses (ou sem a tabela): verdadeiro, o normal de uma luta de chefe (e um aviso no log).
 	 */
 	UFUNCTION(BlueprintCallable, Category = "JRPG|Encounter")
 	static bool ResolveScriptedFight(const TArray<FJRPGEncounterCombatant>& Enemies);
 
 	/**
-	 * A linha do DT_Bosses desta luta: a que tem exatamente estes inimigos (em qualquer ordem). Falso se nenhum é chefe
-	 * (bIsBoss), ou se nenhuma linha casa.
+	 * A linha do DT_Bosses desta luta: a que tem exatamente estes inimigos (em qualquer ordem). Falso se nenhuma casa. As da
+	 * Muscle Dome (Tournament) só contam com um chefe (bIsBoss) entre eles.
 	 */
 	UFUNCTION(BlueprintCallable, Category = "JRPG|Encounter")
 	static bool FindBossFight(const TArray<FJRPGEncounterCombatant>& Enemies, FJRPGBossData& OutBoss);

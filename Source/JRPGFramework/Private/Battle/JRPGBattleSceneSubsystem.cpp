@@ -104,6 +104,7 @@ namespace
 			Enemy.EnemyKey = Key;
 			Enemy.Level = Level;
 		}
+		Setup.bScriptedFight = UJRPGEncounterLibrary::ResolveScriptedFight(Setup.Enemies);
 		const APlayerController* PC = World->GetFirstPlayerController();
 		if (const APawn* Pawn = PC ? PC->GetPawn() : nullptr)
 		{

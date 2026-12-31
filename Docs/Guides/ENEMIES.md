@@ -180,8 +180,10 @@ into `/Game/Data/` with it.
 | `Music` | The fight's track, a `DT_BattleMusic` row (`Boss1`, `Songi`, `Cort2`...); empty = the arena's. From a disc census of the scripted-battle records ([AUDIO.md › Battle music](AUDIO.md#battle-music)); kept on regeneration if set by hand |
 | `bKeepCurrentMusic` | The fight leaves the music alone (Lu Delilas) |
 
-**30 rows:** 22 story fights (the Delilas trio is three rows, one per sibling — each has its own
-reward), Lapis, and 7 Muscle Dome tournament fights.
+**36 rows:** 22 story fights (the Delilas trio is three rows, one per sibling — each has its own
+reward), Lapis, 7 Muscle Dome tournament fights, and 6 fights that `bosses.toml` does not have but whose formation is
+flagged as scripted on the disc (Red Piura, Black Piura, Golem, the Kemaro pair, the Puera pair and the single Puera).
+These six are kept by hand: a regeneration does not touch them.
 
 ```bash
 python Extras/generate_bosses_csv.py

@@ -284,6 +284,7 @@
 /* passam do palco para os lados e, na sombra, para cima e para baixo: cobrem a janela de qualquer formato */
 #bh-intro .lid { left: -1920px; right: -1920px; bottom: 0; height: 110px; background: #04030c; box-shadow: 0 110px 0 #04030c, 0 220px 0 #04030c; animation: b2-lid .7s var(--out) backwards; }
 #bh-intro .lid.top { top: 0; bottom: auto; box-shadow: 0 -110px 0 #04030c, 0 -220px 0 #04030c; animation-name: b2-lidtop; }
+#bh-intro .lid ~ .line { top: 150px; }   /* abaixo da tarja */
 @keyframes b2-lid { from { transform: translateY(var(--far)); } } @keyframes b2-lidtop { from { transform: translateY(calc(-1 * var(--far))); } }
 #bh-intro .title { left: 0; right: 0; top: 610px; height: 330px; text-align: center; animation: b2-fade .6s .1s backwards; }
 @keyframes b2-fade { from { opacity: 0; } }

@@ -265,8 +265,13 @@ bool AJRPGBattleWaves::StartWave(int32 WaveIndex)
 	FJRPGBattleSetup Setup;
 	Setup.Party = Party;
 	Setup.Enemies = UJRPGEncounterLibrary::RollEncounter(Waves[WaveIndex].Encounter);
-	// Uma onda com chefe é uma luta de chefe: a flag vem do DT_Bosses (ver ResolveScriptedFight)
-	Setup.bScriptedFight = UJRPGEncounterLibrary::ResolveScriptedFight(Setup.Enemies);
+	// Uma onda com chefe é uma luta de chefe: a flag vem do DT_Bosses (ver ResolveScriptedFight). Só com um bIsBoss: os levels dos
+	// cursos foram acertados com o Golem, as Piuras e os Kemaros no perfil comum
+	Setup.bScriptedFight = Setup.Enemies.ContainsByPredicate([](const FJRPGEncounterCombatant& Enemy)
+	{
+		FJRPGEnemyData Row;
+		return UJRPGEncounterLibrary::GetEnemyData(Enemy.EnemyKey, Row) && Row.bIsBoss;
+	}) && UJRPGEncounterLibrary::ResolveScriptedFight(Setup.Enemies);
 	// A arena não tem ataque pelas costas nem surpresa: as duas formações entram de frente
 	Setup.FormationAdvantage = 0;
 	Setup.BattleMusic = BattleMusic;

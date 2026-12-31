@@ -16,6 +16,7 @@
 #include "Battle/HeroBattleData.h"
 #include "Battle/JRPGBattleResolver.h"
 #include "Battle/JRPGBattleRules.h"
+#include "Battle/JRPGEncounterTypes.h"
 #include "Core/CoreSubsystem.h"
 #include "Inventory/ItemData.h"
 #include "Engine/DataTable.h"
@@ -2564,6 +2565,36 @@ bool FJRPGBattleFormationAdvantageTest::RunTest(const FString& Parameters)
 		Fight.Begin({ Hero(0, TEXT("Vahn"), 100000, 100, 50), Foe(1, TEXT("a"), 100000, 100, 100) }, 1, false, -1, true);
 		TestEqual(TEXT("o sorteio com o forçado: pelas costas"), Fight.GetState().FormationAdvantage, 1);
 	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FJRPGScriptedFightTest, "JRPG.Encounter.ScriptedFight", JRPG_BATTLE_TEST_FLAGS)
+bool FJRPGScriptedFightTest::RunTest(const FString& Parameters)
+{
+	if (!UCoreSubsystem::ResolveDataTable(TEXT("DT_Bosses")) || !UCoreSubsystem::ResolveDataTable(TEXT("DT_Enemies")))
+	{
+		AddInfo(TEXT("sem o DT_Bosses / DT_Enemies: nada a testar"));
+		return true;
+	}
+	auto Scripted = [](const TArray<FName>& Keys)
+	{
+		TArray<FJRPGEncounterCombatant> Enemies;
+		for (const FName Key : Keys)
+		{
+			Enemies.AddDefaulted_GetRef().EnemyKey = Key;
+		}
+		return UJRPGEncounterLibrary::ResolveScriptedFight(Enemies);
+	};
+	// O byte de cabeçalho das formações do disco
+	TestTrue(TEXT("Xain"), Scripted({ TEXT("xain") }));
+	TestTrue(TEXT("Koru (não é bIsBoss)"), Scripted({ TEXT("koru") }));
+	TestTrue(TEXT("a dupla de Viguro"), Scripted({ TEXT("viguro"), TEXT("viguro") }));
+	TestTrue(TEXT("Golem"), Scripted({ TEXT("golem") }));
+	TestTrue(TEXT("a dupla de Kemaro"), Scripted({ TEXT("kemaro"), TEXT("kemaro") }));
+	TestFalse(TEXT("Lapis"), Scripted({ TEXT("lapis") }));
+	TestFalse(TEXT("a Queen Bee"), Scripted({ TEXT("queen_bee") }));
+	TestFalse(TEXT("um Kemaro do sorteio"), Scripted({ TEXT("kemaro") }));
+	TestFalse(TEXT("o Dark Ogre do mapa, que tem linha do Muscle Dome"), Scripted({ TEXT("dark_ogre") }));
 	return true;
 }
 

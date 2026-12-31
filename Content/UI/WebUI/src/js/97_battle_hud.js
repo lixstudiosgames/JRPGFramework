@@ -478,16 +478,17 @@ window.JRPGBattleHUD = (function () {
                 return Object.assign({}, g, m ? { name: m[1], n: +m[2] } : { n: 1 });
             });
             const big = groups.find(g => g.boss);
+            const line = data.line ? `<div class="line${data.line === 'Ambushed!' ? ' bad' : ''}"><span>${esc(data.line)}</span></div>` : '';
             if (big) {                                         // as tarjas já entraram com a câmera (introBars): só falta o nome
-                box.querySelectorAll('.band, .title').forEach(n => n.remove());
+                box.querySelectorAll('.band, .title, .line').forEach(n => n.remove());
                 api.introBars();
-                box.insertAdjacentHTML('beforeend', `<div class="band"></div><div class="title">${big.el ? `<img src="${K.IMG}el_${big.el}.png">` : ''}<div class="big">${esc(big.name)}</div>${K.foeLv(big)}</div>`);
+                box.insertAdjacentHTML('beforeend', line + `<div class="band"></div><div class="title">${big.el ? `<img src="${K.IMG}el_${big.el}.png">` : ''}<div class="big">${esc(big.name)}</div>${K.foeLv(big)}</div>`);
                 repaint();
                 return;
             }
             clearTimeout(introTimer);
             introTimer = null;
-            box.innerHTML = (data.line ? `<div class="line${data.line === 'Ambushed!' ? ' bad' : ''}"><span>${esc(data.line)}</span></div>` : '') + groups.map((g, i) =>
+            box.innerHTML = line + groups.map((g, i) =>
                     `<div class="group" style="animation-delay:${.1 + i * .14}s">${K.icon(g)}<span class="name">${esc(g.name)}</span>${K.foeLv(g)}${g.n > 1 ? `<span class="n">x${g.n}</span>` : ''}</div>`).join('');
             // A largura só existe depois de entrar no documento; o left é o meio da placa (o CSS a puxa meia largura)
             const items = Array.from(box.querySelectorAll('.group')).map((node, i) => {
@@ -505,7 +506,7 @@ window.JRPGBattleHUD = (function () {
             if (lids.length) {                                 // o boss: as tarjas voltam por onde vieram
                 const out = { duration: 1000, easing: 'cubic-bezier(.6, 0, .3, 1)', fill: 'forwards' };
                 lids.forEach(l => l.animate([{ transform: 'translateY(0)' }, { transform: `translateY(${l.classList.contains('top') ? '-' : ''}${box.style.getPropertyValue('--far')})` }], out));
-                box.querySelectorAll('.title, .band').forEach(n => n.animate([{ opacity: 1 }, { opacity: 0 }], Object.assign({}, out, { duration: 450 })));
+                box.querySelectorAll('.title, .band, .line').forEach(n => n.animate([{ opacity: 1 }, { opacity: 0 }], Object.assign({}, out, { duration: 450 })));
                 introTimer = setTimeout(() => { introTimer = null; box.innerHTML = ''; repaint(); }, 1000);
             } else {
                 box.innerHTML = '';
@@ -605,9 +606,9 @@ window.JRPGBattleHUD = (function () {
             setTimeout(() => api.combatHide(), 5000);
         },
 
-        /** Só para ver no Chrome: JRPGBattleHUD.preview(), ou preview('boss') */
+        /** Só para ver no Chrome: JRPGBattleHUD.preview(), preview('boss') ou preview('ambush') (o boss pelas costas) */
         preview(boss) {
-            api.intro(boss ? { groups: [{ name: 'Caruban', x: 0.5, el: 'fire', lv: 2, boss: true }], line: '' }
+            api.intro(boss ? { groups: [{ name: 'Caruban', x: 0.5, el: 'fire', lv: 2, boss: true }], line: boss === 'ambush' ? 'Ambushed!' : '' }
                 : { groups: [{ name: 'Killer Bee * 3', x: 0.38 }, { name: 'Queen Bee', x: 0.46 }], line: 'Ambushed!' });
         },
 
