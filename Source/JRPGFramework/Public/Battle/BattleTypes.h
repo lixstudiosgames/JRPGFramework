@@ -926,6 +926,24 @@ struct JRPGFRAMEWORK_API FJRPGActionTimeline
 	/** Algum passo usou os quadros padrão (clip ausente, sem marcador de golpe): foi registrado no log. */
 	UPROPERTY(BlueprintReadOnly, Category = "JRPG|Battle")
 	bool bUsedDefaults = false;
+
+	/** Os quadros deste golpe até o SpecialStarter que vem antes do golpe seguinte; INDEX_NONE se nenhum vem. */
+	int32 FramesToSpecialStarter(int32 HitIndex) const
+	{
+		if (!Hits.IsValidIndex(HitIndex))
+		{
+			return INDEX_NONE;
+		}
+		const int32 LastStep = Hits.IsValidIndex(HitIndex + 1) ? Hits[HitIndex + 1].StepIndex : Steps.Num() - 1;
+		for (int32 Index = Hits[HitIndex].StepIndex + 1; Index <= LastStep && Steps.IsValidIndex(Index); ++Index)
+		{
+			if (Steps[Index].Kind == EJRPGActionStepKind::SpecialStarter)
+			{
+				return FMath::Max(Steps[Index].StartFrame - Hits[HitIndex].Frame, 0);
+			}
+		}
+		return INDEX_NONE;
+	}
 };
 
 /** A ação que está tocando: o comando, a cadeia decidida, a timeline e onde ela está. */

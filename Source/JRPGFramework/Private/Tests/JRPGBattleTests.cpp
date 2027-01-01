@@ -2692,6 +2692,35 @@ bool FJRPGItemStatBonusTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+/** O golpe antes do SpecialStarter é o que quebra o escudo de quem defende. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FJRPGFramesToSpecialStarterTest, "JRPG.Battle.FramesToSpecialStarter", JRPG_BATTLE_TEST_FLAGS)
+bool FJRPGFramesToSpecialStarterTest::RunTest(const FString& Parameters)
+{
+	// Golpe, golpe, concentração, Art de dois golpes
+	FJRPGActionTimeline Timeline;
+	const EJRPGActionStepKind Kinds[] = { EJRPGActionStepKind::Swing, EJRPGActionStepKind::Swing, EJRPGActionStepKind::SpecialStarter, EJRPGActionStepKind::Art };
+	for (int32 Index = 0; Index < UE_ARRAY_COUNT(Kinds); ++Index)
+	{
+		FJRPGActionStep& Step = Timeline.Steps.AddDefaulted_GetRef();
+		Step.Kind = Kinds[Index];
+		Step.StartFrame = Index * 40;
+	}
+	const int32 HitSteps[] = { 0, 1, 3, 3 };
+	const int32 HitFrames[] = { 20, 60, 130, 150 };
+	for (int32 Index = 0; Index < UE_ARRAY_COUNT(HitSteps); ++Index)
+	{
+		FJRPGActionHit& Hit = Timeline.Hits.AddDefaulted_GetRef();
+		Hit.StepIndex = HitSteps[Index];
+		Hit.Frame = HitFrames[Index];
+	}
+	TestEqual(TEXT("outro golpe vem antes da concentração"), Timeline.FramesToSpecialStarter(0), static_cast<int32>(INDEX_NONE));
+	TestEqual(TEXT("o último antes da concentração"), Timeline.FramesToSpecialStarter(1), 20);
+	TestEqual(TEXT("golpe da Art"), Timeline.FramesToSpecialStarter(2), static_cast<int32>(INDEX_NONE));
+	TestEqual(TEXT("o último da ação"), Timeline.FramesToSpecialStarter(3), static_cast<int32>(INDEX_NONE));
+	TestEqual(TEXT("golpe que não existe"), Timeline.FramesToSpecialStarter(9), static_cast<int32>(INDEX_NONE));
+	return true;
+}
+
 } // namespace JRPGBattleTests
 
 #endif // WITH_DEV_AUTOMATION_TESTS

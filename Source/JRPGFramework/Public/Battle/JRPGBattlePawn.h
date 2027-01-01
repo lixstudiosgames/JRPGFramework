@@ -15,6 +15,7 @@ class UAudioComponent;
 class UMaterialInterface;
 class UMaterialInstanceDynamic;
 class UMeshComponent;
+class AJRPGAfterImage;
 class USkeletalMeshComponent;
 class UStaticMeshComponent;
 class UAnimSequence;
@@ -264,14 +265,17 @@ public:
 
 	/**
 	 * Um escudo só para a sequência inteira de golpes bloqueados: o notify Block Shield do clip de block o abre, cada Block soma
-	 * uma pancada (mais trincas) e ele estoura no último golpe da ação, quando um golpe passa (Damage) ou quando a ação acaba.
-	 * Chame em todo Block, depois do ShowEvent. bLastHit: a ação não tem mais golpes.
+	 * uma pancada (mais trincas) e ele estoura no último golpe da ação, no último antes de um SpecialStarter, quando um golpe passa
+	 * (Damage) ou quando a ação acaba. Chame em todo Block, depois do ShowEvent. bLastHit: é o golpe que quebra; MaxBreakDelay:
+	 * o tempo que ele tem para quebrar, em segundos (o BlockShieldBreakDelay vale se for menor).
 	 */
-	void NoteBlock(bool bLastHit);
+	void NoteBlock(bool bLastHit, float MaxBreakDelay = UE_MAX_FLT);
 	/** O notify do clip: abre o escudo, se este pawn está defendendo e ainda não tem um de pé. */
 	void RaiseBlockShield(const UJRPGVFXRecipe* Recipe, const FJRPGVFXContext& Context);
 	/** Quebra o escudo, se há um. */
 	void BreakBlockShield(float Delay = 0.0f);
+	/** Some na hora com o escudo e com os cacos do último que quebrou (o SpecialStarter de quem ataca: nada na frente da câmera). */
+	void DropBlockShield();
 
 	/** Os user parameters do sistema do escudo: quantos golpes levou, e 1 = quebrar. */
 	static const FName BlockShieldHitsParameter;
@@ -714,49 +718,61 @@ private:
 	/** Passa ao escudo de pé os golpes contados e, se o último já veio, manda quebrar. */
 	void SyncBlockShield();
 	FJRPGVFXHandle BlockShieldVFX;
+	/** O último escudo quebrado, enquanto os cacos dele voam. */
+	FJRPGVFXHandle BrokenShieldVFX;
 	/** Os golpes bloqueados desde que o escudo abriu (0 = não está defendendo: o clip de block tocado fora da luta não abre escudo). */
 	int32 BlockShieldHits = 0;
 	bool bBlockShieldEnding = false;
+	float BlockShieldMaxDelay = UE_MAX_FLT;
 
 	/**
-	 * A aura da Art: cumulativa, do primeiro starter até o fim da ação. Linhas do DT_VFX por herói (<Key> = Vahn, Noa, Gala):
-	 *   "ArtAura_<Key>"      — a aura em loop (a chama de pós-processo e as faíscas). O tamanho vem de ArtAuraSizes /
-	 *                          ArtAuraHeights pelo nível (SetEffectFloat Size / Height); "SparkRate" liga as faíscas.
-	 *   "ArtAbsorb_<Key>"    — o chão e a absorção de um SpecialStarter, esticados (TimeScale) para o CueTime cair no flash.
-	 *   "ArtFlash_<Key>"     — o estouro de partículas e a luz do flash.
-	 *   "ArtDissipate_<Key>" — as partículas que se soltam quando a aura some.
-	 * ArtStarter: sem aura, acende a do nível 0 (a pequena); com aura, nada muda. SpecialStarter: toca a absorção com a aura que
-	 * já houver (sem aura, abre uma só com a linha da borda carregando) e, no quadro do notify Art Aura Flash do clip
-	 * (UJRPGAnimNotify_AuraFlash; sem ele, no fim do passo), pisca e sobe um nível. Fim da ação: pisca, dissolve e some.
+	 * O SpecialStarter: a absorção, o flash e a aura, que fica até o fim da ação. O ArtStarter comum não tem nada disso. Linhas do
+	 * DT_VFX por herói (<Key> = Vahn, Noa, Gala):
+	 *   "ArtAbsorb_<Key>" — a absorção, esticada (TimeScale) para o CueTime cair no flash.
+	 *   "ArtFlash_<Key>"  — o estouro de partículas e a luz do flash.
+	 *   "ArtAura_<Key>"   — a aura em loop: fumaça e chama que nascem na pele. Sem a linha = herói sem aura. O user parameter
+	 *                       "Forca" diz quanto sai: sobe a 0.3 na concentração, estoura no flash, fica em 1 e volta a 0 no fim.
+	 * O flash é o quadro do notify Art Aura Flash do clip (UJRPGAnimNotify_AuraFlash); sem ele, o fim do passo.
 	 */
 	void StartArtAuraVFX(const FJRPGActionStep& Step);
-	/** O flash de um SpecialStarter: o estouro e a aura um nível acima. */
+	/** O flash de um SpecialStarter: o estouro, e a aura se acende. */
 	void FlashArtAura();
-	/** Fim da ação. bImmediate: some na hora, sem a piscada nem as partículas (EndPlay). */
+	/** Fim da ação. bImmediate: some na hora, sem esperar a fumaça se desfazer (EndPlay). */
 	void StopArtAuraVFX(bool bImmediate);
 	/** O quadro lógico do flash, em segundos de clip convertidos com o Loop Window (UBattleSubsystem faz igual com os golpes). */
 	int32 ArtFlashFrameFor(const FJRPGActionStep& Step) const;
 	FJRPGVFXHandle ArtAuraVFX;
-	/** O nível da aura (índice em ArtAuraSizes); INDEX_NONE = ainda sem chama (só a linha de um SpecialStarter carregando). */
-	int32 ArtAuraLevel = INDEX_NONE;
 	/** O quadro lógico do flash pendente; INDEX_NONE = nenhum. */
 	int32 ArtFlashFrame = INDEX_NONE;
 
-public:
-	/** O Size do M_AnimeAura por nível: 0 = o starter comum, 1 = o primeiro flash, 2 = o segundo flash em diante (para no último). */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Battle Pawn|VFX")
-	TArray<float> ArtAuraSizes = { 0.015f, 0.043f, 0.055f };
+	/** O after image: entra no passo depois de um starter e vai até o fim da ação; durante um starter não solta cópias. */
+	void SetAfterImage(float Strength);
+	void DestroyAfterImage();
+	UPROPERTY(Transient)
+	TObjectPtr<AJRPGAfterImage> AfterImage;
+	/** As partículas de rastro (a linha "ArtTrail_<Key>" do DT_VFX, em loop); a força vai no user parameter "Forca". */
+	FJRPGVFXHandle TrailVFX;
+	/** A força que os golpes desta ação usam: 0 até o primeiro starter. */
+	float ActionAfterImage = 0.0f;
 
-	/** O Height do M_AnimeAura por nível (mesmos índices de ArtAuraSizes). */
+public:
+	/** O material do after image de cada herói (AJRPGAfterImage), pela Key. Herói fora da lista = sem after image nem partículas de rastro. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Battle Pawn|VFX")
-	TArray<float> ArtAuraHeights = { 3.0f, 3.0f, 3.4f };
+	TMap<FName, TSoftObjectPtr<UMaterialInterface>> AfterImageMaterials = {
+		{ TEXT("Vahn"), TSoftObjectPtr<UMaterialInterface>(FSoftObjectPath(TEXT("/Game/Legaia/VFX/AfterImage/M_AfterImage.M_AfterImage"))) },
+		{ TEXT("Noa"), TSoftObjectPtr<UMaterialInterface>(FSoftObjectPath(TEXT("/Game/Legaia/VFX/AfterImage/MI_AfterImage_Noa.MI_AfterImage_Noa"))) },
+		{ TEXT("Gala"), TSoftObjectPtr<UMaterialInterface>(FSoftObjectPath(TEXT("/Game/Legaia/VFX/AfterImage/MI_AfterImage_Gala.MI_AfterImage_Gala"))) } };
+
+	/** A força do after image depois de um SpecialStarter (depois do ArtStarter é 1). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Battle Pawn|VFX", meta = (ClampMin = "0.0", ClampMax = "1.5"))
+	float SpecialAfterImageStrength = 1.35f;
 
 	/** O som da absorção: toca no começo de todo SpecialStarter, junto do ArtAbsorb_<Key>. Vazio = nenhum. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Battle Pawn|VFX")
 	TSoftObjectPtr<USoundBase> ArtAbsorbSound = TSoftObjectPtr<USoundBase>(
 		FSoftObjectPath(TEXT("/Game/Legaia/Battle/Sounds/Common/SW_Battle_StarterAbsorb.SW_Battle_StarterAbsorb")));
 
-	/** O som do flash de um SpecialStarter (a aura subindo de nível); a piscada do fim da ação não o toca. Vazio = nenhum. */
+	/** O som do flash de um SpecialStarter (a aura se acendendo). Vazio = nenhum. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Battle Pawn|VFX")
 	TSoftObjectPtr<USoundBase> ArtFlashSound = TSoftObjectPtr<USoundBase>(
 		FSoftObjectPath(TEXT("/Game/Legaia/Battle/Sounds/Common/SW_Battle_StarterFlash.SW_Battle_StarterFlash")));

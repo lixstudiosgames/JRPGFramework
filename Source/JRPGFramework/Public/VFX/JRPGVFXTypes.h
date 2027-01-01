@@ -357,7 +357,7 @@ struct JRPGFRAMEWORK_API FJRPGVFXRow : public FTableRowBase
 
 	/**
 	 * A cor do disparo quando quem toca não deu uma (Context.Color branco). Deixa a mesma receita servir várias linhas:
-	 * ArtAura_Vahn, ArtAura_Noa e ArtAura_Gala apontam a mesma receita, cada uma com a cor do herói (HDR). Branco = nenhuma.
+	 * uma receita só para os três heróis, cada linha com a cor do seu (HDR). Branco = nenhuma.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "VFX", meta = (HideAlphaChannel))
 	FLinearColor Color = FLinearColor::White;

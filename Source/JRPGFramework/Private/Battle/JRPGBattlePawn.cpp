@@ -9,6 +9,7 @@
 #include "Camera/CameraSubsystem.h"
 #include "Core/CoreSubsystem.h"
 #include "Field/JRPGFieldEnemyAnimInstance.h"
+#include "VFX/JRPGAfterImage.h"
 #include "VFX/JRPGVFXRecipe.h"
 #include "VFX/JRPGVFXSubsystem.h"
 #include "Components/CapsuleComponent.h"
@@ -18,6 +19,7 @@
 #include "Animation/AnimNotifies/AnimNotify_PlaySound.h"
 #include "DrawDebugHelpers.h"
 #include "Engine/DataTable.h"
+#include "Engine/GameInstance.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -321,6 +323,7 @@ void AJRPGBattlePawn::UpdateClipTracks()
 
 void AJRPGBattlePawn::BuildPieces(const FJRPGBattleVisual& Visual)
 {
+	DestroyAfterImage();   // as cópias são das partes de antes
 	for (USkeletalMeshComponent* Old : PieceComponents)
 	{
 		if (Old)
@@ -1982,11 +1985,17 @@ void AJRPGBattlePawn::UpdatePlayback(int32 LogicFrame)
 			}
 			else
 			{
-				StartArtAuraVFX(Step);
+				if (Step.Kind == EJRPGActionStepKind::SpecialStarter)
+				{
+					StartArtAuraVFX(Step);
+				}
+				ActionAfterImage = FMath::Max(ActionAfterImage, Step.Kind == EJRPGActionStepKind::SpecialStarter ? SpecialAfterImageStrength : 1.0f);
 			}
+			SetAfterImage(0.0f);
 			SetPhase(EJRPGActionPhase::Windup);
 			break;
 		default:
+			SetAfterImage(ActionAfterImage);
 			SetPhase(StrikesPlayed == 0 ? EJRPGActionPhase::Strike : EJRPGActionPhase::Chain);
 			++StrikesPlayed;
 			break;
@@ -2055,37 +2064,12 @@ void AJRPGBattlePawn::StartArtAuraVFX(const FJRPGActionStep& Step)
 	{
 		return;
 	}
-	// A cor é a de cada herói (as faixas de cor das receitas dele, como no Spirit); os tamanhos vêm daqui (SetEffectFloat)
 	FJRPGVFXContext Context;
 	Context.Instigator = this;
 	Context.Target = this;
 	const FString Key = Combatant.Key.ToString();
 
-	// A aura é uma só na ação inteira: o primeiro starter a abre, os seguintes a fazem crescer
-	if (!VFX->IsEffectPlaying(ArtAuraVFX))
-	{
-		ArtAuraVFX = VFX->PlayEffectById(FName(*FString::Printf(TEXT("ArtAura_%s"), *Key)), Context);
-		ArtAuraLevel = INDEX_NONE;
-		VFX->SetEffectFloat(ArtAuraVFX, TEXT("Flames"), 0.0f);
-		VFX->SetEffectFloat(ArtAuraVFX, TEXT("Charge"), 0.0f);
-		VFX->SetEffectFloat(ArtAuraVFX, TEXT("SparkRate"), 0.0f);
-	}
-
-	if (Step.Kind != EJRPGActionStepKind::SpecialStarter)
-	{
-		// O starter comum acende a aura pequena; uma aura já acesa (de um starter anterior) fica como está
-		if (ArtAuraLevel == INDEX_NONE && ArtAuraSizes.Num() > 0)
-		{
-			ArtAuraLevel = 0;
-			VFX->SetEffectFloat(ArtAuraVFX, TEXT("Size"), ArtAuraSizes[0]);
-			VFX->SetEffectFloat(ArtAuraVFX, TEXT("Height"), ArtAuraHeights.IsValidIndex(0) ? ArtAuraHeights[0] : 3.0f);
-			VFX->SetEffectFloat(ArtAuraVFX, TEXT("Charge"), 1.0f, 0.0f, 0.25f);
-			VFX->PulseEffectFloat(ArtAuraVFX, TEXT("Flames"), 1.3f, 0.2f, 0.4f, 1.0f);
-		}
-		return;
-	}
-
-	// O SpecialStarter: a absorção acaba no flash (o notify do clip), com a aura que já houver acesa
+	// A absorção acaba no flash (o notify do clip)
 	ArtFlashFrame = ArtFlashFrameFor(Step);
 	const float SecondsToFlash = FMath::Max(static_cast<float>(ArtFlashFrame - StepClipStartFrame) / static_cast<float>(UBattleFormulas::StepsPerSecond), 0.1f);
 	const FName AbsorbId(*FString::Printf(TEXT("ArtAbsorb_%s"), *Key));
@@ -2099,10 +2083,14 @@ void AJRPGBattlePawn::StartArtAuraVFX(const FJRPGActionStep& Step)
 	{
 		PlayNotifySound(Mesh, Sound, 1.0f, 1.0f, true, NAME_None);
 	}
-	if (ArtAuraLevel == INDEX_NONE)
+
+	// A aura é uma só na ação inteira: um segundo SpecialStarter encontra a que já está acesa. Herói sem a linha = sem aura
+	const FName AuraId(*FString::Printf(TEXT("ArtAura_%s"), *Key));
+	if (!VFX->IsEffectPlaying(ArtAuraVFX) && UJRPGVFXSubsystem::FindRecipe(AuraId))
 	{
-		// Sem chama ainda: só a linha da borda, carregando até o flash
-		VFX->SetEffectFloat(ArtAuraVFX, TEXT("Charge"), 1.0f, 0.0f, SecondsToFlash);
+		ArtAuraVFX = VFX->PlayEffectById(AuraId, Context);
+		VFX->SetEffectFloat(ArtAuraVFX, TEXT("Forca"), 0.0f);
+		VFX->SetEffectFloat(ArtAuraVFX, TEXT("Forca"), 0.3f, 0.0f, SecondsToFlash);
 	}
 }
 
@@ -2131,7 +2119,7 @@ int32 AJRPGBattlePawn::ArtFlashFrameFor(const FJRPGActionStep& Step) const
 void AJRPGBattlePawn::FlashArtAura()
 {
 	UJRPGVFXSubsystem* VFX = UJRPGVFXSubsystem::Get(this);
-	if (!VFX || !VFX->IsEffectPlaying(ArtAuraVFX) || ArtAuraSizes.Num() == 0)
+	if (!VFX)
 	{
 		return;
 	}
@@ -2144,49 +2132,88 @@ void AJRPGBattlePawn::FlashArtAura()
 		PlayNotifySound(Mesh, Sound, 1.0f, 1.0f, true, NAME_None);
 	}
 
-	// Um nível acima (o primeiro flash vai ao 1 com ou sem a aura pequena), parando no último
-	ArtAuraLevel = FMath::Min(FMath::Max(ArtAuraLevel, 0) + 1, ArtAuraSizes.Num() - 1);
-	VFX->SetEffectFloat(ArtAuraVFX, TEXT("Size"), ArtAuraSizes[ArtAuraLevel], 0.0f, 0.15f);
-	VFX->SetEffectFloat(ArtAuraVFX, TEXT("Height"), ArtAuraHeights.IsValidIndex(ArtAuraLevel) ? ArtAuraHeights[ArtAuraLevel] : 3.0f, 0.0f, 0.15f);
-	VFX->SetEffectFloat(ArtAuraVFX, TEXT("Charge"), 1.0f, 0.0f, 0.05f);
-	VFX->PulseEffectFloat(ArtAuraVFX, TEXT("Flash"), 1.0f, 0.05f, 0.25f);
-	VFX->PulseEffectFloat(ArtAuraVFX, TEXT("Flames"), 1.3f, 0.12f, 0.48f, 1.0f);
-	VFX->SetEffectFloat(ArtAuraVFX, TEXT("SparkRate"), 1.0f);
+	VFX->PulseEffectFloat(ArtAuraVFX, TEXT("Forca"), 1.9f, 0.05f, 0.25f, 1.0f);
 }
 
 void AJRPGBattlePawn::StopArtAuraVFX(bool bImmediate)
 {
 	ArtFlashFrame = INDEX_NONE;
-	ArtAuraLevel = INDEX_NONE;
 	if (!ArtAuraVFX.IsValid())
 	{
 		return;
 	}
 	if (UJRPGVFXSubsystem* VFX = UJRPGVFXSubsystem::Get(this))
 	{
-		if (!bImmediate && VFX->IsEffectPlaying(ArtAuraVFX))
-		{
-			// O fim: uma piscada, a chama se desfaz (Dissolve) e as partículas se soltam; o FadeOutTime da receita leva o resto
-			VFX->PulseEffectFloat(ArtAuraVFX, TEXT("Flash"), 0.9f, 0.05f, 0.2f);
-			VFX->SetEffectFloat(ArtAuraVFX, TEXT("Dissolve"), 0.0f);
-			VFX->SetEffectFloat(ArtAuraVFX, TEXT("Dissolve"), 1.0f, 0.1f, 0.4f);
-			FJRPGVFXContext Context;
-			Context.Instigator = this;
-			Context.Target = this;
-			VFX->PlayEffectById(FName(*FString::Printf(TEXT("ArtDissipate_%s"), *Combatant.Key.ToString())), Context);
-		}
+		// Para de nascer; o que já saiu do corpo sobe e se desfaz dentro do FadeOutTime da receita
+		VFX->SetEffectFloat(ArtAuraVFX, TEXT("Forca"), 0.0f);
 		VFX->StopEffect(ArtAuraVFX, bImmediate);
 	}
 	ArtAuraVFX = FJRPGVFXHandle();
 }
 
+void AJRPGBattlePawn::SetAfterImage(float Strength)
+{
+	if (!AfterImage && Strength > 0.0f)
+	{
+		const TSoftObjectPtr<UMaterialInterface>* Found = AfterImageMaterials.Find(Combatant.Key);
+		UMaterialInterface* Material = Found ? Found->LoadSynchronous() : nullptr;
+		if (!Material || !GetWorld())
+		{
+			return;
+		}
+		AfterImage = GetWorld()->SpawnActor<AJRPGAfterImage>();
+		if (AfterImage)
+		{
+			AfterImage->Setup(Mesh, PieceComponents, Material);
+		}
+	}
+	if (!AfterImage)
+	{
+		return;
+	}
+	AfterImage->SetStrength(Strength);
+
+	if (UJRPGVFXSubsystem* VFX = UJRPGVFXSubsystem::Get(this))
+	{
+		if (Strength > 0.0f && !VFX->IsEffectPlaying(TrailVFX))
+		{
+			FJRPGVFXContext Context;
+			Context.Instigator = this;
+			Context.Target = this;
+			TrailVFX = VFX->PlayEffectById(FName(*FString::Printf(TEXT("ArtTrail_%s"), *Combatant.Key.ToString())), Context);
+		}
+		VFX->SetEffectFloat(TrailVFX, TEXT("Forca"), Strength);
+		if (!bActionActive)
+		{
+			// Fim da ação: as partículas vivas terminam sozinhas
+			VFX->StopEffect(TrailVFX, false);
+			TrailVFX = FJRPGVFXHandle();
+		}
+	}
+}
+
+void AJRPGBattlePawn::DestroyAfterImage()
+{
+	if (UJRPGVFXSubsystem* VFX = UJRPGVFXSubsystem::Get(this))
+	{
+		VFX->StopEffect(TrailVFX, true);
+	}
+	TrailVFX = FJRPGVFXHandle();
+	if (AfterImage)
+	{
+		AfterImage->Destroy();
+		AfterImage = nullptr;
+	}
+}
+
 const FName AJRPGBattlePawn::BlockShieldHitsParameter(TEXT("Golpes"));
 const FName AJRPGBattlePawn::BlockShieldBreakParameter(TEXT("Quebrar"));
 
-void AJRPGBattlePawn::NoteBlock(bool bLastHit)
+void AJRPGBattlePawn::NoteBlock(bool bLastHit, float MaxBreakDelay)
 {
 	++BlockShieldHits;
 	bBlockShieldEnding = bLastHit;
+	BlockShieldMaxDelay = MaxBreakDelay;
 	// No primeiro golpe o escudo ainda não abriu (o notify do clip vem logo depois): quem sincroniza é o RaiseBlockShield
 	SyncBlockShield();
 }
@@ -2214,7 +2241,7 @@ void AJRPGBattlePawn::SyncBlockShield()
 	VFX->SetEffectFloat(BlockShieldVFX, BlockShieldHitsParameter, static_cast<float>(BlockShieldHits));
 	if (bBlockShieldEnding)
 	{
-		BreakBlockShield(BlockShieldBreakDelay);
+		BreakBlockShield(FMath::Min(BlockShieldBreakDelay, BlockShieldMaxDelay));
 	}
 }
 
@@ -2225,17 +2252,29 @@ void AJRPGBattlePawn::BreakBlockShield(float Delay)
 		// Os cacos terminam sozinhos com a receita; um block seguinte já abre outro escudo
 		VFX->SetEffectFloat(BlockShieldVFX, BlockShieldBreakParameter, 1.0f, Delay);
 	}
+	if (BlockShieldVFX.IsValid())
+	{
+		BrokenShieldVFX = BlockShieldVFX;
+	}
 	BlockShieldVFX = FJRPGVFXHandle();
 	BlockShieldHits = 0;
 	bBlockShieldEnding = false;
 }
 
-void AJRPGBattlePawn::EndPlay(const EEndPlayReason::Type EndPlayReason)
+void AJRPGBattlePawn::DropBlockShield()
 {
+	BreakBlockShield();
 	if (UJRPGVFXSubsystem* VFX = UJRPGVFXSubsystem::Get(this))
 	{
-		VFX->StopEffect(BlockShieldVFX, true);
+		VFX->StopEffect(BrokenShieldVFX, true);
 	}
+	BrokenShieldVFX = FJRPGVFXHandle();
+}
+
+void AJRPGBattlePawn::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	DropBlockShield();
+	DestroyAfterImage();
 	StopSpiritVFX(true);
 	StopArtAuraVFX(true);
 	Super::EndPlay(EndPlayReason);
@@ -2252,6 +2291,8 @@ void AJRPGBattlePawn::FinishAction(int32 LogicFrame)
 	StopSpiritVFX(false);
 	// Os golpes acabaram: a aura da Art também
 	StopArtAuraVFX(false);
+	ActionAfterImage = 0.0f;
+	SetAfterImage(0.0f);
 	// Os sons que ainda esperavam o resultado de um golpe nunca o receberam (o golpe não foi resolvido): descartados
 	HeldSounds.Reset();
 

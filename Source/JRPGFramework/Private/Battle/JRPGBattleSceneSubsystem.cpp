@@ -875,7 +875,11 @@ void UJRPGBattleSceneSubsystem::HandleBattleEvent(const FJRPGBattleEvent& Event)
 			Target->ShowEvent(Event, TEXT("Block"), true);
 			Target->ReactToHit(PawnOf(Event.SlotIndex), Event.Frame, false, true);
 			const FJRPGActionTimeline* Timeline = Battle->FindTimeline(Event.ActionIndex);
-			Target->NoteBlock(Timeline && Event.HitIndex >= Timeline->Hits.Num() - 1);
+			// O golpe antes de um SpecialStarter também é o último do escudo: ele quebra cedo, para dar tempo de ver antes da concentração
+			const int32 ToStarter = Timeline ? Timeline->FramesToSpecialStarter(Event.HitIndex) : INDEX_NONE;
+			const bool bLastHit = Timeline && (ToStarter != INDEX_NONE || Event.HitIndex >= Timeline->Hits.Num() - 1);
+			Target->NoteBlock(bLastHit, ToStarter != INDEX_NONE
+				? 0.3f * static_cast<float>(ToStarter) / static_cast<float>(UBattleFormulas::StepsPerSecond) : UE_MAX_FLT);
 		}
 		break;
 	case EJRPGBattleEventType::Death:
@@ -1039,6 +1043,20 @@ void UJRPGBattleSceneSubsystem::HandleLogicFrame(int32 Frame)
 		if (GetWorld()->GetRealTimeSeconds() < ShoutUntilRealTime)
 		{
 			SetShoutDilation(FMath::Clamp(Current->ArtsShoutTimeDilation, 0.1f, 1.0f));
+		}
+	}
+	// Na concentração de um SpecialStarter a câmera fecha em quem ataca: nenhum escudo (nem os cacos) fica na frente
+	FJRPGActionStep ActingStep;
+	float ActingSeconds = 0.0f;
+	float ActingLength = 0.0f;
+	if (Acting && Acting->GetPlayingStep(ActingStep, ActingSeconds, ActingLength) && ActingStep.Kind == EJRPGActionStepKind::SpecialStarter)
+	{
+		for (AJRPGBattlePawn* Pawn : Current->GetBattlePawns())
+		{
+			if (IsValid(Pawn) && Pawn != Acting)
+			{
+				Pawn->DropBlockShield();
+			}
 		}
 	}
 	UpdateCameraGhost(Battle, Acting);
