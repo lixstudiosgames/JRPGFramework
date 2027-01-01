@@ -490,6 +490,28 @@ neighbours join into one fire. Embers use `M_TornadoFlame_Brasa`. Cost on a GTX 
 camera at 2.5 m. Built by `.claude/unreal-mcp/tornado/`.
 The notifies were added by editor Python (`vfxport/tornado_notify.py`); a re-import of those clips drops them.
 
+### The Hyper Arts
+
+Folder `/Game/Legaia/VFX/Hyper/` (host project), one look per hero: Vahn fire (the Tornado Flame's materials), Noa wind, Gala
+lightning. Everything is GPU with fixed bounds, except the lights. A **Battle VFX** notify (track `VFX`) on the Art's clip plays each `DT_VFX` row; `_Hand`
+rows follow a bone of the hero, the others run with `bOnActionTarget`, and their layers sit on the enemy or at the hero's contact point.
+
+| Art (clip) | Rows at clip seconds | What it shows |
+| --- | --- | --- |
+| Fire Blow (`FireBlow`) | `HyperFireBlow_Hand` 0.75, `HyperFireBlow_Hit` 0.97 | The hand catches fire on the way down, the punch bursts, a crown of fire on the floor, the enemy burns |
+| Burning Flare (`BurningFlare`) | `HyperBurningFlare_Hand` 0.01, `HyperBurningFlare_Hit` 0.675 | The hand comes from behind on fire, is held on the enemy and bursts |
+| Frost Breath (`FrostBreath`) | `HyperFrostBreath_Hand` 0.05, `HyperFrostBreath_Hit` 0.53 | Icy wind, no ice: a whirlwind column and a floor ring, as in the original |
+| Vulture Blade (`VultureBlade`) | `HyperVultureBlade` 0.20 | Claws of wind on the two slashes, feathers |
+| Hurricane Kick (`HurricaneKick2`, `HurricaneKick3`) | `HyperHurricaneKick_A` 0.05, `HyperHurricaneKick_B` 0.01 | A hurricane grows around the enemy, each kick blows air, the last one bursts |
+| Thunder Punch (`ThunderPunchHyper`) | `HyperThunderPunch_Hand` 0.01, `HyperThunderPunch_Hit` 0.19 | The punch discharges, then the bolt goes through the enemy and another falls from the sky |
+| Lightning Storm (`LightningStorm`) | `HyperLightningStorm_Hand` 0.05, `HyperLightningStorm_Hit` 0.10 | A cloud of energy, bolts around the enemy and a strong one per hit |
+| Explosive Fist (`ExplosiveFist`) | `HyperExplosiveFist_Hand` 0.01, `HyperExplosiveFist_Hit` 0.05 | Each punch discharges more, the last one explodes |
+
+- Art clips play at half speed, so a layer's `StartTime` (real seconds) is twice the distance in clip seconds.
+- Burning Flare repeats 0.60 to 0.667 s (**Loop Window**): a notify inside that stretch would fire on every pass.
+- Effects on the enemy use `bScaleByAnchorSize`; their systems grow with the square root of it, so a small enemy does not get a tiny effect.
+- GPU cost at the fullest moment (GTX 1660 Super, 2030x854, camera 3.8 m from a boss): 0.5 ms (Vulture Blade) to 1.8 ms (Hurricane Kick).
+
 ### The block shield
 
 `/Game/Legaia/VFX/Block/`: a cracked crystal (`SM_Block_Vahn` / `Noa` / `Gala` / `Monstro`, the original's four outlines) with one
