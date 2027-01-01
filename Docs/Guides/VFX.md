@@ -500,17 +500,18 @@ rows follow a bone of the hero, the others run with `bOnActionTarget`, and their
 | --- | --- | --- |
 | Fire Blow (`FireBlow`) | `HyperFireBlow_Hand` 0.75, `HyperFireBlow_Hit` 0.97 | The hand catches fire on the way down, the punch bursts, a crown of fire on the floor, the enemy burns |
 | Burning Flare (`BurningFlare`) | `HyperBurningFlare_Hand` 0.01, `HyperBurningFlare_Hit` 0.675 | The hand comes from behind on fire, is held on the enemy and bursts |
-| Frost Breath (`FrostBreath`) | `HyperFrostBreath_Hand` 0.05, `HyperFrostBreath_Hit` 0.53 | Icy wind, no ice: a whirlwind column and a floor ring, as in the original |
-| Vulture Blade (`VultureBlade`) | `HyperVultureBlade` 0.20 | Claws of wind on the two slashes, feathers |
-| Hurricane Kick (`HurricaneKick2`, `HurricaneKick3`) | `HyperHurricaneKick_A` 0.05, `HyperHurricaneKick_B` 0.01 | A hurricane grows around the enemy, each kick blows air, the last one bursts |
-| Thunder Punch (`ThunderPunchHyper`) | `HyperThunderPunch_Hand` 0.01, `HyperThunderPunch_Hit` 0.19 | The punch discharges, then the bolt goes through the enemy and another falls from the sky |
+| Frost Breath (`FrostBreath`) | `HyperFrostBreath_Hand` 0.05, `HyperFrostBreath_Hit` 0.53 | Icy wind, no ice: a blast from the hand, then a freezing tornado that grows with each hit and bursts on the last one |
+| Vulture Blade (`VultureBlade`) | `HyperVultureBlade` 0.20 | Claws of wind on the two slashes; on the second a vulture's wings open behind Noa and go through the enemy |
+| Hurricane Kick (`HurricaneKick2`, `HurricaneKick3`) | `HyperHurricaneKick_A` 0.05, `HyperHurricaneKick_B` 0.01 | A see-through tornado with a body (`SM_Hyper_Funil`) grows around the enemy with earth, stones, leaves and feathers; the last kick bursts it |
+| End of Noa's Ark, the Miracle (`JurassicBlow1`, `JurassicBlow2`) | `HyperNoasArk_A` 0.05, `HyperNoasArk_B` 0.01 | The same tornado, lasting until the last of the two slower kicks |
+| Thunder Punch (`ThunderPunchHyper`, and `ThunderPunchMiracle` at the end of Biron Rage) | `HyperThunderPunch_Hand` 0.01, `HyperThunderPunch_Hit` 0.19 | The punch discharges, then the bolt goes through the enemy and another falls from the sky |
 | Lightning Storm (`LightningStorm`) | `HyperLightningStorm_Hand` 0.05, `HyperLightningStorm_Hit` 0.10 | A cloud of energy, bolts around the enemy and a strong one per hit |
 | Explosive Fist (`ExplosiveFist`) | `HyperExplosiveFist_Hand` 0.01, `HyperExplosiveFist_Hit` 0.05 | Each punch discharges more, the last one explodes |
 
 - Art clips play at half speed, so a layer's `StartTime` (real seconds) is twice the distance in clip seconds.
 - Burning Flare repeats 0.60 to 0.667 s (**Loop Window**): a notify inside that stretch would fire on every pass.
 - Effects on the enemy use `bScaleByAnchorSize`; their systems grow with the square root of it, so a small enemy does not get a tiny effect.
-- GPU cost at the fullest moment (GTX 1660 Super, 2030x854, camera 3.8 m from a boss): 0.5 ms (Vulture Blade) to 1.8 ms (Hurricane Kick).
+- GPU cost at the fullest moment (GTX 1660 Super, 2030x854, camera 3.8 m from a boss): 0.8 ms (Thunder Punch) to 2.2 ms (the final burst of Hurricane Kick); Tornado Flame is 1.05 in the same measure.
 
 ### The block shield
 
