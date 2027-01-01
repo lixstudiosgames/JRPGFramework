@@ -6,8 +6,10 @@
 #include "Battle/JRPGAnimNotify_AuraFlash.h"
 #include "Battle/JRPGAnimNotify_LoopWindow.h"
 #include "Battle/JRPGBattleArena.h"
+#include "Camera/CameraSubsystem.h"
 #include "Core/CoreSubsystem.h"
 #include "Field/JRPGFieldEnemyAnimInstance.h"
+#include "VFX/JRPGAfterImage.h"
 #include "VFX/JRPGVFXRecipe.h"
 #include "VFX/JRPGVFXSubsystem.h"
 #include "Components/CapsuleComponent.h"
@@ -17,6 +19,7 @@
 #include "Animation/AnimNotifies/AnimNotify_PlaySound.h"
 #include "DrawDebugHelpers.h"
 #include "Engine/DataTable.h"
+#include "Engine/GameInstance.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -252,8 +255,75 @@ void AJRPGBattlePawn::InitCombatant(const FJRPGCombatant& InCombatant, const FJR
 	OnCombatantInitialized();
 }
 
+namespace
+{
+	/** As duas mãos de uma parte (Extras/ps1_equip_pieces.py): só uma aparece por vez. */
+	const FName HandMainSlot(TEXT("HandMain"));
+	const FName HandVariantSlot(TEXT("HandVariant"));
+
+	void ShowHandVariant(USkeletalMeshComponent* Piece, bool bVariant)
+	{
+		const int32 Main = Piece->GetMaterialIndex(HandMainSlot);
+		const int32 Variant = Piece->GetMaterialIndex(HandVariantSlot);
+		for (int32 LOD = 0; LOD < Piece->GetNumLODs(); ++LOD)
+		{
+			Piece->ShowMaterialSection(Main, Main, !bVariant, LOD);
+			Piece->ShowMaterialSection(Variant, Variant, bVariant, LOD);
+		}
+	}
+}
+
+void AJRPGBattlePawn::UpdateClipTracks()
+{
+	const UJRPGFieldEnemyAnimInstance* Anim = PieceComponents.Num() > 0 ? Cast<UJRPGFieldEnemyAnimInstance>(Mesh->GetAnimInstance()) : nullptr;
+	const UAnimSequence* Clip = Anim ? Anim->GetRequestedClip() : nullptr;
+	if (!Clip)
+	{
+		return;
+	}
+	if (Clip->GetFName() != ClipTracksName)
+	{
+		ClipTracksName = Clip->GetFName();
+		const UDataTable* Table = UCoreSubsystem::ResolveDataTable(TEXT("DT_HeroClipTracks"));
+		const FJRPGHeroClipTrackData* Row = Table ? Table->FindRow<FJRPGHeroClipTrackData>(ClipTracksName, TEXT("BattlePawn"), false) : nullptr;
+		ClipTracks = Row ? *Row : FJRPGHeroClipTrackData();
+	}
+	// O quadro do disco (o clip recém-pedido ainda não tem cursor: quadro 0). A folga segura o arredondamento na virada do quadro
+	float Seconds = 0.0f;
+	int32 LoopsLeft = 0;
+	bool bHasLoopWindow = false;
+	Anim->GetCurrentClipCursor(Clip, Seconds, LoopsLeft, bHasLoopWindow);
+	const int32 Frame = FMath::FloorToInt32(Seconds * ClipTracks.FramesPerSecond + 0.01f);
+
+	// Na pose de vitória o original conta o rosto num relógio próprio, 30 por segundo, preso em 0xFE (FUN_8004C7B4)
+	const int32 FaceFrame = bVictoryPose ? FMath::Min(FMath::FloorToInt32((GetWorld()->GetTimeSeconds() - VictoryPoseStart) * 30.0), 0xFE) : Frame;
+	const FIntPoint Eyes = FJRPGHeroClipTrackData::FaceShiftAt(ClipTracks.Eyes, FaceFrame);
+	const FIntPoint Mouth = FJRPGHeroClipTrackData::FaceShiftAt(ClipTracks.Mouth, FaceFrame);
+	// Com o fantasma da câmera o material é outro, sem rosto: espera o do corpo voltar
+	if (HeadPiece && GhostMaterials.Num() == 0 && (Eyes != ShownEyes || Mouth != ShownMouth))
+	{
+		ShownEyes = Eyes;
+		ShownMouth = Mouth;
+		HeadPiece->SetVectorParameterValueOnMaterials(TEXT("EyeShift"), FVector(Eyes.X, Eyes.Y, 0.0));
+		HeadPiece->SetVectorParameterValueOnMaterials(TEXT("MouthShift"), FVector(Mouth.X, Mouth.Y, 0.0));
+	}
+
+	const auto UpdateHand = [Frame](USkeletalMeshComponent* Piece, const TArray<FIntPoint>& Windows, bool& bSwapped)
+	{
+		const bool bWanted = FJRPGHeroClipTrackData::IsHandSwapped(Windows, Frame);
+		if (Piece && bWanted != bSwapped)
+		{
+			bSwapped = bWanted;
+			ShowHandVariant(Piece, bWanted);
+		}
+	};
+	UpdateHand(RaSeruHandPiece, ClipTracks.RaSeruHand, bRaSeruHandSwapped);
+	UpdateHand(WeaponHandPiece, ClipTracks.WeaponHand, bWeaponHandSwapped);
+}
+
 void AJRPGBattlePawn::BuildPieces(const FJRPGBattleVisual& Visual)
 {
+	DestroyAfterImage();   // as cópias são das partes de antes
 	for (USkeletalMeshComponent* Old : PieceComponents)
 	{
 		if (Old)
@@ -270,6 +340,11 @@ void AJRPGBattlePawn::BuildPieces(const FJRPGBattleVisual& Visual)
 	}
 	PieceComponents.Reset();
 	AttachmentComponents.Reset();
+	HeadPiece = RaSeruHandPiece = WeaponHandPiece = nullptr;
+	ClipTracks = FJRPGHeroClipTrackData();
+	ClipTracksName = NAME_None;
+	ShownEyes = ShownMouth = FIntPoint::ZeroValue;
+	bRaSeruHandSwapped = bWeaponHandSwapped = false;
 
 	// Por partes, a Mesh só conduz a pose. Invisível ela pararia de atualizar os bones (por padrão
 	// só atualiza quando aparece na tela), e as partes que seguem a pose dela sumiriam junto.
@@ -280,6 +355,8 @@ void AJRPGBattlePawn::BuildPieces(const FJRPGBattleVisual& Visual)
 	Mesh->SetVisibility(!bByPieces);
 	Mesh->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
 
+	static const FName SharedSlot(TEXT("Shared"));
+	UMaterialInterface* SharedMaterial = Visual.SharedMaterial.LoadSynchronous();
 	for (const FJRPGBattlePieceMesh& Part : Visual.Pieces)
 	{
 		USkeletalMesh* PartMesh = Part.Mesh.LoadSynchronous();
@@ -295,6 +372,19 @@ void AJRPGBattlePawn::BuildPieces(const FJRPGBattleVisual& Visual)
 		Comp->SetSkeletalMeshAsset(PartMesh);
 		Comp->RegisterComponent();
 		Comp->SetLeaderPoseComponent(Mesh);
+		if (SharedMaterial && Comp->IsMaterialSlotNameValid(SharedSlot))
+		{
+			Comp->SetMaterialByName(SharedSlot, SharedMaterial);
+		}
+		if (Part.Piece == EJRPGBattlePiece::Head)
+		{
+			HeadPiece = Comp;
+		}
+		if (Comp->IsMaterialSlotNameValid(HandVariantSlot))
+		{
+			(Part.Piece == EJRPGBattlePiece::Weapon ? WeaponHandPiece : RaSeruHandPiece) = Comp;
+			ShowHandVariant(Comp, false);
+		}
 		PieceComponents.Add(Comp);
 	}
 
@@ -368,6 +458,7 @@ void AJRPGBattlePawn::PlayClipBlended(UAnimSequence* Clip, bool bLoop, float Pla
 			// deslocada, na posição nova, e o corpo aparece o passo à frente (dentro do inimigo). Delta 0: nenhum notify de som dispara
 			Mesh->TickAnimation(0.0f, false);
 			Mesh->RefreshBoneTransforms();
+			UpdateClipTracks();
 		}
 		return;
 	}
@@ -637,6 +728,7 @@ bool AJRPGBattlePawn::PlayVictoryPose(FName ClipRole)
 	bPostActionSpacing = false;
 	BeginClipMotion(FClipMotion(), LastLogicFrame, INDEX_NONE, UBattleFormulas::NormalGameSpeed, false);
 	bVictoryPose = true;
+	VictoryPoseStart = GetWorld()->GetTimeSeconds();
 	// De uma vez só: o trecho de laço do clip (255 voltas) segura a pose; a voz é o notify do clip
 	PlayClip(Clip, false, Rate);
 	UE_LOG(LogTemp, Log, TEXT("BattlePawn %s: pose de vitória %s (%s, rate %.2f) no quadro %d"),
@@ -688,9 +780,28 @@ FVector AJRPGBattlePawn::BodyOffset() const
 
 bool AJRPGBattlePawn::BlocksView(const FVector& Eye, const FVector& Point) const
 {
-	if (!bHasViewBodies || !Mesh || IsHidden())
+	if (!Mesh || IsHidden())
 	{
 		return false;
+	}
+	if (!bHasViewBodies)
+	{
+		// Sem physics asset (os heróis): a caixa das peças na pose de agora, com uma folga porque o bone é a junta e a peça (a mão, a
+		// cabeça) passa dele. Medida no espaço do componente: gira com o corpo
+		const TArray<FTransform>& Pose = Mesh->GetComponentSpaceTransforms();
+		if (Pose.Num() < 2)
+		{
+			return false;
+		}
+		FBox Box(ForceInit);
+		for (int32 Index = 1; Index < Pose.Num(); ++Index)
+		{
+			Box += Pose[Index].GetLocation();
+		}
+		Box = Box.ExpandBy(Box.GetExtent().GetMax() * 0.2);
+		const FVector Start = Mesh->GetComponentTransform().InverseTransformPosition(Eye);
+		const FVector End = Mesh->GetComponentTransform().InverseTransformPosition(Point);
+		return FMath::LineBoxIntersection(Box, Start, End, End - Start);
 	}
 	FHitResult Hit;
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(BattleCameraGhost), false);
@@ -1280,6 +1391,7 @@ void AJRPGBattlePawn::StartSlide(const FVector& To, int32 LogicFrame, int32 Fram
 void AJRPGBattlePawn::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	UpdateClipTracks();
 	if (!bSliding || !GetWorld())
 	{
 		return;
@@ -1873,11 +1985,17 @@ void AJRPGBattlePawn::UpdatePlayback(int32 LogicFrame)
 			}
 			else
 			{
-				StartArtAuraVFX(Step);
+				if (Step.Kind == EJRPGActionStepKind::SpecialStarter)
+				{
+					StartArtAuraVFX(Step);
+				}
+				ActionAfterImage = FMath::Max(ActionAfterImage, Step.Kind == EJRPGActionStepKind::SpecialStarter ? SpecialAfterImageStrength : 1.0f);
 			}
+			SetAfterImage(0.0f);
 			SetPhase(EJRPGActionPhase::Windup);
 			break;
 		default:
+			SetAfterImage(ActionAfterImage);
 			SetPhase(StrikesPlayed == 0 ? EJRPGActionPhase::Strike : EJRPGActionPhase::Chain);
 			++StrikesPlayed;
 			break;
@@ -1946,37 +2064,12 @@ void AJRPGBattlePawn::StartArtAuraVFX(const FJRPGActionStep& Step)
 	{
 		return;
 	}
-	// A cor é a de cada herói (as faixas de cor das receitas dele, como no Spirit); os tamanhos vêm daqui (SetEffectFloat)
 	FJRPGVFXContext Context;
 	Context.Instigator = this;
 	Context.Target = this;
 	const FString Key = Combatant.Key.ToString();
 
-	// A aura é uma só na ação inteira: o primeiro starter a abre, os seguintes a fazem crescer
-	if (!VFX->IsEffectPlaying(ArtAuraVFX))
-	{
-		ArtAuraVFX = VFX->PlayEffectById(FName(*FString::Printf(TEXT("ArtAura_%s"), *Key)), Context);
-		ArtAuraLevel = INDEX_NONE;
-		VFX->SetEffectFloat(ArtAuraVFX, TEXT("Flames"), 0.0f);
-		VFX->SetEffectFloat(ArtAuraVFX, TEXT("Charge"), 0.0f);
-		VFX->SetEffectFloat(ArtAuraVFX, TEXT("SparkRate"), 0.0f);
-	}
-
-	if (Step.Kind != EJRPGActionStepKind::SpecialStarter)
-	{
-		// O starter comum acende a aura pequena; uma aura já acesa (de um starter anterior) fica como está
-		if (ArtAuraLevel == INDEX_NONE && ArtAuraSizes.Num() > 0)
-		{
-			ArtAuraLevel = 0;
-			VFX->SetEffectFloat(ArtAuraVFX, TEXT("Size"), ArtAuraSizes[0]);
-			VFX->SetEffectFloat(ArtAuraVFX, TEXT("Height"), ArtAuraHeights.IsValidIndex(0) ? ArtAuraHeights[0] : 3.0f);
-			VFX->SetEffectFloat(ArtAuraVFX, TEXT("Charge"), 1.0f, 0.0f, 0.25f);
-			VFX->PulseEffectFloat(ArtAuraVFX, TEXT("Flames"), 1.3f, 0.2f, 0.4f, 1.0f);
-		}
-		return;
-	}
-
-	// O SpecialStarter: a absorção acaba no flash (o notify do clip), com a aura que já houver acesa
+	// A absorção acaba no flash (o notify do clip)
 	ArtFlashFrame = ArtFlashFrameFor(Step);
 	const float SecondsToFlash = FMath::Max(static_cast<float>(ArtFlashFrame - StepClipStartFrame) / static_cast<float>(UBattleFormulas::StepsPerSecond), 0.1f);
 	const FName AbsorbId(*FString::Printf(TEXT("ArtAbsorb_%s"), *Key));
@@ -1990,10 +2083,14 @@ void AJRPGBattlePawn::StartArtAuraVFX(const FJRPGActionStep& Step)
 	{
 		PlayNotifySound(Mesh, Sound, 1.0f, 1.0f, true, NAME_None);
 	}
-	if (ArtAuraLevel == INDEX_NONE)
+
+	// A aura é uma só na ação inteira: um segundo SpecialStarter encontra a que já está acesa. Herói sem a linha = sem aura
+	const FName AuraId(*FString::Printf(TEXT("ArtAura_%s"), *Key));
+	if (!VFX->IsEffectPlaying(ArtAuraVFX) && UJRPGVFXSubsystem::FindRecipe(AuraId))
 	{
-		// Sem chama ainda: só a linha da borda, carregando até o flash
-		VFX->SetEffectFloat(ArtAuraVFX, TEXT("Charge"), 1.0f, 0.0f, SecondsToFlash);
+		ArtAuraVFX = VFX->PlayEffectById(AuraId, Context);
+		VFX->SetEffectFloat(ArtAuraVFX, TEXT("Forca"), 0.0f);
+		VFX->SetEffectFloat(ArtAuraVFX, TEXT("Forca"), 0.3f, 0.0f, SecondsToFlash);
 	}
 }
 
@@ -2022,7 +2119,7 @@ int32 AJRPGBattlePawn::ArtFlashFrameFor(const FJRPGActionStep& Step) const
 void AJRPGBattlePawn::FlashArtAura()
 {
 	UJRPGVFXSubsystem* VFX = UJRPGVFXSubsystem::Get(this);
-	if (!VFX || !VFX->IsEffectPlaying(ArtAuraVFX) || ArtAuraSizes.Num() == 0)
+	if (!VFX)
 	{
 		return;
 	}
@@ -2035,44 +2132,149 @@ void AJRPGBattlePawn::FlashArtAura()
 		PlayNotifySound(Mesh, Sound, 1.0f, 1.0f, true, NAME_None);
 	}
 
-	// Um nível acima (o primeiro flash vai ao 1 com ou sem a aura pequena), parando no último
-	ArtAuraLevel = FMath::Min(FMath::Max(ArtAuraLevel, 0) + 1, ArtAuraSizes.Num() - 1);
-	VFX->SetEffectFloat(ArtAuraVFX, TEXT("Size"), ArtAuraSizes[ArtAuraLevel], 0.0f, 0.15f);
-	VFX->SetEffectFloat(ArtAuraVFX, TEXT("Height"), ArtAuraHeights.IsValidIndex(ArtAuraLevel) ? ArtAuraHeights[ArtAuraLevel] : 3.0f, 0.0f, 0.15f);
-	VFX->SetEffectFloat(ArtAuraVFX, TEXT("Charge"), 1.0f, 0.0f, 0.05f);
-	VFX->PulseEffectFloat(ArtAuraVFX, TEXT("Flash"), 1.0f, 0.05f, 0.25f);
-	VFX->PulseEffectFloat(ArtAuraVFX, TEXT("Flames"), 1.3f, 0.12f, 0.48f, 1.0f);
-	VFX->SetEffectFloat(ArtAuraVFX, TEXT("SparkRate"), 1.0f);
+	VFX->PulseEffectFloat(ArtAuraVFX, TEXT("Forca"), 1.9f, 0.05f, 0.25f, 1.0f);
 }
 
 void AJRPGBattlePawn::StopArtAuraVFX(bool bImmediate)
 {
 	ArtFlashFrame = INDEX_NONE;
-	ArtAuraLevel = INDEX_NONE;
 	if (!ArtAuraVFX.IsValid())
 	{
 		return;
 	}
 	if (UJRPGVFXSubsystem* VFX = UJRPGVFXSubsystem::Get(this))
 	{
-		if (!bImmediate && VFX->IsEffectPlaying(ArtAuraVFX))
-		{
-			// O fim: uma piscada, a chama se desfaz (Dissolve) e as partículas se soltam; o FadeOutTime da receita leva o resto
-			VFX->PulseEffectFloat(ArtAuraVFX, TEXT("Flash"), 0.9f, 0.05f, 0.2f);
-			VFX->SetEffectFloat(ArtAuraVFX, TEXT("Dissolve"), 0.0f);
-			VFX->SetEffectFloat(ArtAuraVFX, TEXT("Dissolve"), 1.0f, 0.1f, 0.4f);
-			FJRPGVFXContext Context;
-			Context.Instigator = this;
-			Context.Target = this;
-			VFX->PlayEffectById(FName(*FString::Printf(TEXT("ArtDissipate_%s"), *Combatant.Key.ToString())), Context);
-		}
+		// Para de nascer; o que já saiu do corpo sobe e se desfaz dentro do FadeOutTime da receita
+		VFX->SetEffectFloat(ArtAuraVFX, TEXT("Forca"), 0.0f);
 		VFX->StopEffect(ArtAuraVFX, bImmediate);
 	}
 	ArtAuraVFX = FJRPGVFXHandle();
 }
 
+void AJRPGBattlePawn::SetAfterImage(float Strength)
+{
+	if (!AfterImage && Strength > 0.0f)
+	{
+		const TSoftObjectPtr<UMaterialInterface>* Found = AfterImageMaterials.Find(Combatant.Key);
+		UMaterialInterface* Material = Found ? Found->LoadSynchronous() : nullptr;
+		if (!Material || !GetWorld())
+		{
+			return;
+		}
+		AfterImage = GetWorld()->SpawnActor<AJRPGAfterImage>();
+		if (AfterImage)
+		{
+			AfterImage->Setup(Mesh, PieceComponents, Material);
+		}
+	}
+	if (!AfterImage)
+	{
+		return;
+	}
+	AfterImage->SetStrength(Strength);
+
+	if (UJRPGVFXSubsystem* VFX = UJRPGVFXSubsystem::Get(this))
+	{
+		if (Strength > 0.0f && !VFX->IsEffectPlaying(TrailVFX))
+		{
+			FJRPGVFXContext Context;
+			Context.Instigator = this;
+			Context.Target = this;
+			TrailVFX = VFX->PlayEffectById(FName(*FString::Printf(TEXT("ArtTrail_%s"), *Combatant.Key.ToString())), Context);
+		}
+		VFX->SetEffectFloat(TrailVFX, TEXT("Forca"), Strength);
+		if (!bActionActive)
+		{
+			// Fim da ação: as partículas vivas terminam sozinhas
+			VFX->StopEffect(TrailVFX, false);
+			TrailVFX = FJRPGVFXHandle();
+		}
+	}
+}
+
+void AJRPGBattlePawn::DestroyAfterImage()
+{
+	if (UJRPGVFXSubsystem* VFX = UJRPGVFXSubsystem::Get(this))
+	{
+		VFX->StopEffect(TrailVFX, true);
+	}
+	TrailVFX = FJRPGVFXHandle();
+	if (AfterImage)
+	{
+		AfterImage->Destroy();
+		AfterImage = nullptr;
+	}
+}
+
+const FName AJRPGBattlePawn::BlockShieldHitsParameter(TEXT("Golpes"));
+const FName AJRPGBattlePawn::BlockShieldBreakParameter(TEXT("Quebrar"));
+
+void AJRPGBattlePawn::NoteBlock(bool bLastHit, float MaxBreakDelay)
+{
+	++BlockShieldHits;
+	bBlockShieldEnding = bLastHit;
+	BlockShieldMaxDelay = MaxBreakDelay;
+	// No primeiro golpe o escudo ainda não abriu (o notify do clip vem logo depois): quem sincroniza é o RaiseBlockShield
+	SyncBlockShield();
+}
+
+void AJRPGBattlePawn::RaiseBlockShield(const UJRPGVFXRecipe* Recipe, const FJRPGVFXContext& Context)
+{
+	UJRPGVFXSubsystem* VFX = UJRPGVFXSubsystem::Get(this);
+	if (!VFX || BlockShieldHits == 0 || VFX->IsEffectPlaying(BlockShieldVFX))
+	{
+		return;
+	}
+	BlockShieldVFX = VFX->PlayEffect(Recipe, Context);
+	// O valor de partida: sem ele o SetEffectFloat com Delay entraria na hora
+	VFX->SetEffectFloat(BlockShieldVFX, BlockShieldBreakParameter, 0.0f);
+	SyncBlockShield();
+}
+
+void AJRPGBattlePawn::SyncBlockShield()
+{
+	UJRPGVFXSubsystem* VFX = UJRPGVFXSubsystem::Get(this);
+	if (!VFX || !VFX->IsEffectPlaying(BlockShieldVFX))
+	{
+		return;
+	}
+	VFX->SetEffectFloat(BlockShieldVFX, BlockShieldHitsParameter, static_cast<float>(BlockShieldHits));
+	if (bBlockShieldEnding)
+	{
+		BreakBlockShield(FMath::Min(BlockShieldBreakDelay, BlockShieldMaxDelay));
+	}
+}
+
+void AJRPGBattlePawn::BreakBlockShield(float Delay)
+{
+	if (UJRPGVFXSubsystem* VFX = UJRPGVFXSubsystem::Get(this))
+	{
+		// Os cacos terminam sozinhos com a receita; um block seguinte já abre outro escudo
+		VFX->SetEffectFloat(BlockShieldVFX, BlockShieldBreakParameter, 1.0f, Delay);
+	}
+	if (BlockShieldVFX.IsValid())
+	{
+		BrokenShieldVFX = BlockShieldVFX;
+	}
+	BlockShieldVFX = FJRPGVFXHandle();
+	BlockShieldHits = 0;
+	bBlockShieldEnding = false;
+}
+
+void AJRPGBattlePawn::DropBlockShield()
+{
+	BreakBlockShield();
+	if (UJRPGVFXSubsystem* VFX = UJRPGVFXSubsystem::Get(this))
+	{
+		VFX->StopEffect(BrokenShieldVFX, true);
+	}
+	BrokenShieldVFX = FJRPGVFXHandle();
+}
+
 void AJRPGBattlePawn::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	DropBlockShield();
+	DestroyAfterImage();
 	StopSpiritVFX(true);
 	StopArtAuraVFX(true);
 	Super::EndPlay(EndPlayReason);
@@ -2089,6 +2291,8 @@ void AJRPGBattlePawn::FinishAction(int32 LogicFrame)
 	StopSpiritVFX(false);
 	// Os golpes acabaram: a aura da Art também
 	StopArtAuraVFX(false);
+	ActionAfterImage = 0.0f;
+	SetAfterImage(0.0f);
 	// Os sons que ainda esperavam o resultado de um golpe nunca o receberam (o golpe não foi resolvido): descartados
 	HeldSounds.Reset();
 
@@ -2262,7 +2466,16 @@ void AJRPGBattlePawn::NoteHitResult(const FJRPGBattleEvent& Event)
 		return;
 	}
 	HitResults.Add(Event.HitIndex, Event.Type);
-	if (Event.Type == EJRPGBattleEventType::Damage)
+	if (Event.Type == EJRPGBattleEventType::Damage && Action.Hits.IsValidIndex(Event.HitIndex) && Action.Hits[Event.HitIndex].Source == EJRPGHitSource::Art)
+	{
+		// O golpe de uma Art não tem o efeito de impacto (a Art já tem o dela): fica só o tremor da câmera, que vinha na receita dele
+		const UGameInstance* GameInstance = GetGameInstance();
+		if (UCameraSubsystem* Camera = GameInstance && !HitVFXId.IsNone() ? GameInstance->GetSubsystem<UCameraSubsystem>() : nullptr)
+		{
+			Camera->PlayCameraShake(ECameraShakePreset::HitImpact);
+		}
+	}
+	else if (Event.Type == EJRPGBattleEventType::Damage)
 	{
 		// O efeito de impacto, no alvo. O som do golpe diz qual (o de corte tem linha própria no DT_VFX): se ele já chegou e
 		// espera o resultado, decide agora; senão espera uns quadros por ele (UpdateHeldSounds toca o padrão no prazo)

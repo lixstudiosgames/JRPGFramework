@@ -78,7 +78,7 @@ private:
 	UFUNCTION()
 	void HandleCommandRefused(int32 Slot, const FString& Why);
 
-	/** Os golpes na tela (JRPGBattleHUD): o número de cada um na cabeça do alvo, o HP do herói que apanha e o resumo da ação. */
+	/** Os golpes na tela (JRPGBattleHUD): o número de cada um na cabeça do alvo, o card de quem apanha (herói, inimigo ou boss) e o resumo da ação. */
 	UFUNCTION()
 	void HandleBattleEvent(const FJRPGBattleEvent& Event);
 
@@ -99,7 +99,7 @@ private:
 	void UpdateHitNumbers();
 	/** Tira todos já (a luta acabou: o relógio de apresentação para e eles não venceriam). */
 	void ClearHitNumbers();
-	/** Tira da tela o HP e o resumo que o HandleBattleEvent pôs. */
+	/** Tira da tela os cards e o resumo que o HandleBattleEvent pôs. */
 	void HideCombatHUD();
 
 	UFUNCTION()
@@ -108,7 +108,7 @@ private:
 	UFUNCTION()
 	void HandleFieldShown();
 
-	/** A abertura da luta mudou de fase: os nomes entram, saem, e no fim (None) o menu pode abrir. */
+	/** A abertura da luta mudou de fase: as tarjas de um chefe entram com a varredura, os nomes entram, saem, e no fim (None) o menu pode abrir. */
 	UFUNCTION()
 	void HandleIntroStage(EJRPGBattleIntroStage Stage);
 
@@ -165,6 +165,9 @@ private:
 	/** Os golpes que acertaram na ação em curso e o dano deles (o que passou do HP também, como o ComboTotal). */
 	int32 ActionHits = 0;
 	int32 ActionDamage = 0;
+	/** O herói do card de quem apanha e o AP dele quando o card entrou (o "+N AP" é a diferença). */
+	int32 VictimSlot = INDEX_NONE;
+	int32 VictimStartAP = 0;
 	/** Quem age, as Arts aprendidas nesta ação (o banner delas é o NEW) e a legenda que está na tela. */
 	int32 ActionSlot = INDEX_NONE;
 	TArray<FName> ActionLearnedArts;

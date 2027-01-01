@@ -524,8 +524,8 @@ public:
 
 	/**
 	 * Nosso: linhas da câmera até a cabeça, o meio, os pés e os lados de quem a tomada mostra (quem age, o alvo, quem o menu enquadra);
-	 * um monstro cujos corpos do physics asset (que seguem a animação) cruzam uma delas vira fantasma. Pega a asa ou o braço que tapa
-	 * a vista longe do centro do corpo. Quem não tem physics asset (os heróis) fica só com os outros testes.
+	 * quem cruza uma delas vira fantasma. Pega a asa ou o braço que tapa a vista longe do centro do corpo, e o herói que fica entre a
+	 * câmera e o companheiro que o menu mostra. O corpo é o do physics asset; sem ele (os heróis), a caixa da pose.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Battle Arena|Camera")
 	bool bCameraGhostTrace = true;

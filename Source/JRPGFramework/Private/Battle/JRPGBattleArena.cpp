@@ -144,6 +144,10 @@ namespace
 				FJRPGBattlePieceMesh& Part = Pieces.AddDefaulted_GetRef();
 				Part.Piece = Piece;
 				Part.Mesh = Chosen->Mesh;
+				if (!Chosen->SharedMaterial.IsNull())
+				{
+					Out.SharedMaterial = Chosen->SharedMaterial;
+				}
 			}
 		}
 		if (bHasDefaults)

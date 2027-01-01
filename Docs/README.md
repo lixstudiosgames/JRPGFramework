@@ -77,8 +77,9 @@ remain for reference.
 | [DT_CameraPresets.csv](Data/DT_CameraPresets.csv) | 13 | `FCameraPresetRow` (import as `DT_Camera`) |
 | [DT_Enemies.csv](Data/DT_Enemies.csv) | 179 | `FJRPGEnemyData` |
 | [DT_EquipVisuals.csv](Data/DT_EquipVisuals.csv) | 146 | `FJRPGEquipVisualRow` |
+| [DT_HeroClipTracks.csv](Data/DT_HeroClipTracks.csv) | 129 | `FJRPGHeroClipTrackData` |
 | [DT_Arts.csv](Data/DT_Arts.csv) | 81 | `FJRPGArtData` |
-| [DT_Bosses.csv](Data/DT_Bosses.csv) | 30 | `FJRPGBossData` |
+| [DT_Bosses.csv](Data/DT_Bosses.csv) | 36 | `FJRPGBossData` |
 | [DT_EnemyActions.csv](Data/DT_EnemyActions.csv) | 1753 | `FJRPGEnemyActionData` |
 | [DT_RaSeruTiers.csv](Data/DT_RaSeruTiers.csv) | 3 | `FJRPGRaSeruTierData` |
 | [DT_WeaponCosts.csv](Data/DT_WeaponCosts.csv) | 18 | `FJRPGWeaponCostData` |

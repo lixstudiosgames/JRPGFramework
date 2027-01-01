@@ -926,6 +926,24 @@ struct JRPGFRAMEWORK_API FJRPGActionTimeline
 	/** Algum passo usou os quadros padrão (clip ausente, sem marcador de golpe): foi registrado no log. */
 	UPROPERTY(BlueprintReadOnly, Category = "JRPG|Battle")
 	bool bUsedDefaults = false;
+
+	/** Os quadros deste golpe até o SpecialStarter que vem antes do golpe seguinte; INDEX_NONE se nenhum vem. */
+	int32 FramesToSpecialStarter(int32 HitIndex) const
+	{
+		if (!Hits.IsValidIndex(HitIndex))
+		{
+			return INDEX_NONE;
+		}
+		const int32 LastStep = Hits.IsValidIndex(HitIndex + 1) ? Hits[HitIndex + 1].StepIndex : Steps.Num() - 1;
+		for (int32 Index = Hits[HitIndex].StepIndex + 1; Index <= LastStep && Steps.IsValidIndex(Index); ++Index)
+		{
+			if (Steps[Index].Kind == EJRPGActionStepKind::SpecialStarter)
+			{
+				return FMath::Max(Steps[Index].StartFrame - Hits[HitIndex].Frame, 0);
+			}
+		}
+		return INDEX_NONE;
+	}
 };
 
 /** A ação que está tocando: o comando, a cadeia decidida, a timeline e onde ela está. */
@@ -1135,6 +1153,13 @@ struct JRPGFRAMEWORK_API FJRPGEquipVisualRow : public FTableRowBase
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "JRPG|Battle")
 	TSoftObjectPtr<USkeletalMesh> Mesh;
+
+	/**
+	 * O material que esta parte dá às OUTRAS: no original elas leem a textura dela (a roupa da Noa pinta as pernas e os braços,
+	 * as botas do Vahn o quadril). Vai no slot "Shared" das malhas. Vazio na maioria.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "JRPG|Battle")
+	TSoftObjectPtr<UMaterialInterface> SharedMaterial;
 };
 
 /**
@@ -1166,6 +1191,10 @@ struct JRPGFRAMEWORK_API FJRPGBattleVisual
 	/** O herói montado por partes (o que ele tem equipado). Vazio = a Mesh inteira aparece. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "JRPG|Battle")
 	TArray<FJRPGBattlePieceMesh> Pieces;
+
+	/** O material do slot "Shared" das partes (FJRPGEquipVisualRow::SharedMaterial da parte vestida que o dá). Vazio = o da malha. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "JRPG|Battle")
+	TSoftObjectPtr<UMaterialInterface> SharedMaterial;
 
 	/** Malhas presas a bones da Mesh (os acessórios). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "JRPG|Battle")

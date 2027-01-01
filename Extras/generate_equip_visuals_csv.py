@@ -32,9 +32,11 @@ PLUGIN_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CSV_PATH = os.path.join(PLUGIN_DIR, "Docs", "Data", "DT_EquipVisuals.csv")
 
 # Colunas = UPROPERTY de FJRPGEquipVisualRow, na ordem do header C++
-COLUMNS = ["Character", "Piece", "Item", "Mesh"]
+COLUMNS = ["Character", "Piece", "Item", "Mesh", "SharedMaterial"]
 
 MESH_PATH = "/Game/Legaia/Battle/Party/{char}/Pieces/SK_{piece}.SK_{piece}"
+# Só nas peças da seção que as outras leem (SHARED em ps1_equip_pieces.py)
+SHARED_PATH = "/Game/Legaia/Battle/Party/{char}/Pieces/MI_{piece}_Shared.MI_{piece}_Shared"
 
 
 def rows_for(pieces_dir):
@@ -46,7 +48,8 @@ def rows_for(pieces_dir):
         item = p["item"] or rest            # chave da DT_Items, ou Default / Lv<N>
         name = "%s_%s_%s" % (char, slot, item)
         rows[name] = {"Character": char, "Piece": slot, "Item": item,
-                      "Mesh": MESH_PATH.format(char=char, piece=p["piece"])}
+                      "Mesh": MESH_PATH.format(char=char, piece=p["piece"]),
+                      "SharedMaterial": SHARED_PATH.format(char=char, piece=p["piece"]) if p.get("gives_shared") else ""}
     return char, rows
 
 

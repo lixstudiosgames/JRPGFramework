@@ -324,6 +324,44 @@ Sounds (`FUN_8004FE5C` on a party slot):
   Spirit flourish (`0x10` → `0x11`) playing `0xA1` from the monster's bank. The first two come
   from `ps1_battle_voices.py`, below.
 
+### Swings per equipped item (not done)
+
+In the original each weapon, Ra-Seru level and pair of shoes brings its **own swing clip**. We only have the default ones (nothing
+equipped), so every weapon punches. Read from the disc on 2026-12-31: 76 clips besides the defaults. Ids are the item ids in hex;
+items on the same line share one clip.
+
+| Hero | Arms (23 clips) | Ra-Seru (23) | Shoes, Low + High (30) |
+|---|---|---|---|
+| Vahn | `1A` · `1B` Ra-Seru Blade · `22-23` knives · `24-26` · `27` Chaos Breaker · `28-2B` gloves and claws · `2E-33` clubs and axes · `BA` Astral Sword | levels 2 to 9, one each (level 1 = the default) | `5A-5F`, one pair each (`59` = the default) |
+| Noa | `1C` · `1D` · `1E` · `1F` Ra-Seru Fangs · `22-25` · `28-29` · `2A-2B` · `2C-2D` · `2E-33` | levels 1 to 8, one each | `60-64`, one pair each |
+| Gala | `20` Mace · `21` Ra-Seru Club · `22-27` · `28-2B` · `2E-30` clubs · `31-33` axes | levels 1 to 7, one each | `66-69`, one pair each |
+
+Vahn's `1A`, Noa's `1C` and Gala's `20` have no row in `DT_HeroSwings` today: check whether anyone can equip them before spending
+time on those three.
+
+The Astral Sword is a true two-handed swing: 70 frames against the punch's 25, with the hands together in 24 of them.
+
+**What already follows the item:** power bytes, hit frames, rate and gauge cost (`DT_HeroSwings`), and the piece on the body. Only
+the clip is missing, so the hit frames play over the wrong motion.
+
+**Where the clip is:** in the player's battle file (PROT 0863 / 0864 / 0865), in the item's own section. The word at `+0x04` points
+to the swing entry; for shoes, `+0x04` is Low and `+0x08` High. The entry has the layout of every clip: rate at `+0x78`, cues, eyes,
+mouth and hand windows, then at `+0xAC` a part count, a frame count and 9 bytes per part per frame. The `.glb` files of
+`equip-site/` only carry the Idle, so they do not help.
+
+**Plan:**
+
+1. A script that reads those entries and writes them as clips on the hero's `battle-arts.glb`, then `ps1_glb_to_fbx.py`. Check it by
+   writing the default swing too: it must match the one the `.glb` already has.
+2. Import on the existing skeletons with the same settings as the default swings (RateScale 2), plus sounds and Chain Cut.
+3. A clip column in `DT_HeroSwings`, carried by `FJRPGBattleSwingProfile`; the resolver puts it in the step's `ClipName` instead of
+   the default `SwingL/R/U/D`. A missing clip falls back to the default.
+4. Rows for the new clips in `DT_HeroClipTracks`: Noa's hand windows and the faces differ per item.
+5. The loose weapon: Noa's `1C`, `1D`, `1E` and Gala's Ra-Seru levels 4, 6 and 7 move one or two parts more than the body has. The
+   cutter leaves those extra objects out today.
+
+Start with Vahn's Astral Sword, for approval, before the rest.
+
 ### The battle voices (Arts shout, starter fanfare, block grunt)
 
 The CD-XA voices the fight picks at run time, outside the clips' cue tracks. Same `exports/xa`
@@ -385,6 +423,37 @@ assembled with that one item. They go on the same skeleton as `SK_<Name>_Battle`
 animates every piece. In battle the pieces follow the hidden `BattleMesh` (Leader Pose) —
 [BATTLE_STAGE.md](BATTLE_STAGE.md) › Equipment on the model.
 
+**Shared textures.** Some objects read the texture of **another** section, so equipping it recolours
+them too: Noa's robe paints her legs and part of both arms, Vahn's boots paint his hips (Gala has
+none; measured on every item). Those triangles leave the cutter in a second material, `Shared`,
+with their UVs on a small texture that each piece of the owner section brings
+(`T_Noa_Body_BattleRobe_Shared.png`). In battle the owner piece in use gives its material
+(`FJRPGEquipVisualRow::SharedMaterial`) to the `Shared` slot of all the others. The table is
+`SHARED` in the cutter.
+
+**The other hand.** Noa's Ra-Seru and weapon sections carry a second hand (one open, one closed)
+that **replaces** the bone's own during the frames each clip says (`FUN_8004CCD4`), never beside it.
+The cutter puts them in the materials `HandMain` and `HandVariant`; the battle pawn shows one or the
+other. Vahn's and Gala's variants are copies of the hand and are not in the files. Sections with two or
+more extra objects (three of Noa's weapons, Gala's Ozma Lv4, Lv6 and Lv7) have the loose weapon of a swing we do
+not import: those extras are left out.
+
+**The face.** Eyes and mouth are stamps, not geometry: the game copies another crop of the same
+texture over the face (`FUN_8004C7B4`), and the neutral one whenever nothing else is due. The cutter
+bakes the neutral face into the Head textures and writes where it is (`face` in `pieces.json`:
+atlas tile and size, eye and mouth rectangles). On the Head instances those go in `FaceAtlas`, `EyeRect`
+and `MouthRect` of `M_PS1Monster`; the pawn moves only `EyeShift` / `MouthShift` (texels).
+
+Which frame of which clip does what is `DT_HeroClipTracks`, one row per AnimSequence, from the disc:
+
+```bash
+python Extras/generate_hero_clip_tracks_csv.py --extracted <extracted> --tools <folder of lzs-decode.exe>
+```
+
+Import it into `/Game/Data/` as `FJRPGHeroClipTrackData`. Without it the heroes keep the neutral face
+and their usual hand. Not done: Noa's own face for the win pose of Songi's fights (its picture is in
+another file, `etim.dat`).
+
 **1. The assembled characters.** `legaia-engine export-glb --items` misses bones on ~23 records
 (Ra-Seru tiers, some weapons: it keeps only what the item's palette touches), so the source is
 the RE site's [Characters page](https://andrewaltimit.github.io/legend-of-legaia-re/characters.html),
@@ -410,7 +479,9 @@ and `pieces.json`. The section table lives in the script (`SECTIONS`), with the 
 **3. Import** each FBX into `/Game/Legaia/Battle/Party/<Name>/Pieces/` as a Skeletal Mesh on
 `SK_<Name>_Battle_Skeleton` (no materials, textures or animations), its texture with
 **Filter = Nearest**, and an `MI_` child of `M_PS1Monster` with `BaseTexture` on the mesh slot.
-The five `Default` pieces share one texture.
+The five `Default` pieces share one texture. A mesh with a `Shared` slot gets the owner's default
+there (`MI_Noa_Body_Default_Shared`, `MI_Vahn_Feet_Default_Shared`); `HandMain` and `HandVariant` get
+the piece's own.
 
 **4. The DataTable:**
 
@@ -471,5 +542,5 @@ the roadmap assumed made everything 1.8× too big.
   multiply by 2 in the material.
 - **Arts with irregular key spacing** (1/22.5 s, 1/52.5 s) are sampled on whole frames; not yet
   checked in the editor.
-- **The party's Arts banks per equipped weapon** are not in yet (the swings of the default
-  section only — see "The party's clips and sounds").
+- **The party's swings per equipped item** are not in yet: every weapon plays the bare-hand swing (see "Swings per equipped
+  item").

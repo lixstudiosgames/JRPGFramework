@@ -36,7 +36,7 @@ are in [BATTLE_STAGE.md](BATTLE_STAGE.md)):
 
 | Command | What it does |
 |---|---|
-| `JRPG.Battle.Start gimard 2 [level] [roll\|none\|back\|first]` | A fight against two Gimards where the player stands. The 4th argument forces the formation advantage (the dev menu's Battle tab has the same choice); without it the fight rolls. The 5th picks the field transition (`auto`, `shatter`, `shatter1`, `shatter2`, `scatter`, `scatter2`, `spinup`, `curtain`, `swirl`, `fade`, `cut`; [BATTLE_STAGE.md](BATTLE_STAGE.md#the-field-to-battle-transition)) |
+| `JRPG.Battle.Start gimard 2 [level] [roll\|none\|back\|first]` | A fight against two Gimards where the player stands. The 4th argument forces the formation advantage (the dev menu's Battle tab has the same choice; a scripted fight ignores it, so use `lapis` to see a boss with an advantage); without it the fight rolls. The 5th picks the field transition (`auto`, `shatter`, `shatter1`, `shatter2`, `scatter`, `scatter2`, `spinup`, `curtain`, `swirl`, `fade`, `cut`; [BATTLE_STAGE.md](BATTLE_STAGE.md#the-field-to-battle-transition)) |
 | `JRPG.Battle.Attack [enemy]` | The command of whoever is being asked (the on-screen prompt says who): one Arms swing. `enemy` is a number, **0 = the first enemy**; without it, the living enemy of lowest slot |
 | `JRPG.Battle.Arts <buttons> [enemy]` | The Art chain: `JRPG.Battle.Arts High Low High 0`, `JRPG.Battle.Arts "A R A"` (letters), or arrows. The hero's handedness applies (Noa's Arms is the right arrow). The gauge limits how many buttons fit |
 | `JRPG.Battle.Auto` | Everyone who has not commanded attacks the lowest living enemy: walks the round without typing one by one |
@@ -64,7 +64,7 @@ Battle: [f82 a0] Vahn#0 ends
 |---|---|
 | `Party`, `Enemies`, `Location`, `FacingYaw` | As in Phase 4 |
 | `Seed` | The fight's `FRandomStream` seed. **0 draws one** (outside the rules, like the encounter roll) and stores it in `GetBattleSetup()`, so a fight can be repeated |
-| `bScriptedFight` | The original's scripted-fight flag (`ctx+0x287`): the enemies take the **boss** stat profile, the fight cannot be escaped, no formation advantage. **Who sets it**: the code that builds the fight copies it with `UJRPGEncounterLibrary::ResolveScriptedFight(Enemies)` (`AJRPGFieldEnemy` and `AJRPGBattleWaves` already do). No enemy is `bIsBoss` in `DT_Enemies` → false (a random encounter). Otherwise it finds the `DT_Bosses` row whose `Enemies` are exactly the fight's (any order) and uses that row's `bScriptedFight` (Lapis is false). A boss with no row → true, with a warning in the log. A fight you build by hand (the debug `JRPG.Battle.Start` too) leaves the field false unless you call it |
+| `bScriptedFight` | The original's scripted-fight flag (`ctx+0x287`): the enemies take the **boss** stat profile, the fight cannot be escaped, no formation advantage. **Who sets it**: the code that builds the fight copies it with `UJRPGEncounterLibrary::ResolveScriptedFight(Enemies)` (`AJRPGFieldEnemy`, the encounter zones, `JRPG.Battle.Start` and the dev menu already do). It finds the `DT_Bosses` row whose `Enemies` are exactly the fight's (any order) and uses that row's `bScriptedFight` (Lapis is false), also when none of them is `bIsBoss` in `DT_Enemies` (Koru, Golem, the Viguro pair); the Muscle Dome rows (`Tournament`) only count with a boss in the fight, because their enemies also roll on the map. No row: a boss → true, with a warning in the log; no boss → false (a random encounter). `AJRPGBattleWaves` only asks when the wave has a `bIsBoss`: the Muscle Dome levels were tuned that way. A fight you build by hand leaves the field false unless you call it |
 | `bNoRewards` | A fight that pays nothing (the original's special battles) |
 | `FormationAdvantage` | **-1 (the default) rolls** at the start of the fight: the original's `FUN_80051D84` from the fight's `Rng`, before round 1's initiative (`UBattleFormulas::RollFormationAdvantage`: each side's mean SPD blurred by a spread, then a 1-in-16 gate for the side that won; the accessory passives are not in yet). 0 none, 1 back attack, 2 pre-emptive force it. **Back attack**: the party enters no command in round 1 (only the monsters act) and starts turned away; **pre-emptive**: the monsters lose round 1 and start turned away. Each turned combatant faces again when it acts or is hit. A scripted fight never has one; the Muscle Dome waves set 0 |
 | `TransitionStyle`, `TransitionSubStyle` | The field-to-battle transition (Auto: the arena's, then the original's pick). [BATTLE_STAGE.md](BATTLE_STAGE.md#the-field-to-battle-transition) |
@@ -195,7 +195,7 @@ special starter) advances *S·R/32* clip frames per logic frame.
   combo up and writes `max(HP − total, 0)` once, on the last hit that connects, and only tests the wipe at the end of the
   action. So every hit resolves on the same target, HP stops at 0, the excess is lost (never sent to another enemy), the
   target falls (Death, knockdown) on the last connecting hit and, if it was the last enemy, victory comes when the action
-  ends. The battle HUD (placeholder, `UJRPGBattleUISubsystem::HandleBattleEvent` → `JRPGBattleHUD`) follows the
+  ends. The battle HUD (`UJRPGBattleUISubsystem::HandleBattleEvent` → `JRPGBattleHUD`) follows the
   original: each hit throws its number out of the target's body (`UpdateHitNumbers`, a port of `FUN_801DF6B8`: a square in the world that
   rises 24 units and widens 16 camera units a frame, projected through the camera every frame, capped at 24 of 240 rows, resting on
   row 32, gone after 37 frames, 8 at most); at the end of every combatant's action `HIT n` / `TOTAL n` slides in at the
@@ -352,7 +352,7 @@ on the Start screen. A party with no hero of this player (all AI) never sees it.
 | **Escape** | **Left** Confirm · **Right** Cancel | Confirm ends the fight as `Escaped` (13.5). Drawn with an X in a scripted fight |
 | **Tactics** | rows, not the d-pad | One row per hero of the fight: Aggressive / Standard / Defensive (left / right), up / down changes hero, Enter or the Confirm button applies and turns the auto on, Esc goes back without changing anything |
 | **Command** (a hero) | **Left** Attack · Up Item · Right Ra-Seru (Meta / Terra / Ozma) · Down Spirit | Item and Ra-Seru are drawn with an **X** and are not selectable in this phase. **Spirit** commits the hero's Spirit at once (no target) and moves to the next hero, or to the Final screen after the last. HP / MP / AP at the bottom. Esc goes back to the previous hero (from the first hero: to the Start screen) |
-| **Attack** | the four buttons: **Up** High · **Down** Low · **Left / Right** Arms and Ra-Seru *by the hero's hand* | The art block shows the buttons entered, the slots that still fit and the gauge left. Enter confirms, Esc removes the last button (empty: back). A refusal is written on the screen |
+| **Attack** | the four buttons: **Up** High · **Down** Low · **Left / Right** Arms and Ra-Seru *by the hero's hand* | The art block shows the buttons entered, the slots that still fit and the gauge left. Enter confirms, Esc removes the last button (empty: back). The window opens with the hero's last chain; the round after a Spirit keeps its own, so neither replaces the other. A refusal is written on the screen |
 | **Target** | left / right (or a click) | The enemy's name; the same species gets A / B ("Frog A", "Frog B"), fixed for the whole fight |
 | **Final** | **Left** Begin · **Right** Reselect | One row per hero: `Vahn | Attack | Frog A`. Reselect drops every choice and goes back to the first hero. Esc undoes only the last hero's choice |
 
@@ -414,7 +414,7 @@ the escape always works.
 | `FJRPGBattleMenu` (`Battle/JRPGBattleMenu.h`) | The state machine, **no UObject, no WebUI**: `Press(key)` / `Pick(a, b)` in, a request out (`Commit`, `Escape`, `AutoRound`, `AutoOff`) and `BuildViewJS()`. `FJRPGBattleCommandPlan` (the buffer) and `JRPGBattleTactics` (tactic → command) are in the same header |
 | `UJRPGBattleUISubsystem` (`Battle/JRPGBattleUISubsystem.h`) | World subsystem (nothing to place): shows / hides the menu from the fight's delegates, builds the round snapshot, sends the buffer to `SubmitCommand`, runs the auto timer and the escape. `bUIEnabled`, `LocalPlayerIndex` and `AutoStartDelay` are properties on it (defaults in the header) |
 | `UWebUISubsystem::OpenBattleUI` / `UpdateBattleUI` / `CloseBattleUI` | The only door to the screen; `bridge.onbattleinput` → `OnBattleUIInput`. Contract in [WEBUI_API.md](WEBUI_API.md#battle-command-menu) |
-| `Content/UI/WebUI/src/*/9?_battle*` | The section, the CSS and the JS. `95_battle_dpad.*` is the d-pad, a **separate piece** to replace with the 3D buttons later |
+| `Content/UI/WebUI/src/*/9?_battle*` | The section, the CSS and the JS of the menu and the HUD ([WEBUI_API.md](WEBUI_API.md)). The previous look is in `src/backup_battle_v1` |
 
 The on-screen debug prompt and the red refusal line of `UJRPGBattleSceneSubsystem` are hidden while the
 menu is up (`SetDebugPromptSuppressed`); both stay in the log, and `JRPG.Battle.Attack / Arts / Auto`
@@ -425,7 +425,7 @@ still missing).
 
 1. `JRPG.Battle.Start gimard 2` (or a field enemy): after the fade-in the Start screen appears with the
    three heroes at the bottom (a lone hero's card is narrow and centred). The mouse cursor stays hidden.
-2. Begin → Vahn's menu: Item and Ra-Seru (Meta) have an X and do nothing; Spirit commits at once (Final shows
+2. Begin → Vahn's menu: Item and Ra-Seru (Meta) are grey and do nothing; Spirit commits at once (Final shows
    `Vahn | Spirit`). Attack → the four
    buttons; check the **left-handed Noa** has Arms on the right. Enter more buttons than the gauge pays:
    the refusal appears and the button dims. Esc removes the last one.
@@ -436,8 +436,8 @@ still missing).
 5. Tactics: Vahn Aggressive, the others Standard / Defensive, Confirm: the round plays and the next one
    shows the banner; Cancel on it returns to manual.
 6. Escape → Confirm ends the fight and the field comes back; in a scripted fight (a boss) the button
-   has an X.
-7. Resolutions: the layout is the usual 1920 × 1080 canvas × `--scale-factor`; try 16:9 and ultrawide.
+   is grey.
+7. Resolutions: the layout is the usual 1920 × 1080 canvas × `--scale-factor` (as `zoom`); try 16:9 and ultrawide.
 8. In a browser (`Content/UI/WebUI/shell.html`), `JRPGBattle.preview('attack')` (and the other screen
    names) draws a screen with fake data.
 

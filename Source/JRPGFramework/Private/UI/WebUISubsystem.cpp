@@ -8,6 +8,9 @@
 #include "Core/CoreSubsystem.h"
 #include "Shop/ShopSubsystem.h"
 #include "Shop/ShopData.h"
+#include "Inventory/ItemData.h"
+#include "Battle/EnemyData.h"
+#include "Battle/BattleTypes.h"
 #include "World/WorldStateSubsystem.h"
 #include "Party/PartySubsystem.h"
 #include "Party/CharacterData.h"
@@ -689,6 +692,8 @@ void UWebUISubsystem::SetUIState(EJRPGUIState NewState)
 // novo = mais um `else if` aqui, sem tocar em WebUIBridge nem no JSC.
 // ============================================================
 
+static const TCHAR* ItemCategoryToJS(EItemCategory Category);   // lá embaixo, com a loja
+
 #if !UE_BUILD_SHIPPING
 namespace
 {
@@ -712,6 +717,132 @@ namespace
 	FString DevArgStr(const TArray<FString>& Args, int32 Index, const TCHAR* Fallback = TEXT(""))
 	{
 		return Args.IsValidIndex(Index) ? Args[Index] : FString(Fallback);
+	}
+
+	/** Os quatro cards do dev menu, na ordem deles, e os oito atributos com os nomes do UStatusSubsystem. */
+	const TCHAR* const DevHeroes[] = { TEXT("Vahn"), TEXT("Noa"), TEXT("Gala"), TEXT("Terra") };
+	const TCHAR* const DevStats[] = { TEXT("HP"), TEXT("MP"), TEXT("ATK"), TEXT("UDF"), TEXT("LDF"), TEXT("SPD"), TEXT("INT"), TEXT("AGL") };
+
+	FString DevQuote(const FString& In) { return JRPGWebUI::ToJSStringLiteral(In); }
+	const TCHAR* DevBool(bool bValue) { return bValue ? TEXT("true") : TEXT("false"); }
+
+	/** O que existe nas tabelas (JRPGDev.catalog). "who" é quem pode usar a peça agora: só vale para quem está no grupo. */
+	FString BuildDevCatalogJS(UGameInstance* GI)
+	{
+		const UInventorySubsystem* Inv = GI->GetSubsystem<UInventorySubsystem>();
+		const UStatusSubsystem* Status = GI->GetSubsystem<UStatusSubsystem>();
+		const UDataTable* Visuals = UCoreSubsystem::ResolveDataTable(TEXT("DT_EquipVisuals"));
+		TArray<FString> Enemies, Items, Gear, Shops;
+
+		if (const UDataTable* Table = UJRPGEncounterLibrary::GetEnemyTable())
+		{
+			Table->ForeachRow<FJRPGEnemyData>(TEXT("DevCatalog"), [&](const FName& Key, const FJRPGEnemyData& Row)
+			{
+				Enemies.Add(FString::Printf(TEXT("[%s,%s,%s]"), *DevQuote(Key.ToString()), *DevQuote(Row.DisplayName.ToString()), DevBool(Row.bIsBoss)));
+			});
+		}
+		if (const UDataTable* Table = UCoreSubsystem::ResolveDataTable(TEXT("DT_Shops")))
+		{
+			Table->ForeachRow<FShopData>(TEXT("DevCatalog"), [&](const FName& Key, const FShopData& Row)
+			{
+				Shops.Add(FString::Printf(TEXT("[%s,%s]"), *DevQuote(Key.ToString()), *DevQuote(Row.Town + TEXT(", ") + Row.ShopName.ToString())));
+			});
+		}
+		const UDataTable* ItemTable = UCoreSubsystem::ResolveDataTable(TEXT("DT_Items"));
+		if (ItemTable && Inv && Status)
+		{
+			// A parte do corpo de cada slot com malha própria (a dos acessórios é uma só por slot): o nome entra na chave da DT_EquipVisuals
+			const TCHAR* const Pieces[] = { TEXT("Weapon"), TEXT("Body"), TEXT("Head"), TEXT("Feet") };
+			for (const FName& Key : ItemTable->GetRowNames())
+			{
+				FItemData Item;
+				if (!Inv->GetItemData(Key, Item))
+				{
+					continue;
+				}
+				const FString Id = DevQuote(Key.ToString());
+				const FString Name = DevQuote(Item.Name.ToString());
+				Items.Add(FString::Printf(TEXT("[%s,%s,%s]"), *Id, *Name, *DevQuote(ItemCategoryToJS(Item.Category))));
+
+				EJRPGEquipSlot Slot;
+				if (!Status->GetSlotForItem(Key, Slot))
+				{
+					continue;
+				}
+				TArray<FString> Stats, Who, NoMesh;
+				for (const TCHAR* Stat : DevStats)
+				{
+					if (const int32 Bonus = Item.GetStatBonus(Stat))
+					{
+						Stats.Add(FString::Printf(TEXT("%s:%d"), Stat, Bonus));
+					}
+				}
+				const int32 SlotIndex = static_cast<int32>(Slot);
+				for (const TCHAR* Hero : DevHeroes)
+				{
+					if (!Status->CanEquip(Hero, Key))
+					{
+						continue;
+					}
+					Who.Add(DevQuote(Hero));
+					if (Visuals && SlotIndex < UE_ARRAY_COUNT(Pieces)
+						&& !Visuals->GetRowMap().Contains(FName(*FString::Printf(TEXT("%s_%s_%s"), Hero, Pieces[SlotIndex], *Key.ToString()))))
+					{
+						NoMesh.Add(DevQuote(Hero));
+					}
+				}
+				Gear.Add(FString::Printf(TEXT("{id:%s,name:%s,slot:%d,desc:%s,stats:{%s},who:[%s],nomesh:[%s]}"), *Id, *Name, SlotIndex,
+					*DevQuote(Item.EffectDescription.ToString()), *FString::Join(Stats, TEXT(",")), *FString::Join(Who, TEXT(",")), *FString::Join(NoMesh, TEXT(","))));
+			}
+		}
+		return FString::Printf(TEXT("JRPGDev.catalog({enemies:[%s],items:[%s],gear:[%s],shops:[%s]});"), *FString::Join(Enemies, TEXT(",")),
+			*FString::Join(Items, TEXT(",")), *FString::Join(Gear, TEXT(",")), *FString::Join(Shops, TEXT(",")));
+	}
+
+	/** Como o jogo está agora (JRPGDev.state): vai ao abrir e depois de cada comando. */
+	FString BuildDevStateJS(UGameInstance* GI)
+	{
+		const UCoreSubsystem* Core = GI->GetSubsystem<UCoreSubsystem>();
+		const UInventorySubsystem* Inv = GI->GetSubsystem<UInventorySubsystem>();
+		const UWorldStateSubsystem* World = GI->GetSubsystem<UWorldStateSubsystem>();
+		const UPartySubsystem* Party = GI->GetSubsystem<UPartySubsystem>();
+		const UStatusSubsystem* Status = GI->GetSubsystem<UStatusSubsystem>();
+		const UBattleSubsystem* Battle = GI->GetSubsystem<UBattleSubsystem>();
+		if (!Core || !Inv || !World || !Party || !Status)
+		{
+			return FString();
+		}
+
+		TArray<FString> Heroes;
+		for (const TCHAR* Hero : DevHeroes)
+		{
+			FJRPGPartyMember M;
+			if (!Party->GetMember(Hero, M))
+			{
+				continue;
+			}
+			TArray<FString> Equip, Stats;
+			for (int32 Slot = 0; Slot < static_cast<int32>(EJRPGEquipSlot::MAX); ++Slot)
+			{
+				const FName Id = Status->GetEquipped(Hero, static_cast<EJRPGEquipSlot>(Slot));
+				Equip.Add(DevQuote(Id.IsNone() ? FString() : Id.ToString()));
+			}
+			for (const TCHAR* Stat : DevStats)
+			{
+				Stats.Add(FString::Printf(TEXT("%s:[%d,%d]"), Stat, Status->GetBaseStat(Hero, Stat), Status->GetEffectiveStat(Hero, Stat)));
+			}
+			Heroes.Add(FString::Printf(TEXT("{id:%s,in:true,active:%s,avail:%s,lv:%d,hp:%d,maxhp:%d,ap:%d,rs:%d,equip:[%s],stats:{%s}}"), *DevQuote(Hero),
+				DevBool(M.bActive), DevBool(M.bAvailable), M.Level, M.HP, Party->GetMaxHP(Hero), M.AP, M.RaSeruLevel,
+				*FString::Join(Equip, TEXT(",")), *FString::Join(Stats, TEXT(","))));
+		}
+		TArray<FString> Bag;
+		for (const FInventorySlot& Slot : Inv->GetInventorySlots())
+		{
+			Bag.Add(FString::Printf(TEXT("%s:%d"), *DevQuote(Slot.ItemID.ToString()), Slot.Quantity));
+		}
+		return FString::Printf(TEXT("JRPGDev.state({gold:%d,diff:%d,field:%s,maxlv:%d,slots:%d,fullap:%s,heroes:[%s],inv:{%s}});"), Core->GetGold(),
+			static_cast<int32>(Core->GetDifficulty()), DevBool(World->IsInField()), Core->GetMaxLevel(), Party->MaxActiveMembers,
+			DevBool(Battle && Battle->IsDebugFullAP()), *FString::Join(Heroes, TEXT(",")), *FString::Join(Bag, TEXT(",")));
 	}
 }
 #endif // !UE_BUILD_SHIPPING
@@ -737,6 +868,7 @@ void UWebUISubsystem::OpenDevMenu()
 	ApplyUIFocus();
 	SetStateInternal(EJRPGUIState::DevMenuOpen);
 	DispatchJS(TEXT("JRPGDev.open();"));
+	DispatchJS(BuildDevCatalogJS(GetGameInstance()));
 
 	// Primeiro retrato do estado assim que abre — e o teste de fumaca das
 	// DataTables: se alguma nao foi importada, aparece aqui.
@@ -830,16 +962,16 @@ void UWebUISubsystem::RunDevCommand(const FString& Command)
 		const FName Id(*DevArgStr(Args, 0));
 		const int32 Qty = DevArgInt(Args, 1, 1);
 		const bool bOk = Inv->AddItem(Id, Qty);
-		Out = FString::Printf(TEXT("AddItem(%s, %d) = %s — voce tem %d"),
-			*Id.ToString(), Qty, bOk ? TEXT("ok") : TEXT("FALHOU"), Inv->GetItemQuantity(Id));
+		Out = FString::Printf(TEXT("%s: %s, você tem %d"),
+			*Id.ToString(), bOk ? TEXT("adicionado") : TEXT("não deu para adicionar"), Inv->GetItemQuantity(Id));
 	}
 	else if (Verb == TEXT("item.remove") && Inv)
 	{
 		const FName Id(*DevArgStr(Args, 0));
 		const int32 Qty = DevArgInt(Args, 1, 1);
 		const bool bOk = Inv->RemoveItem(Id, Qty);
-		Out = FString::Printf(TEXT("RemoveItem(%s, %d) = %s — voce tem %d"),
-			*Id.ToString(), Qty, bOk ? TEXT("ok") : TEXT("FALHOU"), Inv->GetItemQuantity(Id));
+		Out = FString::Printf(TEXT("%s: %s, você tem %d"),
+			*Id.ToString(), bOk ? TEXT("removido") : TEXT("não deu para remover"), Inv->GetItemQuantity(Id));
 	}
 	// --------------------------------------------------------- progressao
 	else if (Verb == TEXT("diff.set") && Core)
@@ -927,24 +1059,21 @@ void UWebUISubsystem::RunDevCommand(const FString& Command)
 	else if (Verb == TEXT("party.recruit") && Party)
 	{
 		const FName Who(*DevArgStr(Args, 0, TEXT("Vahn")));
-		Out = FString::Printf(TEXT("RecruitCharacter(%s) = %s"), *Who.ToString(),
-			Party->RecruitCharacter(Who) ? TEXT("ok") : TEXT("FALHOU"));
+		Out = Who.ToString() + (Party->RecruitCharacter(Who) ? TEXT(" entrou no grupo") : TEXT(" não pôde entrar no grupo"));
 	}
 	else if (Verb == TEXT("party.active") && Party)
 	{
 		const FName Who(*DevArgStr(Args, 0));
 		const bool bVal = DevArgInt(Args, 1, 1) != 0;
 		const bool bOk = Party->SetActive(Who, bVal);
-		Out = FString::Printf(TEXT("SetActive(%s, %s) = %s — formação com %d"),
-			*Who.ToString(), bVal ? TEXT("true") : TEXT("false"),
-			bOk ? TEXT("ok") : TEXT("RECUSADO"), Party->GetActiveParty().Num());
+		Out = !bOk ? FString(bVal ? TEXT("Recusado: as vagas da luta estão cheias") : TEXT("Recusado: a luta precisa de pelo menos um"))
+			: Who.ToString() + (bVal ? TEXT(" vai para a luta") : TEXT(" ficou no banco"));
 	}
 	else if (Verb == TEXT("party.available") && Party)
 	{
 		const FName Who(*DevArgStr(Args, 0));
 		Party->SetAvailable(Who, DevArgInt(Args, 1, 1) != 0);
-		Out = FString::Printf(TEXT("%s disponível: %s"), *Who.ToString(),
-			Party->IsAvailable(Who) ? TEXT("sim") : TEXT("não"));
+		Out = Who.ToString() + (Party->IsAvailable(Who) ? TEXT(" está na história") : TEXT(" saiu da história"));
 	}
 	else if (Verb == TEXT("party.max") && Party)
 	{
@@ -1036,12 +1165,58 @@ void UWebUISubsystem::RunDevCommand(const FString& Command)
 				: FString::Printf(TEXT("%s: sem o Ra-Seru"), *Who.ToString());
 		}
 	}
+	// equip.set <herói> <item> [slot]: equipa mesmo sem ter o item (ele nasce na hora). Slot 0..6 = EJRPGEquipSlot; sem ele, o do item
+	else if (Verb == TEXT("equip.set"))
+	{
+		UStatusSubsystem* Status = GI ? GI->GetSubsystem<UStatusSubsystem>() : nullptr;
+		const FName Who(*DevArgStr(Args, 0));
+		const FName Id(*DevArgStr(Args, 1));
+		EJRPGEquipSlot Slot = EJRPGEquipSlot::MAX;
+		if (!Status || !Inv || !Status->GetSlotForItem(Id, Slot) || !Status->CanEquip(Who, Id))
+		{
+			Out = FString::Printf(TEXT("%s não pode equipar %s"), *Who.ToString(), *Id.ToString());
+		}
+		else
+		{
+			Slot = static_cast<EJRPGEquipSlot>(FMath::Clamp(DevArgInt(Args, 2, static_cast<int32>(Slot)), 0, static_cast<int32>(EJRPGEquipSlot::MAX) - 1));
+			FItemData Item;
+			Inv->GetItemData(Id, Item);
+			if (Status->GetEquipped(Who, Slot) == Id)
+			{
+				Out = FString::Printf(TEXT("%s já está com %s"), *Who.ToString(), *Item.Name.ToString());
+			}
+			else
+			{
+				const bool bBorn = !Inv->HasItem(Id, 1) && Inv->AddItem(Id, 1);
+				const bool bOk = Status->EquipItemInSlot(Who, Id, Slot);
+				if (!bOk && bBorn)
+				{
+					Inv->RemoveItem(Id, 1);
+				}
+				Out = Who.ToString() + (bOk ? TEXT(" equipou ") : TEXT(" não pode pôr nesse lugar: ")) + Item.Name.ToString();
+			}
+		}
+	}
+	// equip.off <herói> <slot> / equip.clear <herói>: o que sai volta para o inventário
+	else if (Verb == TEXT("equip.off") || Verb == TEXT("equip.clear"))
+	{
+		UStatusSubsystem* Status = GI ? GI->GetSubsystem<UStatusSubsystem>() : nullptr;
+		const FName Who(*DevArgStr(Args, 0));
+		const int32 Only = Verb == TEXT("equip.off") ? DevArgInt(Args, 1, 0) : INDEX_NONE;
+		int32 Removed = 0;
+		for (int32 Slot = 0; Status && Slot < static_cast<int32>(EJRPGEquipSlot::MAX); ++Slot)
+		{
+			if (Only == INDEX_NONE || Only == Slot)
+			{
+				Removed += Status->UnequipItem(Who, static_cast<EJRPGEquipSlot>(Slot)) ? 1 : 0;
+			}
+		}
+		Out = FString::Printf(TEXT("%s tirou %d peça(s)"), *Who.ToString(), Removed);
+	}
 	else if (Verb == TEXT("party.unrecruit") && Party)
 	{
 		const FName Who(*DevArgStr(Args, 0));
-		Out = FString::Printf(TEXT("RemoveFromRoster(%s) = %s — o registro foi APAGADO ")
-			TEXT("(para só sair da história use party.available)"),
-			*Who.ToString(), Party->RemoveFromRoster(Who) ? TEXT("ok") : TEXT("não estava no roster"));
+		Out = Who.ToString() + (Party->RemoveFromRoster(Who) ? TEXT(" foi apagado do grupo") : TEXT(" não estava no grupo"));
 	}
 	else if (Verb == TEXT("party.damage") && Party)
 	{
@@ -1235,6 +1410,7 @@ void UWebUISubsystem::RunDevCommand(const FString& Command)
 					Enemy.Level = Level;
 				}
 			}
+			Setup.bScriptedFight = UJRPGEncounterLibrary::ResolveScriptedFight(Setup.Enemies);
 			UWorld* GameWorld = GI->GetWorld();
 			const APlayerController* PC = GameWorld ? GameWorld->GetFirstPlayerController() : nullptr;
 			if (const APawn* PlayerPawn = PC ? PC->GetPawn() : nullptr)
@@ -1314,6 +1490,15 @@ void UWebUISubsystem::RunDevCommand(const FString& Command)
 
 	DispatchJS(FString::Printf(TEXT("JRPGDev.result(%s);"),
 		*JRPGWebUI::ToJSStringLiteral(Out)));
+	if (GI && CurrentState == EJRPGUIState::DevMenuOpen)
+	{
+		// Quem pode usar cada peça depende de quem está no grupo
+		if (Verb == TEXT("party.recruit") || Verb == TEXT("party.unrecruit"))
+		{
+			DispatchJS(BuildDevCatalogJS(GI));
+		}
+		DispatchJS(BuildDevStateJS(GI));
+	}
 #endif
 }
 

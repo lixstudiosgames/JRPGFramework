@@ -104,6 +104,7 @@ namespace
 			Enemy.EnemyKey = Key;
 			Enemy.Level = Level;
 		}
+		Setup.bScriptedFight = UJRPGEncounterLibrary::ResolveScriptedFight(Setup.Enemies);
 		const APlayerController* PC = World->GetFirstPlayerController();
 		if (const APawn* Pawn = PC ? PC->GetPawn() : nullptr)
 		{
@@ -823,6 +824,14 @@ void UJRPGBattleSceneSubsystem::HandleBattleEvent(const FJRPGBattleEvent& Event)
 		{
 			Actor->EndAction(Event.Frame);
 		}
+		// O escudo de quem defendeu não passa do fim do ataque (a ação cortada antes do último golpe)
+		for (AJRPGBattlePawn* Pawn : Current->GetBattlePawns())
+		{
+			if (IsValid(Pawn))
+			{
+				Pawn->BreakBlockShield();
+			}
+		}
 		break;
 	case EJRPGBattleEventType::Damage:
 		// O resultado do golpe vai a quem bateu: o som de impacto que esperava por ele toca (ou não, no Miss)
@@ -835,6 +844,8 @@ void UJRPGBattleSceneSubsystem::HandleBattleEvent(const FJRPGBattleEvent& Event)
 			Target->ShowEvent(Event, (Event.Flags & FJRPGBattleEventFlag::ArtHit) ? FString::Printf(TEXT("%d!"), Event.Value) : FString::FromInt(Event.Value), true);
 			// O defensor vira para quem bateu e recua um pouco (a reação do golpe: o knockback, limitado pela arena)
 			Target->ReactToHit(PawnOf(Event.SlotIndex), Event.Frame, (Event.Flags & FJRPGBattleEventFlag::Knockdown) != 0, false);
+			// O golpe passou: o escudo que estava de pé estoura
+			Target->BreakBlockShield();
 		}
 		break;
 	case EJRPGBattleEventType::Miss:
@@ -863,6 +874,12 @@ void UJRPGBattleSceneSubsystem::HandleBattleEvent(const FJRPGBattleEvent& Event)
 		{
 			Target->ShowEvent(Event, TEXT("Block"), true);
 			Target->ReactToHit(PawnOf(Event.SlotIndex), Event.Frame, false, true);
+			const FJRPGActionTimeline* Timeline = Battle->FindTimeline(Event.ActionIndex);
+			// O golpe antes de um SpecialStarter também é o último do escudo: ele quebra cedo, para dar tempo de ver antes da concentração
+			const int32 ToStarter = Timeline ? Timeline->FramesToSpecialStarter(Event.HitIndex) : INDEX_NONE;
+			const bool bLastHit = Timeline && (ToStarter != INDEX_NONE || Event.HitIndex >= Timeline->Hits.Num() - 1);
+			Target->NoteBlock(bLastHit, ToStarter != INDEX_NONE
+				? 0.3f * static_cast<float>(ToStarter) / static_cast<float>(UBattleFormulas::StepsPerSecond) : UE_MAX_FLT);
 		}
 		break;
 	case EJRPGBattleEventType::Death:
@@ -1026,6 +1043,20 @@ void UJRPGBattleSceneSubsystem::HandleLogicFrame(int32 Frame)
 		if (GetWorld()->GetRealTimeSeconds() < ShoutUntilRealTime)
 		{
 			SetShoutDilation(FMath::Clamp(Current->ArtsShoutTimeDilation, 0.1f, 1.0f));
+		}
+	}
+	// Na concentração de um SpecialStarter a câmera fecha em quem ataca: nenhum escudo (nem os cacos) fica na frente
+	FJRPGActionStep ActingStep;
+	float ActingSeconds = 0.0f;
+	float ActingLength = 0.0f;
+	if (Acting && Acting->GetPlayingStep(ActingStep, ActingSeconds, ActingLength) && ActingStep.Kind == EJRPGActionStepKind::SpecialStarter)
+	{
+		for (AJRPGBattlePawn* Pawn : Current->GetBattlePawns())
+		{
+			if (IsValid(Pawn) && Pawn != Acting)
+			{
+				Pawn->DropBlockShield();
+			}
 		}
 	}
 	UpdateCameraGhost(Battle, Acting);
@@ -1292,9 +1323,9 @@ bool UJRPGBattleSceneSubsystem::StartVictoryResults(AJRPGBattleArena& Current)
 				Name = Row->DisplayName.ToString();
 			}
 		}
-		Cards += FString::Printf(TEXT("%s{name:%s,lvBefore:%d,lvAfter:%d,expBefore:%d,gained:%d,thresholds:%s,hp:%d,maxHpBefore:%d,maxHpAfter:%d,mp:%d,maxMpBefore:%d,maxMpAfter:%d}"),
+		Cards += FString::Printf(TEXT("%s{name:%s,lvBefore:%d,lvAfter:%d,expBefore:%d,expFrom:%d,gained:%d,thresholds:%s,hp:%d,maxHpBefore:%d,maxHpAfter:%d,mp:%d,maxMpBefore:%d,maxMpAfter:%d}"),
 			Cards.IsEmpty() ? TEXT("") : TEXT(","), *JRPGWebUI::ToJSStringLiteral(Name), Hero->LevelBefore, Hero->LevelAfter, Hero->EXPBefore,
-			Hero->EXPGained, *IntArray(Hero->LevelThresholds), Hero->HP, Hero->MaxHPBefore, Hero->MaxHPAfter, Hero->MP, Hero->MaxMPBefore,
+			Hero->EXPLevelStart, Hero->EXPGained, *IntArray(Hero->LevelThresholds), Hero->HP, Hero->MaxHPBefore, Hero->MaxHPAfter, Hero->MP, Hero->MaxMPBefore,
 			Hero->MaxMPAfter);
 	}
 	if (Cards.IsEmpty())
@@ -1310,8 +1341,8 @@ bool UJRPGBattleSceneSubsystem::StartVictoryResults(AJRPGBattleArena& Current)
 	{
 		return JRPGWebUI::ToJSStringLiteral(Sound.IsNull() ? FString() : Sound.ToSoftObjectPath().ToString());
 	};
-	WebUI->CallBattleHUD(FString::Printf(TEXT("results({split:%s,gold:%d,sounds:{tick:%s,levelUp:%s},cards:[%s]})"),
-		bSplit ? TEXT("true") : TEXT("false"), Results.Gold, *SoundPath(Current.VictoryResultsTickSound),
+	WebUI->CallBattleHUD(FString::Printf(TEXT("results({split:%s,gold:%d,exp:%d,sounds:{tick:%s,levelUp:%s},cards:[%s]})"),
+		bSplit ? TEXT("true") : TEXT("false"), Results.Gold, Results.EXP, *SoundPath(Current.VictoryResultsTickSound),
 		*SoundPath(Current.VictoryResultsLevelUpSound), *Cards));
 	bVictoryResultsUp = true;
 	// A segurança: sem resposta da tela (o shell não carregou), a luta sai do mesmo jeito
@@ -1483,7 +1514,7 @@ void UJRPGBattleSceneSubsystem::UpdateCameraGhost(const UBattleSubsystem* Battle
 		bForceTarget = Acting->GetPlayingStep(PlayingStep, PlayingSeconds, PlayingLength)
 			&& PlayingStep.Kind == EJRPGActionStepKind::SpecialStarter;
 	}
-	// O trace da vista (nosso): da câmera a pontos de quem a tomada tem de mostrar; um corpo com physics asset que cruza uma dessas
+	// O trace da vista (nosso): da câmera a pontos de quem a tomada tem de mostrar; um corpo que cruza uma dessas
 	// linhas vira fantasma, o que quer que o centro dele diga (a asa de um monstro grande tapa o herói longe do centro)
 	TArray<FVector> ViewPoints;
 	TArray<const AJRPGBattlePawn*, TInlineAllocator<4>> Subjects;
@@ -1544,7 +1575,7 @@ void UJRPGBattleSceneSubsystem::UpdateCameraGhost(const UBattleSubsystem* Battle
 				const FVector Closest = Eye + Line * FMath::Clamp(T, 0.0f, 1.0f);
 				bGhost = FVector::Dist(Origin, Eye) < BodyRadius || (T > 0.0f && T < 0.98f && FVector::Dist(Origin, Closest) < BodyRadius);
 			}
-			if (!bGhost && Pawn->HasViewBodies() && !Subjects.Contains(Pawn))
+			if (!bGhost && !Subjects.Contains(Pawn))
 			{
 				for (const FVector& ViewPoint : ViewPoints)
 				{
@@ -1801,9 +1832,9 @@ void UJRPGBattleSceneSubsystem::EnterBattleScene()
 	{
 		FinishIntro();
 	}
-	else
+	else if (!bWaitReveal)
 	{
-		SetIntroStage(IntroStage);   // o aviso da varredura, depois do OnSceneAssembled
+		SetIntroStage(IntroStage);   // o aviso da varredura, depois do OnSceneAssembled (pela transição, sai no RestartIntroClock)
 	}
 }
 
@@ -1852,6 +1883,7 @@ void UJRPGBattleSceneSubsystem::RestartIntroClock()
 		return;
 	}
 	IntroStartTime = World->GetTimeSeconds();
+	SetIntroStage(EJRPGBattleIntroStage::Sweep);
 	const float Seconds = static_cast<float>(FMath::Max(Current->IntroDriftFrames + Current->IntroCloseInFrames, 0)) / 60.0f;
 	if (Seconds > 0.0f)
 	{

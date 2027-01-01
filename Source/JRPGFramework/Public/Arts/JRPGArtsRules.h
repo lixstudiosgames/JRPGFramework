@@ -325,6 +325,12 @@ public:
 	/** As Arts de uma Super / Miracle: o que o Command dela tokeniza (NÃO a Sequence, que tira a última pelo finalizador). */
 	static TArray<FName> GetSpecialOwnArts(const UDataTable* Arts, FName SpecialKey);
 
+	/**
+	 * As Arts do herói que saem se forem digitadas, conhecidas ou por aprender (sem olhar o AP): o que a barra da luta nomeia.
+	 * A Super só entra com todas as Arts dela conhecidas; faltando uma, saem as Arts soltas.
+	 */
+	static TArray<FName> GetTypeableArts(const UDataTable* Arts, const FJRPGArtsContext& Context);
+
 	/** Para cada Hyper / Super / Miracle do herói: sai se for digitada depois de TypedSoFar? */
 	static TArray<FJRPGArtAvailability> GetSpecialsAvailability(const UDataTable* Arts, const FJRPGArtsContext& Context,
 		const TArray<EJRPGArtButton>& TypedSoFar);

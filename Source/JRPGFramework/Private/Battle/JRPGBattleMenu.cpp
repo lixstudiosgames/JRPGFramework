@@ -504,7 +504,8 @@ FJRPGBattleCommand JRPGBattleTactics::ChooseCommand(EJRPGBattleTactic Tactic, co
 void FJRPGBattleMenu::ResetFight()
 {
 	Tactics.Reset();
-	LastButtons.Reset();
+	LastButtons[0].Reset();
+	LastButtons[1].Reset();
 	bAuto = false;
 	bAutoPending = false;
 	Ctx = FJRPGBattleMenuContext();
@@ -806,7 +807,12 @@ void FJRPGBattleMenu::PrefillButtons(const FJRPGBattleMenuHero& Hero)
 	Buttons.Reset();
 	PrefillCount = 0;
 	GaugeLeft = Hero.Gauge;
-	const TArray<EJRPGArtButton>* Last = LastButtons.Find(Hero.Key);
+	// A do mesmo tipo de rodada (com ou sem o gauge do Spirit); a primeira de um tipo abre com a do outro
+	const TArray<EJRPGArtButton>* Last = LastButtons[Hero.bSpiritGauge ? 1 : 0].Find(Hero.Key);
+	if (!Last)
+	{
+		Last = LastButtons[Hero.bSpiritGauge ? 0 : 1].Find(Hero.Key);
+	}
 	if (!Last)
 	{
 		return;
@@ -969,7 +975,7 @@ FJRPGBattleMenuResult FJRPGBattleMenu::ConfirmTarget()
 		return Refused();
 	}
 	// A cadeia que valeu fica guardada: a próxima janela de entrada dele já abre com ela
-	LastButtons.Add(Hero->Key, Buttons);
+	LastButtons[Hero->bSpiritGauge ? 1 : 0].Add(Hero->Key, Buttons);
 	Buttons.Reset();
 	PrefillCount = 0;
 	GaugeLeft = 0;
@@ -1176,8 +1182,8 @@ FString FJRPGBattleMenu::BuildViewJS(const FString& Sfx) const
 			{
 				Dirs += FString::Printf(TEXT("%s%s"), k > 0 ? TEXT(",") : TEXT(""), *Lit(DirFor(Art.Buttons[k])));
 			}
-			Out += FString::Printf(TEXT("%s{name:%s,kind:%s,ap:%d,cost:%s,dirs:[%s]}"), i > 0 ? TEXT(",") : TEXT(""), *Lit(Art.Name),
-				*Lit(KindName(Art.Kind)), Art.AP, Bool(Art.bCost), *Dirs);
+			Out += FString::Printf(TEXT("%s{name:%s,kind:%s,ap:%d,cost:%s,known:%s,dirs:[%s]}"), i > 0 ? TEXT(",") : TEXT(""), *Lit(Art.Name),
+				*Lit(KindName(Art.Kind)), Art.AP, Bool(Art.bCost), Bool(Art.bKnown), *Dirs);
 		}
 		Out += TEXT("],");
 	}

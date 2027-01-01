@@ -495,6 +495,49 @@ bool FJRPGArtsLearnTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("Part"), UArtsSubsystem::AddLearnedArt(Vahn, TEXT("vahn_tri_somersault_finisher")));
 	TestEqual(TEXT("uma Art na lista"), Vahn.LearnedArts.Num(), 1);
 
+	// A Miracle entra na lista no primeiro uso, e só nele (FUN_801EFBFC deixa passar o id 0)
+	const UDataTable* Arts = RealArts(*this);
+	const FName Ark(TEXT("noa_noas_ark"));
+	const FJRPGArtData* ArkRow = Arts->FindRow<FJRPGArtData>(Ark, TEXT("Test"));
+	if (TestNotNull(TEXT("Noa's Ark"), ArkRow))
+	{
+		const FJRPGArtChain First = Build(Arts, MakeCtx(TEXT("Noa"), {}, 100), ArkRow->Command);
+		TestTrue(TEXT("a Miracle sai sem estar na lista"), Fired(First, Ark));
+		TestTrue(TEXT("e é aprendida"), First.NewlyLearned.Contains(Ark));
+		const FJRPGArtChain Again = Build(Arts, MakeCtx(TEXT("Noa"), { Ark }, 100), ArkRow->Command);
+		TestTrue(TEXT("sai de novo"), Fired(Again, Ark));
+		TestFalse(TEXT("já sabida: nada novo"), Again.NewlyLearned.Contains(Ark));
+
+		// O que a barra da luta nomeia (GetTypeableArts) é o que a cadeia toca
+		FJRPGArtsContext NoSeru = MakeCtx(TEXT("Noa"), {}, 100);
+		NoSeru.bHasRaSeru = false;
+		TestTrue(TEXT("a barra nomeia a Miracle por aprender"), UJRPGArtsRules::GetTypeableArts(Arts, MakeCtx(TEXT("Noa"), {}, 100)).Contains(Ark));
+		TestFalse(TEXT("sem o Ra-Seru, não"), UJRPGArtsRules::GetTypeableArts(Arts, NoSeru).Contains(Ark));
+		int32 Supers = 0;
+		for (const FName Hero : { FName(TEXT("Vahn")), FName(TEXT("Noa")), FName(TEXT("Gala")) })
+		{
+			for (const FName& Key : UJRPGArtSequenceLibrary::HeroArts(Hero, false))
+			{
+				const FJRPGArtData* Super = Arts->FindRow<FJRPGArtData>(Key, TEXT("Test"));
+				if (!Super || Super->Kind != EJRPGArtKind::Super)
+				{
+					continue;
+				}
+				++Supers;
+				TArray<FName> Own = UJRPGArtsRules::GetSpecialOwnArts(Arts, Key);
+				const FJRPGArtsContext All = MakeCtx(Hero, Own, 100);
+				const FName Missing = Own[0];
+				Own.Remove(Missing);
+				const FJRPGArtsContext Lacking = MakeCtx(Hero, Own, 100);
+				TestTrue(FString::Printf(TEXT("%s: nomeada com as Arts dela sabidas"), *Key.ToString()), UJRPGArtsRules::GetTypeableArts(Arts, All).Contains(Key));
+				TestTrue(TEXT("e sai"), Fired(Build(Arts, All, Super->Command), Key));
+				TestFalse(FString::Printf(TEXT("%s: sem o nome faltando uma"), *Key.ToString()), UJRPGArtsRules::GetTypeableArts(Arts, Lacking).Contains(Key));
+				TestFalse(TEXT("e não sai"), Fired(Build(Arts, Lacking, Super->Command), Key));
+			}
+		}
+		TestTrue(TEXT("há Supers para conferir"), Supers > 0);
+	}
+
 	// A lista sobrevive ao save: grava e lê o UJRPGSaveGame em memória
 	UJRPGSaveGame* Save = NewObject<UJRPGSaveGame>();
 	Save->Party.Add(Vahn);

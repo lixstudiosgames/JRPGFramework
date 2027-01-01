@@ -16,6 +16,7 @@
 #include "Battle/HeroBattleData.h"
 #include "Battle/JRPGBattleResolver.h"
 #include "Battle/JRPGBattleRules.h"
+#include "Battle/JRPGEncounterTypes.h"
 #include "Core/CoreSubsystem.h"
 #include "Inventory/ItemData.h"
 #include "Engine/DataTable.h"
@@ -2567,6 +2568,36 @@ bool FJRPGBattleFormationAdvantageTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FJRPGScriptedFightTest, "JRPG.Encounter.ScriptedFight", JRPG_BATTLE_TEST_FLAGS)
+bool FJRPGScriptedFightTest::RunTest(const FString& Parameters)
+{
+	if (!UCoreSubsystem::ResolveDataTable(TEXT("DT_Bosses")) || !UCoreSubsystem::ResolveDataTable(TEXT("DT_Enemies")))
+	{
+		AddInfo(TEXT("sem o DT_Bosses / DT_Enemies: nada a testar"));
+		return true;
+	}
+	auto Scripted = [](const TArray<FName>& Keys)
+	{
+		TArray<FJRPGEncounterCombatant> Enemies;
+		for (const FName Key : Keys)
+		{
+			Enemies.AddDefaulted_GetRef().EnemyKey = Key;
+		}
+		return UJRPGEncounterLibrary::ResolveScriptedFight(Enemies);
+	};
+	// O byte de cabeçalho das formações do disco
+	TestTrue(TEXT("Xain"), Scripted({ TEXT("xain") }));
+	TestTrue(TEXT("Koru (não é bIsBoss)"), Scripted({ TEXT("koru") }));
+	TestTrue(TEXT("a dupla de Viguro"), Scripted({ TEXT("viguro"), TEXT("viguro") }));
+	TestTrue(TEXT("Golem"), Scripted({ TEXT("golem") }));
+	TestTrue(TEXT("a dupla de Kemaro"), Scripted({ TEXT("kemaro"), TEXT("kemaro") }));
+	TestFalse(TEXT("Lapis"), Scripted({ TEXT("lapis") }));
+	TestFalse(TEXT("a Queen Bee"), Scripted({ TEXT("queen_bee") }));
+	TestFalse(TEXT("um Kemaro do sorteio"), Scripted({ TEXT("kemaro") }));
+	TestFalse(TEXT("o Dark Ogre do mapa, que tem linha do Muscle Dome"), Scripted({ TEXT("dark_ogre") }));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FJRPGRandomEncounterCounterTest, "JRPG.Encounter.RandomCounter", JRPG_BATTLE_TEST_FLAGS)
 bool FJRPGRandomEncounterCounterTest::RunTest(const FString& Parameters)
 {
@@ -2608,6 +2639,36 @@ bool FJRPGRandomEncounterCounterTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+// O rosto e a mão trocada do quadro do clip (DT_HeroClipTracks), com números do SwingL e da Victory1 da Noa
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FJRPGHeroClipTracksTest, "JRPG.Battle.HeroClipTracks", JRPG_BATTLE_TEST_FLAGS)
+bool FJRPGHeroClipTracksTest::RunTest(const FString& Parameters)
+{
+	const auto Key = [](int32 X, int32 Y, int32 Start, int32 End)
+	{
+		FJRPGFaceKey Out;
+		Out.ShiftX = X;
+		Out.ShiftY = Y;
+		Out.Start = Start;
+		Out.End = End;
+		return Out;
+	};
+	const TArray<FJRPGFaceKey> Eyes = { Key(184, 120, 3, 37), Key(120, 152, 38, 254) };
+	TestEqual(TEXT("antes do trecho: neutro"), FJRPGHeroClipTrackData::FaceShiftAt(Eyes, 2), FIntPoint::ZeroValue);
+	TestEqual(TEXT("o primeiro quadro conta"), FJRPGHeroClipTrackData::FaceShiftAt(Eyes, 3), FIntPoint(184, 120));
+	TestEqual(TEXT("o último quadro conta"), FJRPGHeroClipTrackData::FaceShiftAt(Eyes, 37), FIntPoint(184, 120));
+	TestEqual(TEXT("o trecho seguinte"), FJRPGHeroClipTrackData::FaceShiftAt(Eyes, 38), FIntPoint(120, 152));
+	TestEqual(TEXT("dois valendo: fica o último"), FJRPGHeroClipTrackData::FaceShiftAt({ Key(1, 1, 0, 9), Key(2, 2, 5, 9) }, 5), FIntPoint(2, 2));
+	TestEqual(TEXT("sem linha: neutro"), FJRPGHeroClipTrackData::FaceShiftAt({}, 0), FIntPoint::ZeroValue);
+
+	const TArray<FIntPoint> Hand = { FIntPoint(8, 13) };
+	TestFalse(TEXT("quadro 7: a mão de sempre"), FJRPGHeroClipTrackData::IsHandSwapped(Hand, 7));
+	TestTrue(TEXT("quadro 8: a outra"), FJRPGHeroClipTrackData::IsHandSwapped(Hand, 8));
+	TestTrue(TEXT("quadro 13: a outra"), FJRPGHeroClipTrackData::IsHandSwapped(Hand, 13));
+	TestFalse(TEXT("quadro 14: volta"), FJRPGHeroClipTrackData::IsHandSwapped(Hand, 14));
+	TestFalse(TEXT("clip sem janela"), FJRPGHeroClipTrackData::IsHandSwapped({}, 0));
+	return true;
+}
+
 // Cada atributo lê a coluna dele na DT_Items (o equipamento e as Waters somam por aqui)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FJRPGItemStatBonusTest, "JRPG.Items.StatBonus", JRPG_BATTLE_TEST_FLAGS)
 bool FJRPGItemStatBonusTest::RunTest(const FString& Parameters)
@@ -2628,6 +2689,35 @@ bool FJRPGItemStatBonusTest::RunTest(const FString& Parameters)
 		TestEqual(Stat, Item.GetStatBonus(FName(Stat)), ++Expected);
 	}
 	TestEqual(TEXT("atributo que não existe"), Item.GetStatBonus(TEXT("XYZ")), 0);
+	return true;
+}
+
+/** O golpe antes do SpecialStarter é o que quebra o escudo de quem defende. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FJRPGFramesToSpecialStarterTest, "JRPG.Battle.FramesToSpecialStarter", JRPG_BATTLE_TEST_FLAGS)
+bool FJRPGFramesToSpecialStarterTest::RunTest(const FString& Parameters)
+{
+	// Golpe, golpe, concentração, Art de dois golpes
+	FJRPGActionTimeline Timeline;
+	const EJRPGActionStepKind Kinds[] = { EJRPGActionStepKind::Swing, EJRPGActionStepKind::Swing, EJRPGActionStepKind::SpecialStarter, EJRPGActionStepKind::Art };
+	for (int32 Index = 0; Index < UE_ARRAY_COUNT(Kinds); ++Index)
+	{
+		FJRPGActionStep& Step = Timeline.Steps.AddDefaulted_GetRef();
+		Step.Kind = Kinds[Index];
+		Step.StartFrame = Index * 40;
+	}
+	const int32 HitSteps[] = { 0, 1, 3, 3 };
+	const int32 HitFrames[] = { 20, 60, 130, 150 };
+	for (int32 Index = 0; Index < UE_ARRAY_COUNT(HitSteps); ++Index)
+	{
+		FJRPGActionHit& Hit = Timeline.Hits.AddDefaulted_GetRef();
+		Hit.StepIndex = HitSteps[Index];
+		Hit.Frame = HitFrames[Index];
+	}
+	TestEqual(TEXT("outro golpe vem antes da concentração"), Timeline.FramesToSpecialStarter(0), static_cast<int32>(INDEX_NONE));
+	TestEqual(TEXT("o último antes da concentração"), Timeline.FramesToSpecialStarter(1), 20);
+	TestEqual(TEXT("golpe da Art"), Timeline.FramesToSpecialStarter(2), static_cast<int32>(INDEX_NONE));
+	TestEqual(TEXT("o último da ação"), Timeline.FramesToSpecialStarter(3), static_cast<int32>(INDEX_NONE));
+	TestEqual(TEXT("golpe que não existe"), Timeline.FramesToSpecialStarter(9), static_cast<int32>(INDEX_NONE));
 	return true;
 }
 

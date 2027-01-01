@@ -1,29 +1,49 @@
 // 90_devmenu.js — DEV MENU
 //
-// Tela de teste. Todo botão monta uma linha de comando e manda pelo MESMO
-// caminho da ponte (bridge.ondevcommand); o C++ responde chamando
-// JRPGDev.result(texto). Botão novo = só mais um data-cmd no HTML.
+// Tela de teste. Todo botão monta uma linha de comando e manda pelo MESMO caminho da ponte (bridge.ondevcommand). O C++
+// responde com três chamadas:
 //
-// A ponte é resolvida SEMPRE lazy via getBridge() — capturar numa const fica
-// stale entre sessões PIE.
+//     JRPGDev.catalog({ enemies, items, gear, shops })   uma vez, ao abrir: o que existe nas tabelas
+//     JRPGDev.state({ gold, diff, ..., heroes, inv })    ao abrir e depois de cada comando: como o jogo está
+//     JRPGDev.result(texto)                              a resposta escrita do comando
+//
+// Botão novo = só mais um data-cmd / data-tpl no HTML (a lista dos atributos está no 90_devmenu.html).
+// A ponte é resolvida SEMPRE lazy via getBridge() — capturar numa const fica stale entre sessões PIE.
 
 window.JRPGDev = (function () {
 
+    const $ = id => document.getElementById('dev-' + id);
     const section = () => document.getElementById('screen-dev');
-    const out = () => document.getElementById('dev-out');
+    const all = sel => section().querySelectorAll(sel);
+    const esc = s => String(s === undefined || s === null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-    let tabIndex = 0;
+    const HEROES = ['Vahn', 'Noa', 'Gala', 'Terra'];
+    // As categorias como o C++ as manda (ItemCategoryToJS)
+    const CATS = { consumable: 'Consumível', permanent: 'Atributo permanente', artbook: 'Livro de Art', key: 'Item-chave', lure: 'Isca', weapon: 'Arma', armor: 'Armadura', accessory: 'Acessório' };
+    const STATS = ['HP', 'MP', 'ATK', 'UDF', 'LDF', 'SPD', 'INT', 'AGL'];
+    // Na ordem do EJRPGEquipSlot; os três de acessório aceitam qualquer acessório. O Ra-Seru não é slot, é um level
+    const SLOTS = ['Arma', 'Corpo', 'Cabeça', 'Pés', 'Acessório 1', 'Acessório 2', 'Acessório 3', 'Ra-Seru'];
+    const RASERU = 7, MAX_ENEMIES = 5;
+    const IMG = 'images/battle/v2/', SHARDS = { Vahn: 'ember', Noa: 'gale', Gala: 'storm' };   // a Terra não tem o rosto recortado
+
+    let cat = { enemies: [], items: [], gear: [], shops: [] };
+    let st = { heroes: [], inv: {} };
+    let page = 'hero', hero = 'Vahn', slot = 0;
+    let lineup = ['gimard'];
     let wired = false;
     const history = [];
     let historyPos = -1;
 
-    // ------------------------------------------------------------------
-    // console
-    // ------------------------------------------------------------------
+    const heroState = id => st.heroes.find(h => h.id === id) || { id, in: false, equip: [], stats: {} };
+    const gearById = id => cat.gear.find(g => g.id === id);
+    // Os Serus mais fortes têm o mesmo nome na tabela (vera, vera_lv2): o level vem da key
+    const enemyName = key => (cat.enemies.find(e => e[0] === key) || [key, key])[1] + (/_lv(\d)$/.test(key) ? ' Lv' + RegExp.$1 : '');
+    const segValue = id => $(id).querySelector('.on').dataset.val;
+
+    // ------------------------------------------------------------------ console
 
     function write(text, cls) {
-        const el = out();
-        if (!el) return;
+        const el = $('out');
         const line = document.createElement('span');
         if (cls) line.className = cls;
         line.textContent = text + '\n';
@@ -31,124 +51,203 @@ window.JRPGDev = (function () {
         el.scrollTop = el.scrollHeight;
     }
 
+    function showConsole(on) {
+        $('console').classList.toggle('open', on);
+        $('out').scrollTop = $('out').scrollHeight;
+    }
+
     function send(cmd) {
         if (!cmd) return;
-        write('> ' + cmd, 'dev-echo');
-
+        write('> ' + cmd, 'echo');
         history.push(cmd);
         historyPos = history.length;
 
         const bridge = getBridge();
-        if (bridge && typeof bridge.ondevcommand === 'function') {
-            bridge.ondevcommand(cmd);
-        } else {
-            // Fora do jogo (Chrome) a ponte não existe: dá para conferir o
-            // layout mesmo assim.
-            write('(sem ponte — rodando fora do jogo)', 'dev-fail');
-        }
+        if (bridge && typeof bridge.ondevcommand === 'function') bridge.ondevcommand(cmd);
+        else api.result('Sem ligação com o jogo: o comando não rodou.');
     }
 
-    // ------------------------------------------------------------------
-    // templates: "prog.stat {char} {stat} {level}" -> lê os campos da tela
-    // ------------------------------------------------------------------
-
-    const FIELDS = {
-        char:  'dev-char',
-        stat:  'dev-stat',
-        level: 'dev-level',
-        item:  'dev-item',
-        qty:   'dev-qty',
-        flag:  'dev-flag',
-        slot:  'dev-slot',
-        shop:  'dev-shop',
-        member: 'dev-member',
-        plevel: 'dev-plevel',
-        pstat:  'dev-pstat',
-        pval:   'dev-pval',
-        raseru: 'dev-raseru',
-        enemy:  'dev-enemy',
-        ecount: 'dev-ecount',
-        elevel: 'dev-elevel',
-        eadv: 'dev-eadv',
-        etrans: 'dev-etrans',
-        efilter: 'dev-efilter'
-    };
-
+    // "prog.stat {hero} {stat} {level}": {hero} é o personagem marcado, o resto é o campo #dev-<nome>
     function fill(tpl) {
         return tpl.replace(/\{(\w+)\}/g, (whole, key) => {
-            const id = FIELDS[key];
-            const el = id && document.getElementById(id);
-            if (!el) return whole;
-            // espaço quebraria o parse do lado do C++ (split por espaço)
-            return String(el.value).trim().replace(/\s+/g, '_');
+            const el = $(key);
+            const value = key === 'hero' ? hero : el ? el.value : whole;
+            return String(value).trim().replace(/\s+/g, '_');   // o C++ separa por espaço
         });
     }
 
-    // ------------------------------------------------------------------
-    // abas
-    // ------------------------------------------------------------------
+    // ------------------------------------------------------------------ desenho
 
-    function showTab(i) {
-        const root = section();
-        if (!root) return;
-        const tabs = root.querySelectorAll('.dev-tab');
-        const panels = root.querySelectorAll('.dev-panel');
-        if (!tabs.length) return;
-
-        tabIndex = (i + tabs.length) % tabs.length;
-        tabs.forEach((t, n) => t.classList.toggle('selected', n === tabIndex));
-        panels.forEach((p, n) => p.classList.toggle('active', n === tabIndex));
+    function list(id, html, empty) {
+        const el = $(id), top = el.scrollTop;
+        el.innerHTML = html || `<p>${empty}</p>`;
+        el.scrollTop = top;
     }
 
-    // ------------------------------------------------------------------
-    // wiring (uma vez só — o documento sobrevive entre sessões PIE)
-    // ------------------------------------------------------------------
+    const search = id => $(id).value.trim().toLowerCase();
+    const matches = (q, ...texts) => !q || texts.some(t => String(t).toLowerCase().includes(q));
+
+    function drawHeroes() {
+        $('heroes').innerHTML = HEROES.map(id => {
+            const h = heroState(id), shard = SHARDS[id];
+            const face = shard ? `<img class="shard" src="${IMG}shard_${shard}.png" alt=""><img class="face" src="${IMG}${id.toLowerCase()}.png" alt="">`
+                : `<img class="portrait" src="images/${id.toLowerCase()}.png" alt="">`;
+            const where = !h.avail ? 'Saiu da história' : !h.active ? 'No banco' : '';
+            return `<button data-hero-id="${id}" class="${page === 'hero' && id === hero ? 'on' : ''}${h.in ? '' : ' out'}">${face}<span class="name">${id}</span>${
+                h.in ? `<span class="lv">Lv<b>${h.lv}</b></span><span class="hp">${where ? `<em>${where}</em>` : ''}<b>${h.hp}</b><s>/ ${h.maxhp}</s></span>
+                <span class="track"><u style="width:${h.maxhp ? Math.min(100, h.hp / h.maxhp * 100) : 0}%"></u></span>` : '<span class="hp"><em>Fora do grupo</em></span>'}</button>`;
+        }).join('');
+        all('[data-name]').forEach(el => { el.textContent = hero; });
+    }
+
+    function drawEnemies() {
+        const q = search('enemyq');
+        list('enemies', cat.enemies.filter(e => matches(q, e[0], e[1])).map(e =>
+            `<button data-enemy="${esc(e[0])}"><b>${esc(enemyName(e[0]))}</b>${e[2] ? '<em>chefe</em>' : ''}<small>${esc(e[0])}</small></button>`).join(''),
+            'Nenhum inimigo com esse nome.');
+        $('lineup').innerHTML = lineup.map((k, i) => `<button data-drop="${i}" title="Tirar">${esc(enemyName(k))}<i>&times;</i></button>`).join('')
+            + (lineup.length ? '' : '<p>Escolha na lista ao lado. Clicar de novo põe mais um.</p>');
+        section().querySelector('[data-act="fight"]').disabled = !lineup.length;
+    }
+
+    const plus = n => (n > 0 ? '+' : '') + n;
+
+    function gearText(g) {
+        const nums = STATS.filter(s => g.stats[s]).map(s => `${s} ${plus(g.stats[s])}`).join('  ');
+        return nums || g.desc || '';
+    }
+
+    function drawEquip() {
+        const h = heroState(hero);
+        $('slots').innerHTML = SLOTS.map((name, i) => {
+            const id = i === RASERU ? h.rs : h.equip[i], g = i === RASERU ? null : gearById(id);
+            const text = i === RASERU ? (h.rs ? 'Level ' + h.rs : '') : g ? g.name : id;
+            const off = i === RASERU ? `party.raseru ${hero} 0` : `equip.off ${hero} ${i}`;
+            return `<div class="${i === slot ? 'on' : ''}"><button data-slot="${i}"><small>${name}</small><b class="${text ? '' : 'none'}">${esc(text || 'vazio')}</b></button>${
+                text ? `<button data-cmd="${off}" title="Tirar">&times;</button>` : ''}</div>`;
+        }).join('');
+
+        $('gearq').style.display = slot === RASERU ? 'none' : '';
+        $('geartitle').textContent = SLOTS[slot];
+        if (slot === RASERU) {
+            list('gear', Array.from({ length: 11 }, (_, n) => `<button data-cmd="party.raseru ${hero} ${n}" class="${n === h.rs ? 'on' : ''}">
+                <b>${n ? 'Level ' + n : 'Sem o Ra-Seru'}</b>${n === h.rs ? '<em>agora</em>' : ''}</button>`).join(''));
+        } else {
+            const kind = Math.min(slot, 4), q = search('gearq');
+            const fits = cat.gear.filter(g => g.slot === kind && (!g.who || g.who.includes(hero)));
+            list('gear', fits.filter(g => matches(q, g.id, g.name, g.desc)).map(g => {
+                const on = h.equip[slot] === g.id;
+                return `<button data-cmd="equip.set ${hero} ${esc(g.id)} ${slot}" class="${on ? 'on' : ''}"><b>${esc(g.name)}</b>${
+                    on ? '<em>equipado</em>' : ''}${g.nomesh && g.nomesh.includes(hero) ? '<em class="warn">sem modelo na luta</em>' : ''}<small>${esc(gearText(g))}</small></button>`;
+            }).join(''), fits.length ? 'Nenhum equipamento com esse nome.' : `${hero} não tem equipamento para este lugar.`);
+        }
+
+        $('tryout').innerHTML = h.active
+            ? '<button class="dv-blade" data-cmd="battle.start gimard 1 1 none">Ver na luta</button><p>Contra um Gimard level 1</p>'
+            : `<button class="dv-blade" data-cmd="party.active ${hero} 1">Pôr na luta</button><p>${hero} está no banco</p>`;
+        drawStats(h);
+    }
+
+    function drawStats(h) {
+        const grid = $('base');
+        if (!grid.children.length) {
+            grid.innerHTML = STATS.concat('AP').map(s => `<label><i>${s}</i><input type="number" min="0" data-stat="${s}"><b></b></label>`).join('');
+        }
+        grid.querySelectorAll('input').forEach(el => {
+            const [base, now] = el.dataset.stat === 'AP' ? [h.ap || 0, h.ap || 0] : h.stats[el.dataset.stat] || [0, 0];
+            if (el !== document.activeElement) el.value = base;
+            el.nextSibling.textContent = now === base ? '' : now;
+            el.nextSibling.className = now < base ? 'less' : '';
+        });
+    }
+
+    function drawRoster() {
+        const pair = (on, yes, no, a, b) => `<div class="dv-seg"><button data-cmd="${a}" class="${on ? 'on' : ''}">${yes}</button><button data-cmd="${b}" class="${on ? '' : 'on'}">${no}</button></div>`;
+        $('roster').innerHTML = HEROES.map(id => {
+            const h = heroState(id);
+            if (!h.in) return `<div><b>${id}</b><button class="dv-btn" data-cmd="party.recruit ${id}">Colocar no grupo</button></div>`;
+            return `<div><b>${id}</b>${pair(h.active, 'Na luta', 'No banco', `party.active ${id} 1`, `party.active ${id} 0`)
+                }${pair(h.avail, 'Na história', 'Saiu', `party.available ${id} 1`, `party.available ${id} 0`)
+                }<button class="dv-btn" data-cmd="party.lead ${id}">Controlar no mapa</button><button class="dv-btn bad" data-cmd="party.unrecruit ${id}">Apagar do grupo</button></div>`;
+        }).join('');
+    }
+
+    function drawItems() {
+        const q = search('itemq'), n = segValue('qty');
+        $('gold').textContent = String(st.gold || 0).replace(/\B(?=(\d{3})+$)/g, '.');
+        list('items', cat.items.filter(i => matches(q, i[0], i[1], CATS[i[2]])).map(i => {
+            const have = st.inv[i[0]] || 0;
+            return `<div><b>${esc(i[1])}</b><small>${esc(CATS[i[2]])}</small><span>${have ? 'tem ' + have : ''}</span>
+                <button class="dv-btn" data-cmd="item.remove ${esc(i[0])} ${Math.min(n, have)}" ${have ? '' : 'disabled'}>&minus;${n}</button><button class="dv-btn" data-cmd="item.add ${esc(i[0])} ${n}">+${n}</button></div>`;
+        }).join(''), 'Nenhum item com esse nome.');
+    }
+
+    const DRAW = { hero: drawEquip, party: drawRoster, battle: drawEnemies, items: drawItems };
+
+    function draw() {
+        drawHeroes();
+        all('#dev-nav button').forEach(b => b.classList.toggle('on', b.dataset.go === page));
+        all('.dv-page').forEach(p => p.classList.toggle('on', p.dataset.page === page));
+        all('[data-is]').forEach(b => {
+            const [key, value] = b.dataset.is.split(':');
+            b.classList.toggle('on', String(st[key]) === value);
+        });
+        // Fora do grupo, só há uma coisa a fazer com ele
+        const absent = page === 'hero' && !heroState(hero).in;
+        $('sheet').classList.toggle('absent', absent);
+        $('absent').innerHTML = absent ? `<h3>${hero} não está no grupo</h3><button class="dv-blade" data-cmd="party.recruit ${hero}">Colocar no grupo</button>` : '';
+        if (!absent && DRAW[page]) DRAW[page]();
+    }
+
+    // ------------------------------------------------------------------ cliques (uma vez só: o documento sobrevive entre PIEs)
+
+    const ACTS = {
+        close: () => api.close(),
+        clear: () => { $('out').textContent = ''; },
+        console: () => showConsole(!$('console').classList.contains('open')),
+        fight: () => send(`battle.start ${lineup.join(',')} 1 ${Math.max(1, parseInt($('elevel').value, 10) || 1)} ${segValue('adv')} ${$('etrans').value}`)
+    };
+
+    function click(e) {
+        const b = e.target.closest('button');
+        if (!b || b.disabled) return;
+        const d = b.dataset;
+        if (d.act) return ACTS[d.act]();
+        if (d.show !== undefined) showConsole(true);
+        if (d.cmd) return send(d.cmd);
+        if (d.tpl) return send(fill(d.tpl));
+
+        if (d.go) { page = d.go; showConsole(false); }
+        else if (d.heroId) { page = 'hero'; hero = d.heroId; showConsole(false); }
+        else if (d.slot) { slot = +d.slot; $('gearq').value = ''; $('gear').scrollTop = 0; }
+        else if (d.enemy) { if (lineup.length < MAX_ENEMIES) lineup.push(d.enemy); }
+        else if (d.drop) lineup.splice(+d.drop, 1);
+        else if (d.val) b.parentNode.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+        else return;
+        draw();
+    }
 
     function wire() {
         if (wired) return;
-        const root = section();
-        if (!root) return;
         wired = true;
+        section().addEventListener('click', click);
+        ['enemyq', 'gearq', 'itemq'].forEach(id => { $(id).oninput = () => { draw(); }; });
+        $('base').addEventListener('change', e => send(`party.stat ${hero} ${e.target.dataset.stat} ${parseInt(e.target.value, 10) || 0}`));
 
-        root.querySelectorAll('.dev-tab').forEach(tab => {
-            tab.onclick = () => showTab(parseInt(tab.dataset.tab, 10) || 0);
-        });
-
-        root.querySelectorAll('[data-cmd]').forEach(btn => {
-            btn.onclick = () => send(btn.dataset.cmd);
-        });
-
-        root.querySelectorAll('[data-tpl]').forEach(btn => {
-            btn.onclick = () => send(fill(btn.dataset.tpl));
-        });
-
-        const close = document.getElementById('dev-close');
-        if (close) close.onclick = () => api.close();
-
-        const clear = document.getElementById('dev-clear');
-        if (clear) clear.onclick = () => { const el = out(); if (el) el.textContent = ''; };
-
-        const cmd = document.getElementById('dev-cmd');
-        if (cmd) {
-            cmd.onkeydown = (e) => {
-                if (e.key === 'Enter') {
-                    send(cmd.value.trim());
-                    cmd.value = '';
-                } else if (e.key === 'ArrowUp' && history.length) {
-                    historyPos = Math.max(0, historyPos - 1);
-                    cmd.value = history[historyPos] || '';
-                } else if (e.key === 'ArrowDown' && history.length) {
-                    historyPos = Math.min(history.length, historyPos + 1);
-                    cmd.value = history[historyPos] || '';
-                }
-                // Esc cai no dispatcher global (99_boot) e fecha a tela
-            };
-        }
+        const cmd = $('cmd');
+        cmd.onkeydown = e => {
+            if (e.key === 'Enter') {
+                send(cmd.value.trim());
+                cmd.value = '';
+            } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+                historyPos = Math.max(0, Math.min(history.length, historyPos + (e.key === 'ArrowUp' ? -1 : 1)));
+                cmd.value = history[historyPos] || '';
+            }
+            // Esc cai no dispatcher global (99_boot) e fecha a tela
+        };
     }
 
-    // ------------------------------------------------------------------
-    // API pública (chamada pelo C++ e pelo dispatcher de input)
-    // ------------------------------------------------------------------
+    // ------------------------------------------------------------------ API pública (C++ e dispatcher de input)
 
     const api = {
         open() {
@@ -157,56 +256,67 @@ window.JRPGDev = (function () {
                 return;
             }
             if (typeof updateUIScaleFactor === 'function') updateUIScaleFactor();
-
             wire();
-            showTab(tabIndex);
-
-            const root = section();
-            if (root) root.classList.add('active');
+            section().classList.add('active');
             UIState.set('dev_open');
+            showConsole(false);
+            draw();
 
             // O dev menu é ferramenta de mouse: garante o ponteiro visível.
             if (window.InputMode) InputMode.useMouse();
-
             // Abrir de uma página quase-vazia pode perder o frame no Ultralight.
             if (typeof kickUIRepaint === 'function') kickUIRepaint();
         },
 
+        catalog(c) {
+            cat = Object.assign(cat, c);
+            cat.enemies.sort((a, b) => a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : a[0] < b[0] ? -1 : 1);
+            $('shop').innerHTML = cat.shops.map(s => `<option value="${esc(s[0])}">${esc(s[1])}</option>`).join('');
+            draw();
+        },
+
+        state(s) {
+            st = Object.assign(st, s);
+            draw();
+        },
+
         /** O C++ devolveu a saída de um comando. */
         result(text) {
-            write(String(text === undefined ? '' : text));
+            const t = String(text === undefined ? '' : text).trim();
+            write(t);
+            $('last').textContent = t.split('\n')[0];
         },
 
         close() {
-            const root = section();
-            if (root) root.classList.remove('active');
+            section().classList.remove('active');
             UIState.set('hud_only');
 
             const bridge = getBridge();
-            if (bridge && typeof bridge.closemenu === 'function') {
-                bridge.closemenu();
-            }
+            if (bridge && typeof bridge.closemenu === 'function') bridge.closemenu();
             if (typeof kickUIRepaint === 'function') kickUIRepaint();
         },
 
         /** Esconde sem falar com o C++ — usado quando outra tela assume. */
         forceCloseIfVisible() {
-            const root = section();
-            if (root) root.classList.remove('active');
+            if (section()) section().classList.remove('active');
         },
 
         handleInput(action) {
             if (action === 'cancel') { api.close(); return; }
-            if (action === 'left')  { showTab(tabIndex - 1); return; }
-            if (action === 'right') { showTab(tabIndex + 1); return; }
+            // Esquerda / direita trocam de aba, menos com um campo em uso (ali a seta é do campo)
+            const at = document.activeElement;
+            if ((action !== 'left' && action !== 'right') || (at && /INPUT|SELECT/.test(at.tagName))) return;
+            const tabs = HEROES.concat(Array.from(all('#dev-nav button'), b => b.dataset.go));
+            const next = tabs[(tabs.indexOf(page === 'hero' ? hero : page) + (action === 'left' ? -1 : 1) + tabs.length) % tabs.length];
+            if (HEROES.includes(next)) { page = 'hero'; hero = next; } else page = next;
+            draw();
         },
 
         reset() {
-            const root = section();
-            if (root) root.classList.remove('active');
-            const el = out();
-            if (el) el.textContent = '';
-            tabIndex = 0;
+            if (!section()) return;
+            section().classList.remove('active');
+            $('out').textContent = '';
+            $('last').textContent = '';
             history.length = 0;
             historyPos = -1;
         }
@@ -340,7 +450,7 @@ window.JRPGDemo = (function () {
         dev() {
             UIState.set('hud_only');
             JRPGDev.open();
-            JRPGDev.result('(sem C++: os botoes nao executam nada aqui)');
+            JRPGDev.result('Sem ligação com o jogo: os botões não executam nada aqui.');
             return 'JRPGDev.open() chamado';
         },
 

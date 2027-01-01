@@ -209,6 +209,72 @@ struct JRPGFRAMEWORK_API FJRPGHeroReactionData : public FTableRowBase
 	TArray<int32> KnockdownImpact;
 };
 
+/** Um quadro do rosto (olhos ou boca) num trecho do clip: de onde, na própria textura, ele é lido. */
+USTRUCT(BlueprintType)
+struct JRPGFRAMEWORK_API FJRPGFaceKey
+{
+	GENERATED_BODY()
+
+	/** Do lugar do olho (ou da boca) na textura até o recorte deste quadro, em texels. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Face")
+	int32 ShiftX = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Face")
+	int32 ShiftY = 0;
+
+	/** O primeiro e o último quadro do clip (os dois contam). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Face")
+	int32 Start = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Face")
+	int32 End = 0;
+};
+
+/**
+ * FJRPGHeroClipTrackData
+ * O que um clip de batalha faz com o rosto e com a mão do herói (linha da DataTable DT_HeroClipTracks, gerada por
+ * Extras/generate_hero_clip_tracks_csv.py do arquivo de batalha de cada herói: +0x8C, +0x98 e +0xA4 da entrada do clip). O row
+ * name é o nome da AnimSequence (AS_Noa_Battle_SwingL). Clip sem linha: rosto neutro e a mão de sempre.
+ */
+USTRUCT(BlueprintType)
+struct JRPGFRAMEWORK_API FJRPGHeroClipTrackData : public FTableRowBase
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hero Clip")
+	FName Character;
+
+	/** Quadros do disco por segundo do asset (7,5 x o rate do clip): a unidade dos trechos abaixo. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hero Clip")
+	float FramesPerSecond = 15.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hero Clip")
+	TArray<FJRPGFaceKey> Eyes;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hero Clip")
+	TArray<FJRPGFaceKey> Mouth;
+
+	/** Os trechos (X = início, Y = fim) em que a outra mão (a variante) entra no lugar da mão do lado do Ra-Seru / da arma. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hero Clip")
+	TArray<FIntPoint> RaSeruHand;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hero Clip")
+	TArray<FIntPoint> WeaponHand;
+
+	/** O deslocamento do rosto neste quadro; zero = o neutro, que já está na textura. */
+	static FIntPoint FaceShiftAt(const TArray<FJRPGFaceKey>& Keys, int32 Frame)
+	{
+		// O original carimba todo registro que vale, na ordem: fica o último
+		const int32 Index = Keys.FindLastByPredicate([Frame](const FJRPGFaceKey& Key) { return Frame >= Key.Start && Frame <= Key.End; });
+		return Index == INDEX_NONE ? FIntPoint::ZeroValue : FIntPoint(Keys[Index].ShiftX, Keys[Index].ShiftY);
+	}
+
+	static bool IsHandSwapped(const TArray<FIntPoint>& Windows, int32 Frame)
+	{
+		return Windows.ContainsByPredicate([Frame](const FIntPoint& Window) { return Frame >= Window.X && Frame <= Window.Y; });
+	}
+};
+
 /**
  * FJRPGArtHitData
  * Em que quadro do clip cai cada golpe de uma Art (linha da DataTable DT_ArtHits, gerada por Extras/generate_hero_battle_csv.py

@@ -11,6 +11,7 @@ class UMaterialInterface;
 class UNiagaraSystem;
 class UStaticMesh;
 class UJRPGVFXRecipe;
+class USceneComponent;
 
 /** O que uma camada da receita põe na cena. Valores novos SEMPRE no fim (serializado nas receitas). */
 UENUM(BlueprintType)
@@ -304,6 +305,14 @@ struct JRPGFRAMEWORK_API FJRPGVFXContext
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "VFX")
 	FVector Location = FVector::ZeroVector;
 
+	/** A rotação das camadas apoiadas em Location. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "VFX")
+	FRotator Rotation = FRotator::ZeroRotator;
+
+	/** Opcional: a quem se prendem as camadas apoiadas em Location (com bAttach). Vazio = ficam soltas no mundo. */
+	UPROPERTY(BlueprintReadWrite, Category = "VFX")
+	TObjectPtr<USceneComponent> AttachTo;
+
 	/** A cor do disparo (elemento, cor do herói): entra nas faixas com bTintWithContextColor e no user parameter "Color". */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "VFX")
 	FLinearColor Color = FLinearColor::White;
@@ -348,7 +357,7 @@ struct JRPGFRAMEWORK_API FJRPGVFXRow : public FTableRowBase
 
 	/**
 	 * A cor do disparo quando quem toca não deu uma (Context.Color branco). Deixa a mesma receita servir várias linhas:
-	 * ArtAura_Vahn, ArtAura_Noa e ArtAura_Gala apontam a mesma receita, cada uma com a cor do herói (HDR). Branco = nenhuma.
+	 * uma receita só para os três heróis, cada linha com a cor do seu (HDR). Branco = nenhuma.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "VFX", meta = (HideAlphaChannel))
 	FLinearColor Color = FLinearColor::White;

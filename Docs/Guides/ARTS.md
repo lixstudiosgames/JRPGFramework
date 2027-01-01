@@ -229,7 +229,7 @@ way), but the rules set no limit, so a new Art whose command allows it would sha
 | `OnUse` | An unknown Art whose buttons the player enters is learned on that use — and plays as that Art, with the "learned" notice once (on its first appearance in the turn) | Regular |
 | `Taught` | Only `LearnArt` (a book, an NPC, a trigger, a cutscene). Entering its buttons without knowing it does nothing special — swings, or the Regulars inside it. A `ByKind` Hyper also needs the Ra-Seru (the original's marker gates the special arm) | Hyper |
 | `ChainKnown` | Fires when **every Art its `Command` tokenizes to was known before the turn**. If the input teaches one of them, that one is learned and plays, and the Super completes on the next turn | Super |
-| `RaSeru` | Fires when the hero has a Ra-Seru (`DT_Characters.RaSeru`) | Miracle |
+| `RaSeru` | Fires when the hero has a Ra-Seru (`DT_Characters.RaSeru`), known or not; the first use adds it to the learned list, as in the original (`FUN_801EFBFC` lets only the Miracle and the Regulars teach themselves) | Miracle |
 
 `LearnOnUseChance` (on `UArtsSubsystem` and in the context, default 100%) is the original's learn
 gate, which reads open: below 100 it rolls once per Art from the `Rng` passed in.

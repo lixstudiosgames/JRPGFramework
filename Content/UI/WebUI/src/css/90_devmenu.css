@@ -1,339 +1,174 @@
 /* ============================================================
    90_devmenu.css — DEV MENU
 
-   Cara de ferramenta, não de jogo: monoespaçada, densa, cinza. Isso é
-   intencional — num print ou num vídeo você nunca confunde com a UI real.
+   O estilo da UI da luta (96_battle.css: as mesmas letras e texturas), só que mais simples. O forte são os cards dos heróis, o
+   resto é texto sobre um painel escuro. Uma regra de cor: azul é o normal, cor quente é o que está escolhido. A lâmina
+   (.dv-blade) é o botão principal da aba, um por aba.
 
-   Nada de radial-gradient(ellipse) aqui (o Ultralight renderiza como círculo)
-   e nada de <use>/sprite SVG (falha em silêncio, sem devtools).
+   Ultralight: escala com zoom, nunca transform (as letras se espalham); nada de clip-path dentro de outro.
    ============================================================ */
 
 #screen-dev {
-    display: none;
+    --ivory: #fbf3de;
+    --gold: #f2c766;
+    --mute: #b9bbe6;
+    --ink: #0b0929;
+    --cell: rgba(120, 128, 255, .15);
+    --line: rgba(150, 156, 255, .2);
+    --hot: linear-gradient(180deg, #c4452a, #96261c);
 }
 
-#screen-dev.active {
-    display: block;
-}
+#screen-dev.active { display: flex; position: fixed; left: 0; top: 0; width: 100%; height: 100%; align-items: center; justify-content: center; }
+#dev-bg { position: fixed; left: 0; top: 0; width: 100%; height: 100%; background: rgba(4, 3, 16, .6); }
+#dev-root { position: relative; flex: none; width: 1920px; height: 1080px; zoom: var(--scale-factor, 1); font: 500 28px/1.2 Fira, sans-serif; color: var(--ivory); }
 
-/* Fundo FORA do canvas escalado: cobre o viewport inteiro em ultrawide.
-   position: fixed dentro de um elemento com transform ancoraria no elemento,
-   por isso ele vive aqui, irmão do #dev-root. */
-#dev-bg {
-    position: fixed;
-    inset: 0;
-    background: rgba(6, 8, 12, 0.92);
-    z-index: 0;
-}
+#dev-root button, #dev-root input, #dev-root select { font: inherit; color: inherit; border: 0; }
+#dev-root button { background: none; text-align: left; cursor: pointer; }
+#dev-root button:disabled { opacity: .35; cursor: default; }
+#dev-root button:focus-visible, #dev-root input:focus, #dev-root select:focus { outline: 2px solid var(--gold); outline-offset: 1px; }
+#dev-root p { font-size: 24px; color: var(--mute); }
+#dev-root h3 { font: italic 600 38px/46px Grenze; margin: 26px 0 10px; }
+#dev-root h3:first-child { margin-top: 0; }
 
-#dev-root {
-    position: fixed;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    width: 1460px;
-    max-width: 96vw;
-    /* Altura fixa de propósito: sem isso o painel pula de tamanho a cada troca
-       de aba, já que cada uma tem um número diferente de linhas. */
-    height: 620px;
-    max-height: 92vh;
-    z-index: 1;
+/* ------------------------------------------------ as abas: os heróis e as outras */
+#dev-heroes { position: absolute; left: 40px; top: 26px; display: flex; }
+#dev-heroes button { position: relative; width: 292px; height: 166px; background: url(images/battle/v2/plate.png) 0 22px / 100% 150px no-repeat; text-shadow: 0 2px 0 #0a0930; }
+#dev-heroes button.on { background-image: url(images/battle/v2/plate_bronze.png); }
+#dev-heroes img { position: absolute; }
+#dev-heroes .shard { left: 6px; top: 36px; width: 112px; height: 126px; }
+#dev-heroes .face { left: -4px; top: 18px; width: 138px; height: 138px; }
+#dev-heroes .portrait { left: 10px; top: 42px; width: 106px; height: 106px; clip-path: polygon(17% 0, 100% 0, 83% 100%, 0 100%); }
+#dev-heroes .out .face, #dev-heroes .out .portrait { opacity: .45; }
+#dev-heroes .out .shard { display: none; }
+#dev-heroes span { position: absolute; }
+#dev-heroes .name { left: 132px; top: 32px; font: italic 600 40px/44px Grenze; }
+#dev-heroes .lv { right: 30px; top: 38px; font: italic 600 22px/40px Fira; color: var(--gold); }
+#dev-heroes .lv b { margin-left: 4px; font-size: 32px; color: var(--ivory); }
+#dev-heroes .hp { left: 132px; right: 30px; top: 80px; display: flex; align-items: baseline; font: italic 600 22px/34px Fira; white-space: nowrap; }
+#dev-heroes .hp b { font: italic 700 32px/34px Fira; }
+#dev-heroes .hp s { margin-left: 5px; text-decoration: none; color: var(--mute); }
+#dev-heroes .hp em { position: absolute; left: 0; top: 48px; font-style: normal; font-weight: 500; line-height: 24px; color: var(--mute); }
+#dev-heroes .out .hp em { top: 4px; }
+#dev-heroes .on .hp s, #dev-heroes .on .hp em { color: #f0d9ae; }
+#dev-heroes .track { left: 132px; right: 30px; top: 115px; height: 11px; background: #05041a; }
+#dev-heroes .track u { display: block; height: 11px; background: url(images/battle/v2/t_jade.png) 0 0 / 260px; }
+#dev-heroes button:hover .name, #dev-nav button:hover { color: var(--gold); }
 
-    display: flex;
-    flex-direction: column;
+#dev-nav { position: absolute; left: 1224px; right: 40px; top: 48px; height: 124px; display: flex; justify-content: space-between; }
+#dev-nav button { position: relative; padding: 0 12px; font: italic 600 42px/124px Grenze; text-shadow: 0 3px 0 #07061c, 0 0 6px #07061c; }
+#dev-nav button.on { color: var(--gold); }
+#dev-nav button.on::after { content: ''; position: absolute; left: 8px; right: 8px; bottom: 24px; height: 6px; background: url(images/battle/v2/t_gold.png) 0 0 / 200px; clip-path: polygon(0 50%, 12px 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 12px 100%); }
 
-    background: #14171d;
-    border: 1px solid #2f3641;
-    border-radius: 4px;
-    box-shadow: 0 18px 60px rgba(0, 0, 0, 0.7);
+/* ------------------------------------------------ o painel */
+#dev-sheet { position: absolute; left: 40px; right: 40px; top: 184px; height: 800px; padding: 36px 44px; overflow-y: auto;
+    border-top: 5px solid #c8964a; background: linear-gradient(rgba(9, 7, 36, .72), rgba(9, 7, 36, .72)), url(images/battle/v2/t_ink.png) 0 0 / 900px; }
+.dv-page { display: none; height: 100%; }
+.dv-page.on { display: block; }
+.dv-page[data-page="hero"].on, .dv-page[data-page="battle"].on { display: flex; gap: 48px; }
+.dv-page[data-page="items"].on { display: flex; flex-direction: column; }
+#dev-sheet.absent .dv-page { display: none; }
 
-    font-family: Consolas, "Courier New", monospace;
-    font-size: 13px;
-    color: #c9d1d9;
-}
+/* ------------------------------------------------ controles */
+.dv-row, .dv-line { display: flex; align-items: center; gap: 10px; min-height: 60px; }
+.dv-row > label { flex: none; width: 270px; color: var(--mute); }
+.dv-row > span { margin-left: 10px; font-size: 24px; color: var(--mute); }
+.dv-line > i { flex: 1; }
 
-/* ---------------------------------------------------------- cabeçalho */
-#dev-head {
-    display: flex;
-    align-items: baseline;
-    gap: 12px;
-    padding: 10px 14px;
-    background: #1b1f27;
-    border-bottom: 1px solid #2f3641;
-}
+#dev-root .dv-btn { height: 48px; padding: 0 20px; background: var(--cell); white-space: nowrap; }
+#dev-root .dv-btn:hover { background: rgba(140, 148, 255, .34); }
+#dev-root .dv-btn:active { background: var(--hot); }
+#dev-root .dv-btn.bad { color: #ff9d8a; }
 
-#dev-title {
-    font-weight: bold;
-    letter-spacing: 1px;
-    color: #e5b567;
-}
+#dev-root .dv-blade { width: 380px; height: 116px; margin: 0 -10px; background: url(images/battle/v2/blade_left.png) center / 100% 100%; font: italic 600 40px/106px Grenze; text-align: center; text-shadow: 0 3px 0 rgba(8, 6, 36, .85); }
+#dev-root .dv-blade:hover { background-image: url(images/battle/v2/blade_hot.png); }
+#dev-root .dv-blade:disabled { opacity: 1; color: #8f90a8; background-image: url(images/battle/v2/blade_off.png); }
 
-#dev-sub {
-    color: #6e7681;
-    font-size: 11px;
-}
+.dv-seg { display: flex; gap: 2px; }
+#dev-root .dv-seg button { height: 48px; padding: 0 20px; background: var(--cell); white-space: nowrap; }
+#dev-root .dv-seg button:hover { background: rgba(140, 148, 255, .34); }
+#dev-root .dv-seg button.on { background: var(--hot); }
 
-#dev-close {
-    margin-left: auto;
-    cursor: pointer;
-    color: #6e7681;
-    padding: 0 4px;
-}
+#dev-root input, #dev-root select { height: 48px; padding: 0 16px; background: #05041a; border-bottom: 2px solid var(--line); user-select: text; -webkit-user-select: text; }
+#dev-root input[type="number"] { width: 120px; -webkit-appearance: textfield; appearance: textfield; }
+#dev-root input::-webkit-inner-spin-button { -webkit-appearance: none; }
+#dev-root input::placeholder { color: #8587b5; }
+/* Sem a aparência nativa: no Ultralight ela é um botão cinza antigo. A seta são dois triângulos de gradiente */
+#dev-root select { min-width: 130px; padding-right: 46px; -webkit-appearance: none; appearance: none; background: linear-gradient(45deg, transparent 50%, var(--gold) 50%) right 24px center / 8px 8px no-repeat, linear-gradient(-45deg, transparent 50%, var(--gold) 50%) right 16px center / 8px 8px no-repeat, #05041a; }
+#dev-root option { background: var(--ink); color: var(--ivory); }
 
-#dev-close:hover {
-    color: #e2586b;
-}
+/* ------------------------------------------------ busca + lista */
+.dv-pick { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+[data-page="battle"] .dv-pick { flex: 0 0 620px; }
+[data-page="hero"] .dv-pick { position: relative; }
+[data-page="hero"] .dv-pick input { position: absolute; right: 0; top: -2px; width: 250px; }
+#dev-root .dv-pick h3 { margin-top: 0; }
+[data-page="items"] .dv-pick { margin-top: 14px; }
+.dv-list { flex: 1; min-height: 0; margin-top: 8px; overflow-y: auto; }
+.dv-list::-webkit-scrollbar, #dev-out::-webkit-scrollbar, #dev-sheet::-webkit-scrollbar { width: 8px; }
+.dv-list::-webkit-scrollbar-thumb, #dev-out::-webkit-scrollbar-thumb, #dev-sheet::-webkit-scrollbar-thumb { background: #7a5c34; }
+#dev-root .dv-list > button, .dv-list > div { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 56px; padding: 0 18px; border-bottom: 1px solid var(--line); }
+#dev-root .dv-list > button:hover { background: var(--cell); }
+#dev-root .dv-list > button.on { background: var(--hot); }
+.dv-list b { font-weight: 500; white-space: nowrap; }
+.dv-list small { margin-left: auto; font-size: 24px; text-align: right; white-space: pre-wrap; color: var(--mute); }
+.dv-list .on small { color: #ffe3c4; }
+.dv-list em { font: italic 600 23px Fira; color: var(--gold); white-space: nowrap; }
+.dv-list .on em { color: var(--ivory); }
+#dev-items small { margin-left: 0; }
+#dev-items span { margin-left: auto; color: #a5f08a; }
+#dev-gold { min-width: 150px; font: italic 700 40px Fira; color: var(--gold); }
 
-/* ---------------------------------------------------------------- abas */
-#dev-tabs {
-    display: flex;
-    background: #171a21;
-    border-bottom: 1px solid #2f3641;
-}
+/* ------------------------------------------------ luta */
+.dv-form { flex: 1; min-width: 0; }
+#dev-lineup { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-height: 52px; margin-bottom: 10px; }
+#dev-root #dev-lineup button { height: 48px; padding: 0 18px; background: var(--hot); }
+#dev-root #dev-lineup button:hover { text-decoration: line-through; }
+#dev-lineup i { margin-left: 12px; font-style: normal; }
+.dv-form .dv-row > label:empty { display: none; }
 
-.dev-tab {
-    padding: 8px 16px;
-    background: transparent;
-    border: 0;
-    border-right: 1px solid #2f3641;
-    border-bottom: 2px solid transparent;
-    color: #8b949e;
-    font-family: inherit;
-    font-size: 12px;
-    cursor: pointer;
-}
+/* ------------------------------------------------ herói */
+.dv-gear { flex: 0 0 470px; }
+#dev-slots { margin-bottom: 14px; }
+#dev-slots > div { display: flex; border-bottom: 1px solid var(--line); }
+#dev-slots > div:hover { background: var(--cell); }
+#dev-slots > div.on { background: var(--hot); }
+#dev-slots button[data-slot] { flex: 1; min-width: 0; display: flex; align-items: center; height: 52px; padding: 0 0 0 14px; }
+#dev-slots small { flex: none; width: 140px; font-size: 24px; color: var(--mute); }
+#dev-slots .on small { color: #ffe3c4; }
+#dev-slots b { font-weight: 500; white-space: nowrap; }
+#dev-slots .none { color: #8587b5; }
+#dev-slots .on .none { color: #ffe3c4; }
+#dev-slots button[data-cmd] { width: 50px; text-align: center; font-size: 32px; }
+#dev-slots button[data-cmd]:hover { color: var(--gold); }
+#dev-tryout { display: flex; align-items: center; gap: 16px; margin-top: 4px; }
+#dev-root #dev-tryout .dv-blade { width: 300px; height: 96px; font-size: 36px; line-height: 88px; }
+#dev-tryout p { flex: 1; }
 
-.dev-tab:hover {
-    background: #1e222b;
-    color: #c9d1d9;
-}
+.dv-sheet { flex: 0 0 520px; }
+#dev-base { display: flex; flex-wrap: wrap; margin-bottom: 10px; }
+#dev-base label { display: flex; align-items: center; width: 50%; height: 58px; }
+#dev-base i { width: 58px; font: italic 600 26px Fira; color: var(--gold); }
+#dev-root #dev-base input { width: 104px; }
+#dev-base b { margin-left: 14px; font: italic 700 32px Fira; color: #a5f08a; }
+#dev-base b.less { color: #ff9d8a; }
 
-.dev-tab.selected {
-    color: #e5b567;
-    border-bottom-color: #e5b567;
-    background: #14171d;
-}
+#dev-roster > div { display: flex; align-items: center; gap: 24px; min-height: 68px; border-bottom: 1px solid var(--line); }
+#dev-roster > div > b { width: 110px; font: italic 600 38px Grenze; }
+#dev-roster .bad { margin-left: auto; }
 
-/* --------------------------------------------------------------- corpo */
-/* Duas colunas: controles à esquerda, console à direita. */
-#dev-main {
-    flex: 1 1 auto;
-    display: flex;
-    min-height: 0;
-}
+/* ------------------------------------------------ a última resposta e o console */
+#dev-foot { position: absolute; left: 40px; right: 40px; top: 1000px; height: 54px; display: flex; align-items: center; gap: 30px; text-shadow: 0 2px 0 #07061c, 0 0 6px #07061c; }
+#dev-last { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#dev-foot button { color: var(--mute); }
+#dev-foot button:hover { color: var(--gold); }
+#dev-foot kbd { margin-right: 10px; padding: 3px 12px 5px; border: 1px solid #7a5c34; background: var(--ink); font: inherit; color: var(--ivory); }
 
-#dev-body {
-    flex: 1 1 auto;
-    overflow-y: auto;
-    padding: 14px 16px;
-    min-width: 0;
-}
+#dev-console { display: none; position: absolute; left: 40px; right: 40px; top: 560px; height: 424px; flex-direction: column; background: #05041a; border-top: 5px solid #c8964a; }
+#dev-console.open { display: flex; }
+#dev-out { flex: 1; min-height: 0; padding: 18px 30px; overflow-y: auto; white-space: pre-wrap; word-break: break-word; font: 20px/1.45 Consolas, monospace; user-select: text; -webkit-user-select: text; }
+#dev-out .echo { color: #8587b5; }
+#dev-cmdline { flex: none; display: flex; gap: 10px; padding: 0 30px 18px; }
+#dev-root #dev-cmd { flex: 1; background: var(--ink); }
 
-.dev-panel {
-    display: none;
-}
-
-.dev-panel.active {
-    display: block;
-}
-
-.dev-row {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
-    padding: 7px 0;
-    border-bottom: 1px solid #21262d;
-}
-
-.dev-row:last-child {
-    border-bottom: 0;
-}
-
-.dev-row > label {
-    flex: 0 0 108px;
-    min-width: 108px;
-    color: #8b949e;
-    font-size: 12px;
-}
-
-.dev-note {
-    color: #6e7681;
-    font-size: 11px;
-    flex: 1 1 100%;
-}
-
-/* -------------------------------------------------- barra de alvo (party) */
-#dev-target {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    margin-bottom: 10px;
-    padding: 9px 12px;
-    background: #1b2029;
-    border: 1px solid #3a424e;
-    border-left: 3px solid #e5b567;
-    border-radius: 3px;
-}
-
-.dev-target-label {
-    color: #e5b567;
-    font-size: 11px;
-    letter-spacing: 2px;
-    text-transform: uppercase;
-}
-
-#dev-target select {
-    font-size: 13px;
-    padding: 4px 10px;
-    min-width: 120px;
-}
-
-.dev-target-hint {
-    color: #6e7681;
-    font-size: 11px;
-}
-
-/* Botão que age no alvo ganha o ponto dourado — assim dá para ver de relance
-   quais linhas mexem em UM personagem e quais mexem no grupo todo. */
-.dev-btn.alvo::before {
-    content: '\25CF';
-    color: #e5b567;
-    margin-right: 6px;
-    font-size: 9px;
-    vertical-align: 1px;
-}
-
-/* ------------------------------------------------------------ controles */
-.dev-btn {
-    padding: 5px 12px;
-    background: #21262d;
-    border: 1px solid #3a424e;
-    border-radius: 3px;
-    color: #c9d1d9;
-    font-family: inherit;
-    font-size: 12px;
-    cursor: pointer;
-}
-
-.dev-btn:hover {
-    background: #2d333b;
-    border-color: #58636f;
-    color: #fff;
-}
-
-.dev-btn:active {
-    background: #1a1e24;
-}
-
-.dev-btn.danger:hover {
-    border-color: #e2586b;
-    color: #ff9aa8;
-}
-
-#dev-body input,
-#dev-body select,
-#dev-cmd {
-    padding: 5px 8px;
-    background: #0d1117;
-    border: 1px solid #3a424e;
-    border-radius: 3px;
-    color: #c9d1d9;
-    font-family: inherit;
-    font-size: 12px;
-}
-
-#dev-body input[type="number"] {
-    width: 70px;
-}
-
-#dev-body input[type="text"] {
-    width: 240px;
-}
-
-#dev-body input:focus,
-#dev-body select:focus,
-#dev-cmd:focus {
-    outline: none;
-    border-color: #e5b567;
-}
-
-/* ------------------------------------------------------------- console */
-#dev-side {
-    flex: 0 0 470px;
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-    border-left: 1px solid #2f3641;
-    background: #0d1117;
-}
-
-#dev-console-head {
-    flex: 0 0 auto;
-    display: flex;
-    justify-content: space-between;
-    padding: 5px 12px;
-    background: #171a21;
-    color: #6e7681;
-    font-size: 11px;
-    letter-spacing: 1px;
-}
-
-#dev-clear {
-    cursor: pointer;
-}
-
-#dev-clear:hover {
-    color: #c9d1d9;
-}
-
-#dev-out {
-    flex: 1 1 auto;
-    margin: 0;
-    padding: 10px 12px;
-    overflow-y: auto;
-    white-space: pre-wrap;
-    word-break: break-word;
-    font-family: inherit;
-    font-size: 12px;
-    line-height: 1.5;
-    color: #9fb3c8;
-}
-
-#dev-out .dev-echo {
-    color: #6e7681;
-}
-
-#dev-out .dev-fail {
-    color: #ff9aa8;
-}
-
-/* ---------------------------------------------------------- linha de cmd */
-#dev-cmdline {
-    flex: 0 0 auto;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 8px 12px;
-    border-top: 1px solid #2f3641;
-    background: #14171d;
-}
-
-.dev-prompt {
-    color: #e5b567;
-}
-
-#dev-cmd {
-    flex: 1 1 auto;
-}
-
-/* O dev menu é ferramenta de mouse: o kbd-mode global desliga pointer-events
-   das seções, o que aqui atrapalharia mais do que ajuda. */
-html.kbd-mode #screen-dev * {
-    pointer-events: auto !important;
-}
-
-html.kbd-mode #screen-dev,
-html.kbd-mode #screen-dev * {
-    cursor: auto !important;
-}
+/* Ferramenta de mouse: o kbd-mode global desliga o ponteiro das seções, o que aqui atrapalharia mais do que ajuda. */
+html.kbd-mode #screen-dev, html.kbd-mode #screen-dev * { pointer-events: auto !important; cursor: auto !important; }

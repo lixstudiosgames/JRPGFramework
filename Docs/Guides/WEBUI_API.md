@@ -95,7 +95,7 @@ when the round plays. The flow, the rules and the C++ side are in
   tactics: {rows:[{name, pick}], options:[…], row, confirmRow, confirm} | null,
   summary: [{who, what, target}],          // the Final screen: "Vahn | Attack | Frog A"
   autobattle: {on, pending},               // pending: the Start screen is counting down to the auto round
-  artlist: [{name, kind:'miracle'|'hyper'|'super'|'regular', ap, cost, dirs:['left'|'up'|'right'|'down', …]}] | null
+  artlist: [{name, kind:'miracle'|'hyper'|'super'|'regular', ap, cost, known, dirs:['left'|'up'|'right'|'down', …]}] | null
                                            // Attack screen only (the input window): the hero's known Arts for the Triangle
                                            // panel, already sorted (Miracle always first, then Hyper, Super, Regular; more AP
                                            // first); kind colours the name and arrows; cost = the Art takes AP (shown "-N"),
@@ -103,17 +103,21 @@ when the round plays. The flow, the rules and the C++ side are in
 }
 ```
 
-The Arts panel (`#bt-artlist`) is screen-only state: Triangle (`handleUIInput('list')`, keyboard **E**) opens and
-closes it, L1 / R1 (`tab_prev` / `tab_next`, keyboard **Q / R** or PageUp / PageDown) change the page, five Arts per
-page, and the pages stop at the first / last (no wrap); the d-pad keeps typing while it is open. None of it reaches C++.
-Colours (the original's): names Miracle red, Hyper orange, Super yellow, Regular white; arrows are the purple / yellow
-SVG arrows (`#ar-<dir>-p` / `#ar-<dir>-y` in `95_battle.html`): purple, the **last** arrow of every Art yellow, every
-arrow of a Hyper yellow. The Attack screen also opens with the hero's last chain of this fight already typed
+The Arts list (`#bt-list`) is screen-only state: Triangle (`handleUIInput('list')`, keyboard **E**) closes and opens it (it
+starts open), L1 / R1 (`tab_prev` / `tab_next`, keyboard **Q / R** or PageUp / PageDown) change the page, five Arts per page, no
+wrap; the d-pad keeps typing while it is open. It only shows the Arts that can still be completed with the gauge that is left.
+None of it reaches C++. The Attack screen also opens with the hero's last chain of this fight already typed
 (`FJRPGBattleMenu::PrefillButtons`, cut to what fits this round's gauge; Confirm repeats it, the first direction pressed
-replaces it with the new input); Cancel clears that prefilled chain **all at
-once**, while buttons typed by hand afterwards come off one at a time.
+replaces it with the new input); Cancel clears that prefilled chain **all at once**, while buttons typed by hand afterwards come
+off one at a time.
 
-`dpad.*.enabled` false = drawn dimmed with an **X over the button** and not selectable. The game rules
+The action bar names the Arts the typed buttons already make, and the hero's card previews the AP. That recognition is a trimmed
+copy of `UJRPGArtsRules::BuildChain` in `95_battle_arts.js`, **drawing only** (the C++ never reads it): if the rule changes in
+C++, change it there too, or send the chain's Arts in `view.art` and delete the file. An `artlist` entry may carry `known: false`
+(not in the hero's list, but it fires if typed: `???` on the bar for a Regular Art or a Miracle, the name for a Super; never in the
+list). A Super is only sent when the hero knows every Art inside it (`UJRPGArtsRules::GetTypeableArts`).
+
+`dpad.*.enabled` false = drawn grey and not selectable. The game rules
 (what fits in the gauge, which direction is which button for a left-handed hero, who can be targeted,
 whether the fight can be escaped) are already decided in the view — the JS never infers (rule 39).
 
@@ -125,9 +129,12 @@ whether the fight can be escaped) are already decided in the view — the JS nev
 | `'confirm'` / `'cancel'` | Enter / Space / A, and Esc / Backspace / B (Esc arrives through `triggerAnimateOutAndClose`) |
 | `'pick'`, `a`, `b` | A click that chooses by position (never the mouse hover): on Target `a` = the enemy (index in the living list); on Tactics `a` = the row (the last row is the Confirm button) and `b` = the option |
 
-The d-pad widget is a self-contained piece (`95_battle_dpad.js` + `95_battle_dpad.css`):
-`JRPGBattleDpad.render(container, pad)` and `JRPGBattleDpad.onPress(fn)`. Replacing it (the 3D buttons
-next to the character) means replacing those two files, or driving the same `FJRPGBattleMenu` from C++.
+The files: `95_battle_kit.js` (the cards, bars and digits shared with the HUD), `95_battle_banner.js` (the Arts banner; its words, images and
+letter outlines come from `Extras/generate_art_banners.py`, where `SIZE` sets how big it is), `95_battle_arts.js`, `96_battle.*`,
+`97_battle_hud.*`; the textures are in `images/battle/v2`. Everything sits in a `.b2` stage scaled with **`zoom`**, not
+`transform`: in Ultralight, text inside a second `scale` comes out small and spread. The block and Art sounds are disc assets of
+the host project (`/Game/Legaia/Battle/Party/Sounds/UI_*`, one per pitch step); without them the menu is only silent.
+The previous battle UI is kept in `src/backup_battle_v1` (its README says how to put it back; no C++ build needed).
 
 ## Render rules that must not be broken
 
@@ -163,7 +170,8 @@ next to the character) means replacing those two files, or driving the same `FJR
 ## Fonts
 
 Local, no CDN: `Content/UI/WebUI/fonts/` — **Cinzel** (general UI) and **MedievalSharp**
-(dialogue/popup), declared via `@font-face` in `00_global.css`. The Muscle Dome's own are in `98_muscledome.css`;
+(dialogue/popup), declared via `@font-face` in `00_global.css`. The battle's **Grenze** and **Fira Sans Extra
+Condensed** (fixed-weight files: Ultralight breaks the variable Grenze) are in `96_battle.css`, the Muscle Dome's own in `98_muscledome.css`;
 **Kaisei Tokumin** comes last in each of its font stacks, for the Japanese letters.
 `python Extras/download_fonts.py` verifies and downloads them (`--check` only verifies).
 
@@ -177,23 +185,28 @@ is the one part that talks back to the bridge.
 - `JRPGBattleHUD.intro({groups: [{name, x}], line})` — the enemy names of the intro: one label per group (`'Killer Bee * 3'`),
   centred at `x` (a 0..1 fraction of the screen width, where the group stands; the JS maps it onto the 1920 canvas), labels that
   touch pushed apart evenly, kept 36 px from the edges; `line` is the formation line across the top (`''` = none).
+  Also per group: `el`, `lv` (the `_lvN` of the key), `capture`, `boss` (the cinema intro: black bars and a huge name).
+- `JRPGBattleHUD.introBars()` — only the black bars, sent when the camera sweep starts against a boss; `intro` adds the name after it.
 - `JRPGBattleHUD.introHide()` · `JRPGBattleHUD.reset()` · `JRPGBattleHUD.preview()` (browser test only).
-- The fight in progress (placeholder, `UJRPGBattleUISubsystem::HandleBattleEvent`): `numbers([{id, value, x, y, h}])` (every hit
+- The fight in progress (`UJRPGBattleUISubsystem::HandleBattleEvent`): `numbers([{id, value, x, y, h}])` (every hit
   number in the air, sent each logic frame while there is one; middle, top and height as 0..1 fractions of the screen; an id missing
-  from the list is removed; the digits are images made by `Extras/generate_battle_digits.py`) · `hp({slot, name, hp, maxhp, from})` (the hero under attack;
-  the bar drains from what is on screen, or from `from`) · `summary({hits, damage})` (the end of one combatant's action, bottom
-  right: `HIT` / `TOTAL`, or `DAMAGE` for one hit) · `art({name} | {banner: 'new' | 'hyper' | 'super' | 'miracle'} | null)` (the Art's name, or the
-  `... ARTS!!` banner sliding in; `null` removes it) · `combatHide()` · `previewCombat()` (browser test only).
+  from the list is cut in two and removed; the digits are drawn with the font `GrenzeNum`, Grenze 700 italic with the lining figures in place of the
+  old-style ones, because Ultralight ignores `lnum`; outline, shadow and the red to yellow gradient are painted once per digit on a canvas: `BattleKit.digits`) · `hp({slot, name, hp, maxhp, from})` (the hero under attack:
+  the card in the bottom right corner, from `from`; with `mp`, `maxmp`, `ap`, `maxap` and `gained`, the AP won in this action) ·
+  `foe({slot, name, lv, hp, maxhp, el, capture, boss})` (the enemy a hero is attacking; a boss gets the big
+  bar at the top instead of the plate) · `summary({hits, damage})` (the end of one combatant's action: the
+  `HIT` / `TOTAL` counter, which has been counting the new ids of `numbers`, stays at these values until `combatHide`) · `art({name} | {banner: 'new' | 'hyper' | 'super' | 'miracle'} | null)` (the Art's name, or the
+  `... ARTS!!` banner of `95_battle_banner.js`, with the host sound `UI_Art_Banner`; `null` starts its exit, and it leaves on its own) · `combatHide()` · `previewCombat()` (browser test only).
 - `JRPGBattleHUD.results({split, gold, sounds: {tick, levelUp}, cards: [{name, lvBefore, lvAfter, expBefore, gained,
   thresholds, hp, maxHpBefore, maxHpAfter, mp, maxMpBefore, maxMpAfter}]})` — the victory results screen, on the whole window
   (not the 1920 canvas; the card, Gold and Skip are drawn in canvas px scaled by `--scale-factor`): one column per card, in the
   arena's `VictoryColumnOrder` (Noa, Vahn, Gala); with `split` the columns match the engine's split-screen views and only the
-  dividers between them have a border (menu gold). HP / MP are the menu's bars and colours (`bar-track`, `bar-fill`,
-  `hp-*-text`). After a short wait (the camera cut), one card at a time: the gained EXP counts down while `Next` counts down and
+  dividers between them are drawn. After a short wait (the camera cut), one card at a time: the gained EXP counts down while `Next` counts down and
   `Total` counts up, with the counter tick (`sounds.tick`, an asset path; `bridge.playsfx` loads a name starting with `/` as a
-  path); crossing `thresholds[i]` (the total EXP of each level from the current one + 1; empty at the cap) shows **LEVEL UP!**
-  (`sounds.levelUp`) and `Next` restarts. Gold counts up at the bottom centre with the first card. A floating **Skip** button
-  (click, or confirm / cancel) jumps to the end.
+  path); crossing `thresholds[i]` (the total EXP of each level from the current one + 1; empty at the cap) shows **Level up! +N**
+  (`sounds.levelUp`) and `Next` restarts. Gold counts up at the bottom centre with the first card, next to
+  the fight's EXP (the sum of the cards, or `exp`). `exp` is the fight's EXP before the split; `expFrom`, per card, the total EXP
+  where the current level starts. **Skip** (click, or confirm / cancel) jumps to the end.
   `resultsHide()` · `resultsActive()` · `resultsInput(action)` · `previewResults()` (browser test only).
   - For the input the C++ opens the battle state without the menu section, `UWebUISubsystem::OpenBattleUI(false)` →
     `JRPGBattle.open({hidden: true})`; `JRPGBattle.handleInput` hands confirm / cancel to `resultsInput` while the screen is up.

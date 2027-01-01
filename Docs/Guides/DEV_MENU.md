@@ -21,20 +21,30 @@ game when it closes.
 > `OpenDevMenu` only opens from the **HudOnly** state. If a menu, shop or save screen is
 > already open it ignores the call and logs a warning — close that screen first.
 
-**Esc** closes. **← →** switch tabs from the keyboard (the dev menu is mouse-first, but the
-basics work on a controller).
+**Esc** closes. **← →** switch tabs from the keyboard, unless a field is in use (the dev menu is
+mouse-first, but the basics work on a controller).
 
 ---
 
 ## Tabs
 
+The look is the battle UI's, simpler: blue is the normal state, a warm colour is what is chosen.
+Each **hero card is a tab**; the other tabs come after them.
+
 | Tab | What you can do |
 |---|---|
-| **State** | Snapshot of what is loaded: gold, playtime, map, difficulty with its active multipliers and battle rules (USA / Japan), which DataTables were imported, and `bIsInField` |
-| **Progression** | Change difficulty; see a character's 8 stats at a level; query one stat with the next level's gain; compare XP across the roster |
-| **Items & Gold** | Add/remove gold; add and remove items by row name |
-| **World & Save** | Toggle `bIsInField` (this is what unlocks the SAVE tab); toggle event flags; save and load slots |
-| **Screens** | Open the pause menu, save, load, options, main menu, shop and the item popup |
+| **A hero** (Vahn, Noa, Gala, Terra) | Everything about that one: the 7 equipment slots and the Ra-Seru level, level, the base value of each stat (with the equipped value next to it), Arts, HP. A hero outside the party has one button: put them in |
+| **Grupo** | Who is in the party, who fights, who left the story; slots, heal, XP, all Arts |
+| **Luta** | Pick up to 5 enemies from the list, their level, who starts, the transition, AP always at 100; end the fight going on |
+| **Itens** | Gold; add and remove any item |
+| **Regras** | Difficulty, level cap, stat caps; look up the growth of a hero |
+| **Mundo** | Open any screen or shop; `bIsInField` (this is what unlocks the SAVE tab), event flags, save slots, the DataTables found |
+
+**Equipping** works without owning the item: it is created on the spot, and what comes off goes to the
+inventory. *Ver na luta* starts a fight against one level 1 Gimard, to see the pieces on the model. An
+item with no mesh for that hero in `DT_EquipVisuals` is marked *sem modelo na luta*.
+
+The last answer stays at the bottom; **Console** opens the whole log and the command line.
 
 Opening a game screen **closes the dev menu** — those screens require the `HudOnly` state.
 
@@ -62,7 +72,7 @@ folder and the subsystem picked up an older one somewhere else.
 
 ## Command line
 
-At the bottom there is a field for typing commands directly, with history on ↑. Every button
+The console has a field for typing commands directly, with history on ↑. Every button
 on the screen just assembles one of these lines — there is nothing a button does that the
 line cannot.
 
@@ -86,6 +96,8 @@ line cannot.
 | `party.stat <key> <stat> [value]` | `party.stat Vahn ATK 400`. HP and MP write the **maximum** |
 | `party.raseru <key> [level]` | `party.raseru Vahn 3` — reads or sets the Ra-Seru level (0 = without it, 1..10; above the hero's original top the last tier repeats); the next fight uses it (arm piece, tier ATK, the button's swing and name, Hyper / Miracle) |
 | `party.unrecruit <key>` | Deletes the roster record |
+| `equip.set <key> <item> [slot]` | `equip.set Vahn astral_sword` — equips, creating the item if it is not in the inventory. Slots: 0 weapon, 1 body, 2 head, 3 feet, 4..6 accessories |
+| `equip.off <key> <slot>` / `equip.clear <key>` | Takes one piece / everything off |
 
 Parsing is space-separated, so arguments cannot contain spaces — the screen's fields
 substitute `_` automatically. Item and shop row names are visible in LegaiaStudio.
@@ -128,10 +140,13 @@ touches neither `WebUIBridge` nor JSC:
 1. In `WebUISubsystem.cpp`, inside `RunDevCommand`: one more
    `else if (Verb == TEXT("my.command"))`, filling `Out` with whatever you want to see.
 2. A new button in `src/sections/90_devmenu.html` with `data-cmd="my.command"` (fixed) or
-   `data-tpl="my.command {level}"` (reading a field from the screen).
+   `data-tpl="my.command {hero} {level}"`: `{hero}` is the hero of the open tab, any other name reads
+   the field with the id `dev-<name>`. The other attributes are at the top of that file.
 3. `python Extras/build_webui.py`.
 
-The fields `data-tpl` understands are in the `FIELDS` map in `src/js/90_devmenu.js`.
+The C++ answers with `JRPGDev.result(text)` and, with the menu open, `JRPGDev.state({...})`
+(`BuildDevStateJS`): the buttons with `data-is="field:value"` light up from it. What exists in the tables
+goes once, on opening, in `JRPGDev.catalog({...})` (`BuildDevCatalogJS`).
 
 ---
 

@@ -59,7 +59,8 @@ JRPGFramework/
 │   │   │   ├── JRPGVFXRecipe.h ✅               ← UJRPGVFXRecipe: one effect = a timeline of layers
 │   │   │   ├── JRPGVFXSubsystem.h ✅            ← plays recipes: spawns, anchors, animates and pools the
 │   │   │   │                                       layers; JRPG.VFX.Play / JRPG.VFX.StopAll
-│   │   │   └── JRPGAnimNotify_VFX.h 🟡          ← fires a recipe from a clip frame
+│   │   │   ├── JRPGAnimNotify_VFX.h 🟡          ← fires a recipe from a clip frame
+│   │   │   └── JRPGAnimNotify_BlockShield.h 🟡  ← opens the block shield from the block clip
 │   │   │
 │   │   ├── Field/ ✅                            ← THE CHARACTER WALKING THE MAP (no battle)
 │   │   │   ├── JRPGFieldCharacter.h ✅          ← top-down camera with a stack of camera zones,
@@ -190,7 +191,8 @@ JRPGFramework/
 │   │       │                                       hit frames, power bytes, AGL cost, rate)
 │   │       ├── HeroBattleData.h ✅              ← FJRPGRaSeruTierData (DT_RaSeruTiers), FJRPGWeaponCostData
 │   │       │                                       (DT_WeaponCosts), FJRPGHeroSwingData (DT_HeroSwings),
-│   │       │                                       FJRPGHeroReactionData (DT_HeroReactions), FJRPGArtCameraTrackData
+│   │       │                                       FJRPGHeroReactionData (DT_HeroReactions), FJRPGHeroClipTrackData
+│   │       │                                       (DT_HeroClipTracks), FJRPGArtCameraTrackData
 │   │       │                                       (DT_ArtCamera), FJRPGBattleVoiceBankData (DT_BattleVoices),
 │   │       │                                       FJRPGArtVoiceData (DT_ArtVoices)
 │   │       ├── JRPGBattleArena.h ✅             ← where on the map a fight is assembled, and who
@@ -243,7 +245,7 @@ JRPGFramework/
 │       ├── Inventory/ ✅   (InventorySubsystem.cpp ✅)
 │       ├── World/ ✅       (WorldStateSubsystem.cpp ✅, JRPGMistVolume.cpp ✅, JRPGMistBlocker.cpp ✅,
 │       │                    JRPGMistDisturberComponent.cpp ✅, JRPGMistSubsystem.cpp ✅)
-│       ├── VFX/ ✅         (JRPGVFXRecipe.cpp ✅, JRPGVFXSubsystem.cpp ✅, JRPGAnimNotify_VFX.cpp 🟡)
+│       ├── VFX/ ✅         (JRPGVFXRecipe.cpp ✅, JRPGVFXSubsystem.cpp ✅, JRPGAnimNotify_VFX.cpp 🟡, JRPGAnimNotify_BlockShield.cpp 🟡)
 │       ├── Field/ ✅       (JRPGFieldCharacter.cpp ✅, JRPGFieldPlayerController.cpp ✅,
 │       │                    JRPGFieldPartyComponent.cpp ✅, JRPGPartyFollowerController.cpp ✅,
 │       │                    JRPGFieldMapSettings.cpp ✅, JRPGFieldTypes.cpp ✅,
@@ -293,7 +295,7 @@ JRPGFramework/
 │   │   │   │   │                                   05_shell, 10_menu, 20_popup, 30_dialogue,
 │   │   │   │   │                                   40_options, 50_saveload, 60_shop, 70_mainmenu,
 │   │   │   │   │                                   80_party, 85_items, 90_devmenu,
-│   │   │   │   │                                   95_battle_dpad (the d-pad, replaceable), 96_battle
+│   │   │   │   │                                   96_battle, 97_battle_hud (backup_battle_v1/ = the old one)
 │   │   │   │   ├── sections/ ✅                 ← 10_menu, 20_popup, 30_dialogue, 40_options,
 │   │   │   │   │                                   50_saveload, 60_shop, 70_mainmenu, 80_party,
 │   │   │   │   │                                   85_items, 90_devmenu, 95_battle
@@ -301,8 +303,8 @@ JRPGFramework/
 │   │   │   │                                       05_ui_state (state machine + InputMode),
 │   │   │   │                                       10_menu, 20_popup, 30_dialogue, 40_options,
 │   │   │   │                                       50_saveload, 60_shop, 70_mainmenu, 80_party,
-│   │   │   │                                       85_items, 90_devmenu, 95_battle_dpad (the d-pad
-│   │   │   │                                       widget), 96_battle (the battle command menu), 99_boot
+│   │   │   │                                       85_items, 90_devmenu, 95_battle_kit, 95_battle_arts,
+│   │   │   │                                       96_battle (the battle command menu), 97_battle_hud, 99_boot
 │   │   │   ├── fonts/ ✅                        ← local Cinzel + MedievalSharp (download_fonts.py)
 │   │   │   ├── images/ ✅                       ← 1.webp…15.webp (save slot art) +
 │   │   │   │                                       vahn/noa/gala.png (portraits)
@@ -351,6 +353,7 @@ JRPGFramework/
     │                                               equipment pieces (one per section and item, same
     │                                               skeleton). See Guides/PS1_ASSETS.md
     ├── generate_equip_visuals_csv.py ✅         ← those pieces → DT_EquipVisuals.csv
+    ├── generate_hero_clip_tracks_csv.py ✅      ← disc → DT_HeroClipTracks.csv (eyes, mouth and hand swap per clip)
     ├── ps1_party_sounds.py ✅                   ← the party's battle clips: real names (the Art, the win
     │                                               pose…), the game's speed (RateScale) and the sounds
     │                                               and voices each one plays. See Guides/PS1_ASSETS.md

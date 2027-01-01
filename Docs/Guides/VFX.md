@@ -14,6 +14,7 @@ effect fires (see [What comes from the original](#what-comes-from-the-original))
 | `FJRPGVFXLayer` and friends | `Public/VFX/JRPGVFXTypes.h` | The layer, its animated tracks, the firing context, the `DT_VFX` row |
 | `UJRPGVFXSubsystem` | `Public/VFX/JRPGVFXSubsystem.h` | Plays recipes: spawns, anchors, animates and pools the layers |
 | `UJRPGAnimNotify_VFX` | `Public/VFX/JRPGAnimNotify_VFX.h` | Fires a recipe from a frame of a clip |
+| `UJRPGAnimNotify_BlockShield` | `Public/VFX/JRPGAnimNotify_BlockShield.h` | Opens the block shield from the block clip (the fight counts the hits and breaks it) |
 | `JRPG.VFX.Tracks`, `JRPG.VFX.RecipeLength` | `Private/Tests/JRPGVFXTests.cpp` | Tests of the pure-data part (eases, tracks, keys, recipe length) |
 
 The plugin ships **no** effect assets. Recipes, materials, meshes and Niagara systems live in the project.
@@ -164,7 +165,7 @@ VFX->PlayEffectById(TEXT("TornadoFlame"), Context);   // by DT_VFX row
 | `StopEffect(Handle, bImmediate)` | Soft (fades over `FadeOutTime`) or at once |
 | `StopAllEffects(bImmediate)` | End of a fight, a scene change |
 | `IsEffectPlaying(Handle)` | |
-| `WarmUp(Seconds)` | Once, with the screen still: plays every recipe's systems, meshes and post-processes behind what the camera sees, and keeps the recipes loaded. The first use of an effect loads it and compiles its shaders, which costs a visible hitch. Every fight also loads all the `DT_VFX` recipes ahead (`UJRPGBattleSceneSubsystem::PreloadFight`). Set `r.CreateShadersOnLoad=1` in the game's `[SystemSettings]`: DX11 has no PSO precaching |
+| `WarmUp(Seconds)` | Once, with the screen still: plays every recipe's systems, meshes and post-processes behind what the camera sees, and keeps the recipes loaded. The first use of an effect loads it and compiles its shaders, which costs a visible hitch. Every fight also loads all the `DT_VFX` recipes ahead (`UJRPGBattleSceneSubsystem::PreloadFight`). Set `r.CreateShadersOnLoad=1` in the game's `[SystemSettings]`: DX11 has no PSO precaching. In the editor also set `fx.Niagara.OnDemandCompileEnabled=0` there: by default a Niagara system is only compiled when it first plays, and a heavy one (Tornado Flame, 0.9 s) shows up after the hit |
 
 `DT_VFX` follows the other tables: `/Game/Data/DT_VFX`, falling back to the plugin's `Data/` folder.
 
@@ -209,23 +210,29 @@ The first effects wired into the fight. When a hero's Spirit step starts, `AJRPG
 `DT_VFX` row `Spirit_<Key>` (`Spirit_Vahn`, `Spirit_Noa`, `Spirit_Gala`) on itself, and stops it softly when
 the action ends (or at once if the pawn leaves the world). A hero with no row only logs the warning.
 
-The three rows play the VFX Lab port ([From the VFX Lab](#from-the-vfx-lab-the-spirit-charge)), one
-recipe per hero with the palette in colour tracks:
+Each row plays its hero's recipe in `/Game/Legaia/VFX/Spirit/` (host project), a Niagara system and a light:
 
-| Row | Recipe | Lab palette |
-|---|---|---|
-| `Spirit_Vahn` | `VFX_SpiritCharge_Vahn` | "Furia vermelha" |
-| `Spirit_Noa` | `VFX_SpiritCharge_Noa` | "Vento verde" |
-| `Spirit_Gala` | `VFX_SpiritCharge_Gala` | "Chakra azul" |
+| Row | System | Look | Burst |
+|---|---|---|---|
+| `Spirit_Vahn` | `NS_Spirit_Vahn` | red and orange energy, a few weak flames and embers | 0.86 s, the fist reaches the top |
+| `Spirit_Noa` | `NS_Spirit_Noa` | green wind: wide gusts around the body and real leaf meshes | 0.38 s, the arms open |
+| `Spirit_Gala` | `NS_Spirit_Gala` | blue energy with lightning around the body and on the floor | 0.16 s, the pose settles |
 
-All in `/Game/Legaia/VFX/SpiritCharge/`, looping, `FadeOutTime` 1 s. The aura lasts as long as the hero's
-`Spirit` clip, which is short for Gala (1.8 s at rate 2 ≈ 0.9 s, against ≈ 1.6 s for Vahn and ≈ 1.9 s for
-Noa), so `VFX_SpiritCharge_Gala` has `MinPlayTime` 1.8: the action still ends on the original's frame, only
-the aura stays. The context colour is left white, so each recipe's colour tracks decide the palette.
+The energy gathers, bursts with the pose (`User.Estouro`, seconds) and holds until the recipe is stopped: the systems have no
+end of their own, their particles are short and finish during `FadeOutTime`. Every emitter is GPU with fixed bounds. The colours
+are the user parameters `ColorCore` / `ColorMain` / `ColorEdge` (`Raio*` for the lightning, `Folha*` for the leaves). Common parts:
 
-The first version of these auras (`VFX_Spirit_<Key>`, duplicates of systems from two free packs in
-`/Game/_ThidParty/`) was deleted when the Lab port replaced it. What was learned from those packs, for the
-next effects:
+- **Veils and skirts** (`SM_Spirit_Veu_*`, `SM_Spirit_Saia_*`, `M_Spirit_Veu`): cloth-like meshes, wide at the floor, closed at
+  the waist and open like a fan. The volume is a fake light on the mesh normal: each fold has a lit and a dark side.
+- **Gusts** (`SM_Spirit_Vento_*`, `M_Spirit_Vento`): the same light, with the pattern running along the gust.
+- **Lightning** (`M_Spirit_Raio`): camera-facing and floor sprites that keep changing frame, with the lightning textures of two free
+  packs in `/Game/_ThidParty/`.
+
+The aura lasts as long as the hero's `Spirit` clip (≈ 1.6 s for Vahn, ≈ 1.9 s for Noa, ≈ 0.9 s for Gala at rate 2); Gala's
+recipe has `MinPlayTime` 1. Cost on a GTX 1660 Super: about 0.5 to 0.7 ms each. Built by `.claude/unreal-mcp/spirit/`.
+
+The first auras were duplicates of systems from the same packs, the second ones the VFX Lab port described below; both were
+deleted when they were replaced. What was learned from the packs, for the next effects:
 
 - **Saturated HDR colours with the opposite channels at zero** (fire `(100, 15, 0)`). This keeps the
   colour alive over a bright background; a low colour mixed toward white goes pastel.
@@ -246,7 +253,9 @@ source of truth; the Unreal assets are a port. `python -m vfxlab export` writes 
 code; `vfxlab.scenes.export_scene` writes the cone OBJs and a `LEIAME.md` with every number below
 (meshes, World Position Offset formula, each emitter's motion, the entrance tracks).
 
-The port of the `Spirit` scene lives in `/Game/Legaia/VFX/SpiritCharge/`:
+The port of the `Spirit` scene was in `/Game/Legaia/VFX/SpiritCharge/`. **Its recipes, `NS_SpiritCharge`, the cones,
+`M_SpiritAura` and `M_SpiritStar` were deleted** when the new Spirits replaced it; the folder keeps only what the Art
+aura and the new Spirits still use (`M_SpiritOrb`, `M_SpiritSpark`, `M_SpiritWisp`, `T_SpiritNoise`). The text stays as the reference of how a Lab port is made:
 
 | Lab layer | Unreal | Notes |
 |---|---|---|
@@ -267,7 +276,7 @@ starting when it ends, looping, `Reveal` held at 1 (a pooled mesh can come back 
 interrupted entrance left). The entrance layer comes first in the list, so on the swap tick it is released
 and the loop layer starts on the same frame; the materials read global time, so the image does not jump.
 Ground 0.8 s, skirt 0.6 s, cone 1.0 s, outer cone 0.1 s late and 1.1 s long. Try a recipe in PIE with
-`JRPG.VFX.Play /Game/Legaia/VFX/SpiritCharge/VFX_SpiritCharge`.
+`JRPG.VFX.Play <recipe path>`.
 
 **Materials.** Unlit; Additive except the dust. The Custom node holds the exported code inline (no include,
 no rebuild), `Output Type` Float 4: RGB → Emissive, A → Opacity (UE's Additive adds `Emissive × Opacity`,
@@ -351,8 +360,15 @@ dynamic input `ReturnCameraPosition`, written to `Emitter.CamPos` in Emitter Upd
 direction hit point → camera, so it does not work in split screen (the dynamic input says so). `rotate: even`
 is `(UniqueID mod N + 0.5 ± 0.3) / N × 360` on `Particles.SpriteRotation`.
 
-**In the fight.** `AJRPGBattlePawn` plays the impact on the target of every hit of its action that connects
-(`Damage`). A `Block` or a `Miss` plays none, the same rule as the impact sound. Which one:
+**The effect used now.** Both recipes play `NS_Hit` (host project, `/Game/Legaia/VFX/Hit`): the original's own burst, 17 thin
+rays with the disc's shapes (`SM_Hit_Raios`, static mesh) and timing (they grow for 12 frames of 1/60 s and are gone at 22), a small
+flash and a few sparks, all hidden by depth. The cut is the same system with the user parameter `Corte` at 1 (a scalar track of
+`VFX_HitSlash`), which adds the blade line. `NS_HitPunch`, `NS_HitSlash`,
+`M_HitLine` and `M_HitCut` above were the previous version and are deleted.
+
+**In the fight.** `AJRPGBattlePawn` plays the impact on the target of every common hit of its action that connects
+(`Damage`). A hit of an Art (`EJRPGHitSource::Art`) only shakes the camera: the Art has its own effect. A `Block` or a `Miss` plays
+none, the same rule as the impact sound. Which one:
 
 - The default is the pawn's `HitVFXId`, `HitPunch`.
 - A hit whose impact sound has its own `DT_VFX` row plays that row instead. The row is named
@@ -387,40 +403,44 @@ flame aura stays until `StopEffect`. Ground 0 → 4.8 s, dome and `NS_AbsorbPull
 from 3.8 s, the aura layer for the whole effect; the Lab's `animate.keys` are the tracks' `Keys`, with the
 same times. A `Light` layer on the chest stands in for the rim light the Lab puts on its dummy.
 
-**In the fight: the Art aura.** One aura per action, and it builds up. `AJRPGBattlePawn::StartArtAuraVFX`
-runs when a starter step begins; four `DT_VFX` rows per hero (`<Key>` = Vahn, Noa, Gala), all in
-`/Game/Legaia/VFX/Absorb/`:
+**In the fight: the after image (`AJRPGAfterImage`).** From the first step after an `ArtStarter` or a `SpecialStarter`
+until the end of the action, a frozen copy of the body is left in the world every `Interval` (0.075 s) and fades in
+`Lifetime` (0.4 s). A body that stands still (no bone moved `MinMove`, 8 cm) leaves none. Copies are not left during a starter, nor in the swings before the first one; after a `SpecialStarter`
+they are stronger and last longer (`SpecialAfterImageStrength`). `AfterImageMaterials` on the pawn gives the material per
+hero (a hero that is not there has none). The look is all in `M_AfterImage` (Vahn; `MI_AfterImage_Noa` / `_Gala` only change
+the colours) in `/Game/Legaia/VFX/AfterImage/`: the copies write Custom Depth, which it reads to draw only the front of each copy and the
+outline, and it pushes them away from the camera so the real body stays in front. `ArtTrail_<Key>` in `DT_VFX`
+adds the particles (`NS_AfterImage_<Key>`: streaks, embers, small flames), born on the body mesh and only visible where it
+moves fast; `User.Forca` carries the strength. Scripts: `.claude/unreal-mcp/afterimage/`.
+
+**The SpecialStarter: absorb, flash and Art aura.** `AJRPGBattlePawn::StartArtAuraVFX` runs when a `SpecialStarter` step
+begins; the common `ArtStarter` has none of this. `DT_VFX` rows per hero (`<Key>` = Vahn, Noa, Gala):
 
 | Row | Recipe | What it plays |
 |---|---|---|
-| `ArtAura_<Key>` | `VFX_ArtAura_<Key>` | The aura, looping: the `M_AnimeAura` layer and `NS_ArtAuraLoop` (sparks and loose tongues, `SparkRate` 0/1). Its size, flash and flames come from the pawn (`SetEffectFloat` / `PulseEffectFloat`) |
-| `ArtAbsorb_<Key>` | `VFX_ArtAbsorb_<Key>` | One `SpecialStarter`: ground, dome, `NS_AbsorbPull` and the chest light. `CueTime` 3.8 |
+| `ArtAbsorb_<Key>` | `VFX_Absorb_<Key>` | The absorb (`NS_Absorb_<Key>`), stretched by `CueTime` to the flash |
 | `ArtFlash_<Key>` | `VFX_ArtFlash_<Key>` | The flash: `NS_ArtAuraBurst` and a light pulse |
-| `ArtDissipate_<Key>` | `VFX_ArtDissipate_<Key>` | The end: `NS_ArtAuraDissipate`, particles thrown off the body |
+| `ArtAura_<Key>` | `/Game/Legaia/VFX/Aura/VFX_Aura_<Key>` | The aura, looping until the end of the action. A hero without the row has no aura |
 
-- **Levels.** `ArtAuraSizes` / `ArtAuraHeights` on the pawn: level 0 = `ArtStarter` (0.015 / 3), level 1 = the first
-  flash (0.043 / 3), level 2 = the second flash on (0.055 / 3.4). An `ArtStarter` opens the aura at level 0, or
-  leaves it alone. A `SpecialStarter` plays the absorb with whatever aura is lit (with none, it opens one with only
-  the rim line charging, `Charge` 0 → 1), and at the flash the aura goes one level up (`Size` / `Height` blend in
-  0.15 s, `Flash` pulse, `Flames` 1.3 → 1, `SparkRate` 1).
+- **The aura** (`NS_Aura_<Key>`, all GPU; Noa and Gala are copies of Vahn's with their colours, made by `heroi.py`) is smoke and flame in 3D, close to the body: soft puffs (`Fumaca`), small hot wisps
+  (`Fiapos`), a few tongues (`Chamas`) and embers (`Brasas`). Each particle is born on a point of the skin (`User.Corpo`),
+  goes with that point while it is young and lags behind as it ages, in a wind shared by its neighbours, so they form tongues.
+  `M_Aura_Fumaca` gives the puffs volume (false light from below) and fades them right in front of the body.
+- **`User.Forca`** is how much comes out, set by the pawn: 0 → 0.3 until the flash, a pulse of 1.9 at the flash, then 1, and
+  0 at the end of the action (what is already out rises and fades by itself). A second `SpecialStarter` keeps the lit aura.
+- **The mesh needs `bSupportUniformlyDistributedSampling`** (LOD 0 of `SK_<Hero>_Battle`, on for the three): without it the points
+  are drawn per triangle and the face gives out nearly all the smoke. Scripts: `.claude/unreal-mcp/aura/` (`area.py` turns it on).
 - **The flash frame** comes from the **Art Aura Flash** notify (`UJRPGAnimNotify_AuraFlash`) on the hero's
   `AS_<Hero>_Battle_SpecialStarter` clip: Vahn frame 18, Noa 12, Gala 12. It is read like the hit notifies: clip
   seconds, plus the `Loop Window` turns when the flash is after it, over the step's play speed. Without the notify the
   flash comes at the end of the step. The absorb is stretched to it: `TimeScale = CueTime / seconds to the flash`
   (clamped to 0.25 – 8).
-- **The end** (`FinishAction`): a `Flash` pulse, `Dissolve` 0 → 1 (delay 0.1 s, 0.4 s), `ArtDissipate_<Key>`, and a
-  soft stop with the recipe's `FadeOutTime` 0.7.
 - **Sounds** (on the pawn, soft references, empty = none): `ArtAbsorbSound` plays when a `SpecialStarter` starts the
-  absorb, and `ArtFlashSound` plays at its flash. The end blink is silent. The defaults are `SW_Battle_StarterAbsorb` /
+  absorb, and `ArtFlashSound` plays at its flash. The defaults are `SW_Battle_StarterAbsorb` /
   `SW_Battle_StarterFlash` in `/Game/Legaia/Battle/Sounds/Common/`.
 - **Following the body.** Every spatial layer has `bFollowBody`: the battle pawn only moves at the end of each clip,
   the body moves inside it. `NS_AbsorbPull` scales its target height by `BodyHeightScale`, so the energy goes down
   with the hero's crouch.
-- **`M_AnimeAura` `Cover`** (0.6): the background is darkened under the aura before its colour is added
-  (`Scene × (1 − Cover × A) + RGB × A`). Pure additive (0, the Lab's look) washes out on a bright floor.
-- Colours: constant `ColorCore` / `ColorMain` / `ColorEdge` tracks with the hero's Spirit palette. The Lab scene for
-  the whole cycle is `scenes/ArtAura.json`.
-- Built by `.claude/unreal-mcp/vfxport/art.py`.
 
 **Ribbons.** The Niagara Ribbon renderer does not run on GPU emitters, so the three ribbon emitters are CPU.
 A ribbon is 16 particles in a row (`RibbonID = UniqueID / 16`, an `int32`: the renderer's `RibbonIdBinding`
@@ -435,7 +455,7 @@ the other way × 0.6), height toward the target plus an arc `× sin(π e)`. The 
 arrives before the flash) is a spawn window plus a lifetime clamp `min(life, until − Emitter.Age)`: the last
 particles are faster instead of missing. These emitters use `Loop Duration` 1000 so `Emitter.Age` never wraps.
 
-**The aura.** `M_AnimeAura` is a Post Process material at **Scene Color Before Bloom**: Emissive =
+**The Absorb's aura.** `M_AnimeAura` is a Post Process material at **Scene Color Before Bloom**: Emissive =
 `PostProcessInput0` + the Custom node's RGB × A × `JRPGVFXFade`. `UV` = Screen Position (ViewportUV),
 `TexelSize` = the `InvSize` of a SceneTexture **CustomDepth** node; a SceneTexture **SceneDepth** node is wired
 to an unused extra input (`SceneDepthRef`) only so the compiler declares that texture for the
@@ -448,57 +468,76 @@ More traps found here:
 - A Simulate session is already ~2 s old when `StartPIE` returns: an effect shorter than that has ended before
   the first capture. Delay the bursts for a test, or capture a sequence.
 - `SetEmitterData` with `{"Name": ...}` renames an emitter; `CreateNiagaraSystem` with an existing system as
-  template copies it whole. Copying `NS_SpiritCharge` and rewriting its emitters is faster than building from
+  template copies it whole. Copying a finished system and rewriting its emitters is faster than building from
   the stock templates.
 
-### From the VFX Lab: the TornadoFlame
+### The TornadoFlame
 
-Lab scene `TornadoFlame` (a fire tornado built from the Spirit) → `/Game/Legaia/VFX/TornadoFlame/`. `DT_VFX` rows
-`TornadoFlame` (the Lab's 6.5 s) and `TornadoFlameArt` (the fast cut the Art plays). Built by
-`.claude/unreal-mcp/vfxport/tornado.py` (`--variant Art` for the fast cut).
+Folder `/Game/Legaia/VFX/TornadoFlame/` (host project), `DT_VFX` row `TornadoFlameArt`. The first version, a port of the Lab scene
+`TornadoFlame` with its 6.5 s row `TornadoFlame`, was deleted when this one replaced it.
 
 **In the fight.** Vahn's Tornado Flame Hyper and the end of Vahn's Craze play `TornadoFlameArt` on the **enemy**: a
 **Battle VFX** notify (track `VFX`, `EffectId` `TornadoFlameArt`, `bOnActionTarget`) on
 `AS_Vahn_Battle_TornadoFlameHyper` and `AS_Vahn_Battle_TornadoFlameMiracle`, at 0.067 s, the first hit (beat 2 of
-`DT_ArtHits`, rate 2). Both clips run ~2.7 s after the `SpecialStarter` (40 frames at scale 2), so the fast cut maps
-the Lab's time piecewise: the rise 0–1.4 s → 0–0.5 s, the full tornado 1.4–3.9 s → 0.5–1.5 s, the dissipation
-3.9–6.5 s → 1.5–2.8 s. Keys, emitter delays and stops, the cone `Open` the particles follow and the `Dissipar` start
-(1.625 s) are remapped; lifetimes and speeds stay. Its systems are `NS_TornadoFlameArt` and `NS_TornadoDissipateArt`.
+`DT_ArtHits`, rate 2). Both clips run ~2.7 s after the `SpecialStarter` (40 frames at scale 2).
+
+**`NS_TornadoFlameHyper`, the tornado the Art plays.** `VFX_TornadoFlameArt` has a single Niagara layer (2.8 s): it rises,
+burns, tears apart and dies by itself. User parameters: `Duracao`, `Subida`, `Sumir`, `Luz`, `ColorCore`, `ColorMain`,
+`ColorEdge`. The flames are camera-facing sprites on three helix arms, so no angle breaks, and one third of them fill the
+funnel, in the same emitter so that one depth sort hides the flames behind. The volume comes from `M_TornadoFlame_Chama`:
+each pixel reads the flame texture (`T_TornadoFlame_Chama`) in the tornado's own space (angle, height, radius), so
+neighbours join into one fire. Embers use `M_TornadoFlame_Brasa`. Cost on a GTX 1660 Super: about 1 ms, 2.4 ms with the
+camera at 2.5 m. Built by `.claude/unreal-mcp/tornado/`.
 The notifies were added by editor Python (`vfxport/tornado_notify.py`); a re-import of those clips drops them.
 
-| Lab layer | Unreal | Notes |
-|---|---|---|
-| `Chao` (`SpiritGround`, plane) | `MI_TornadoFlame_Chao` (of `M_SpiritGround`) on the engine Plane, scale 5 | `Rings` 0, `RingGlow` 0 |
-| `ChaoSaia`, `Aura`, `AuraVolume`, `Miolo`, `BaseFora` (`TornadoFlameAura`, cones) | `MI_TornadoFlame_<Layer>` of `M_TornadoFlameAura` on `SM_TornadoFlame_<Layer>` | Lab OBJs, Z up, base at z = 0 |
-| 10 particle layers from 0 s | `NS_TornadoFlame` (a copy of `NS_SpiritCharge` without `Estrelas`) | GPU, same emitter names |
-| `DissiparFiapos`, `DissiparFaiscas`, `DissiparBolinhas`, `DissiparPoeira` | `NS_TornadoDissipate`, a second layer starting at 4.15 s | The MCP cannot add a copy of an emitter, so the four extra layers live in their own system |
+### The Hyper Arts
 
-**Recipe.** `VFX_TornadoFlame`, not looping, `Duration` 6.5 (the Lab scene's length), `FadeOutTime` 0.5. Every layer
-starts at 0 except `Dissipar`. The Lab's `animate.keys` are the tracks' `Keys` (`Reveal`, `Dissolve`, `Open`, `ScaleY`,
-the ground's `Intensity`), with the Lab's ease per track (`out` = `EaseOut`, no ease = `EaseInOut`). The palette is the
-Lab's "Fogo" preset: defaults of `M_TornadoFlameAura`, the `MI_TornadoFlame_Chao` colours, and the `User.Color*` of both
-systems; the Niagara layers also carry constant colour tracks. A `Light` layer at 110 cm (`ColorMain`, keys from the
-Lab's `rimLevel`) stands in for the rim light on the Lab's dummy.
+Folder `/Game/Legaia/VFX/Hyper/` (host project), one look per hero: Vahn fire (the Tornado Flame's materials), Noa wind, Gala
+lightning. Everything is GPU with fixed bounds, except the lights. A **Battle VFX** notify (track `VFX`) on the Art's clip plays each `DT_VFX` row; `_Hand`
+rows follow a bone of the hero, the others run with `bOnActionTarget`, and their layers sit on the enemy or at the hero's contact point.
 
-**`M_TornadoFlameAura`.** Unlit, Additive, Two Sided; the Custom node is the exported `TornadoFlameAura` code (the
-Spirit aura turned around the axis: `Spin`, `Twist`, and `Dissolve`, which tears the energy and lifts it off the floor).
-Noise is `T_SpiritNoise` (the Lab generates the same texture for both). The World Position Offset Custom node is
-`M_SpiritAura`'s plus the Lab's animated cone shape, in the `VS_MESH` order: `ScaleY` stretches the height from the
-base, `Open` widens the cone (`XY × (1 + Open × (0.35 + h))`, the top most), then the bumps and waves, `Sway`, and
-`Bend` (metres) snakes the body: `XY += Bend × h × (sin(3h − 1.6t), sin(2.4h − 1.2t + 1.7))`. The cone meshes have
-bounds extensions for the open top (radius × 2 + sway + bend).
+| Art (clip) | Rows at clip seconds | What it shows |
+| --- | --- | --- |
+| Fire Blow (`FireBlow`) | `HyperFireBlow_Hand` 0.75, `HyperFireBlow_Hit` 0.97 | The hand catches fire on the way down, the punch bursts, a crown of fire on the floor, the enemy burns |
+| Burning Flare (`BurningFlare`) | `HyperBurningFlare_Hand` 0.01, `HyperBurningFlare_Hit` 0.675 | The hand comes from behind on fire, is held on the enemy and bursts |
+| Frost Breath (`FrostBreath`) | `HyperFrostBreath_Hand` 0.05, `HyperFrostBreath_Hit` 0.53 | Icy wind, no ice: a blast from the hand, then a freezing tornado that grows with each hit and bursts on the last one |
+| Vulture Blade (`VultureBlade`) | `HyperVultureBlade` 0.20 | Claws of wind on the two slashes; on the second a vulture's wings open behind Noa and go through the enemy |
+| Hurricane Kick (`HurricaneKick2`, `HurricaneKick3`) | `HyperHurricaneKick_A` 0.05, `HyperHurricaneKick_B` 0.01 | A see-through tornado with a body (`SM_Hyper_Funil`) grows around the enemy with earth, stones, leaves and feathers; the last kick bursts it |
+| End of Noa's Ark, the Miracle (`JurassicBlow1`, `JurassicBlow2`) | `HyperNoasArk_A` 0.05, `HyperNoasArk_B` 0.01 | The same tornado, lasting until the last of the two slower kicks |
+| Thunder Punch (`ThunderPunchHyper`, and `ThunderPunchMiracle` at the end of Biron Rage) | `HyperThunderPunch_Hand` 0.01, `HyperThunderPunch_Hit` 0.19 | The punch discharges, then the bolt goes through the enemy and another falls from the sky |
+| Lightning Storm (`LightningStorm`) | `HyperLightningStorm_Hand` 0.05, `HyperLightningStorm_Hit` 0.10 | A cloud of energy, bolts around the enemy and a strong one per hit |
+| Explosive Fist (`ExplosiveFist`) | `HyperExplosiveFist_Hand` 0.01, `HyperExplosiveFist_Hit` 0.05 | Each punch discharges more, the last one explodes |
 
-**Particles that follow the cone.** The Lab's `follow: "Aura"` makes `cone` / `coneOut` particles use the radius
-of the `Aura` mesh **as animated now**: `(rb + (rt − rb) × h^flare) × (1 + Open(t) × (0.35 + h))`, plus the mesh's
-`Sway` / `Bend` shift at height `h`. `Open(t)` is the Aura's `open` keys written as a nested-ternary HLSL expression
-of `Engine.System.Age` (+ 4.15 in `NS_TornadoDissipate`), and the shift reads `Engine.Time`, the same clock as the
-material's `Time`, so the particles stay on the wall while it sways. The Lab's `swirl` turns the angle by
-`swirl × NormalizedAge` (`rise`, `cone`, `coneOut`) and adds the tangential speed to `Velocity`, so the stretched
-sparks lean along the spiral. A continuous layer's `stop` closes the spawn window
-(`Emitter.Age >= delay && Emitter.Age <= stop`).
+- Art clips play at half speed, so a layer's `StartTime` (real seconds) is twice the distance in clip seconds.
+- Burning Flare repeats 0.60 to 0.667 s (**Loop Window**): a notify inside that stretch would fire on every pass.
+- Effects on the enemy use `bScaleByAnchorSize`; their systems grow with the square root of it, so a small enemy does not get a tiny effect.
+- GPU cost at the fullest moment (GTX 1660 Super, 2030x854, camera 3.8 m from a boss): 0.8 ms (Thunder Punch) to 2.2 ms (the final burst of Hurricane Kick); Tornado Flame is 1.05 in the same measure.
 
-**`M_SpiritGround`** was behind the Lab: the effect gained `RingGlow` (the inner ring's brightness). It was added
-with default 1, so the Spirit charge looks the same.
+### The block shield
+
+`/Game/Legaia/VFX/Block/`: a cracked crystal (`SM_Block_Vahn` / `Noa` / `Gala` / `Monstro`, the original's four outlines) with one
+material, `M_Block_Escudo`, and one Niagara system, `NS_Block`. Recipes `VFX_Block_<who>` pick the outline (`Forma`) and the colours.
+As in the original, the colour only tells who defends.
+
+The notify's `Location` and `Rotation` are in mesh space, and the Legaia meshes face **-Y** (the pawn turns them by
+`MeshYawOffset`, 90): a shield in front of the body has a negative Y and a yaw of -90.
+
+**One shield per attack, not per hit.** The block clip has a **Block Shield** notify (track `VFX`) that says where the shield opens
+and how big it is (`Location` in mesh space, `Scale`). The clip plays again on every blocked hit, so the pawn keeps a single
+shield: `AJRPGBattlePawn::NoteBlock` (from the scene, on every `Block`) counts the hits into the user parameter `Golpes`, and each
+one adds sparks and cracks. It shatters (`Quebrar` = 1) on the last hit of the action (`BlockShieldBreakDelay` after it), when a hit
+gets through (`Damage`), or when the action ends. The last hit before a `SpecialStarter` counts as the last one
+(`FJRPGActionTimeline::FramesToSpecialStarter`) and breaks it sooner; while the starter plays, `DropBlockShield` removes the shield and
+its shards, so nothing covers the hero. Outside a fight (animation preview) the notify opens and breaks it by itself.
+
+- The recipes sit in `Location` and follow the mesh through `FJRPGVFXContext::AttachTo`; the 13.5 s recipe length only bounds the
+  effect, the system ends itself 1 s after breaking (`Maximo`, 12 s, is the safety).
+- **Eleven monsters dodge instead**: their block clip on the disc carries no shield code, so they get no notify and show no
+  shield. Frog, Gel Frog, King Frog; Hornet, Killer Bee, Queen Bee; Nighto (Lv1-3); Rogue; Jette.
+- Built by `.claude/unreal-mcp/defesa/`: `malha.py`, `material.py`, `niagara.py jogo`, `animacoes.py receitas` / `por`.
+  **Re-importing a block clip drops the notify**: run `animacoes.py por` again.
+- Niagara mesh renderers pass only 4 UV channels (a 5th reads as a copy of the 4th): the shard data lives in UV0-UV3.
+- Cost (GTX 1660 Super): 0.25-0.35 ms for one, under 0.5 ms for four.
 
 ---
 

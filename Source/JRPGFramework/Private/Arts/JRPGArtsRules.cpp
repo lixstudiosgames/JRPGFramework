@@ -712,8 +712,10 @@ FJRPGArtChain UJRPGArtsRules::BuildChain(const UDataTable* Arts, const FJRPGArts
 				Running -= Cost;
 				bEmitted = true;
 				Fired.Add(s);
-				// A Super aprendida no uso (Unlock = OnUse) entra na lista como uma Regular
-				if (UJRPGArtsRules::EffectiveUnlock(*S.Row) == EJRPGArtUnlock::OnUse)
+				// A Super aprendida no uso (Unlock = OnUse) entra na lista como uma Regular; a Miracle, no primeiro uso, é a do original
+				// (FUN_801EFBFC, 0x801EFD20: o id 0 é o único especial que se aprende sozinho)
+				const EJRPGArtUnlock Unlock = UJRPGArtsRules::EffectiveUnlock(*S.Row);
+				if (Unlock == EJRPGArtUnlock::OnUse || Unlock == EJRPGArtUnlock::RaSeru)
 				{
 					MarkNew(S.Key, &E);
 				}
@@ -871,6 +873,31 @@ FJRPGArtChain UJRPGArtsRules::BuildChain(const UDataTable* Arts, const FJRPGArts
 		Swing.APBefore = Swing.APAfter = Chain.APStart;
 	}
 	return Chain;
+}
+
+TArray<FName> UJRPGArtsRules::GetTypeableArts(const UDataTable* Arts, const FJRPGArtsContext& Context)
+{
+	// As mesmas travas da cadeia, sem o sorteio: qualquer chance de aprender no uso conta como "pode sair"
+	FJRPGArtsContext Sure = Context;
+	Sure.LearnOnUseChance = Context.LearnOnUseChance > 0 ? 100 : 0;
+	FRandomStream NoRng(1);
+	TMap<FName, bool> NoRolls;
+	const TArray<FArtsRowRef> Catalog = TokenArts(Arts, Context.Character);
+	TMap<FName, TArray<FName>> OwnCache;
+
+	TArray<FName> Out;
+	for (const FArtsRowRef& Ref : HeroRows(Arts, Context.Character))
+	{
+		if (Ref.Row->Kind == EJRPGArtKind::Part || Ref.Row->Command.IsEmpty())
+		{
+			continue;
+		}
+		if (IsTokenKind(Ref.Row->Kind) ? CanTokenMatch(Ref, Sure, NoRng, NoRolls) : IsSpecialUnlocked(Ref, Context, Catalog, OwnCache))
+		{
+			Out.Add(Ref.Key);
+		}
+	}
+	return Out;
 }
 
 TArray<FJRPGArtAvailability> UJRPGArtsRules::GetSpecialsAvailability(const UDataTable* Arts, const FJRPGArtsContext& Context,

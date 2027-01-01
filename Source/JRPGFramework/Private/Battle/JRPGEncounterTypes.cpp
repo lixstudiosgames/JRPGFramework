@@ -112,10 +112,6 @@ bool UJRPGEncounterLibrary::FindBossFight(const TArray<FJRPGEncounterCombatant>&
 		bAnyBoss |= GetEnemyData(Enemy.EnemyKey, Row) && Row.bIsBoss;
 		Keys.Add(Enemy.EnemyKey);
 	}
-	if (!bAnyBoss)
-	{
-		return false;
-	}
 	Keys.Sort(FNameLexicalLess());
 
 	const FJRPGBossData* Found = nullptr;
@@ -123,7 +119,8 @@ bool UJRPGEncounterLibrary::FindBossFight(const TArray<FJRPGEncounterCombatant>&
 	{
 		Bosses->ForeachRow<FJRPGBossData>(TEXT("FindBossFight"), [&](const FName&, const FJRPGBossData& Boss)
 		{
-			if (Found || Boss.Enemies.Num() != Keys.Num())
+			// As da Muscle Dome (Tournament) têm inimigos que também saem no sorteio do mapa: sem um chefe, só valem as da história
+			if (Found || Boss.Enemies.Num() != Keys.Num() || (!bAnyBoss && !Boss.Tournament.IsNone()))
 			{
 				return;
 			}
@@ -150,14 +147,14 @@ bool UJRPGEncounterLibrary::ResolveScriptedFight(const TArray<FJRPGEncounterComb
 		FJRPGEnemyData Row;
 		bAnyBoss |= GetEnemyData(Enemy.EnemyKey, Row) && Row.bIsBoss;
 	}
-	if (!bAnyBoss)
-	{
-		return false;
-	}
 	FJRPGBossData Boss;
 	if (FindBossFight(Enemies, Boss))
 	{
 		return Boss.bScriptedFight;
+	}
+	if (!bAnyBoss)
+	{
+		return false;
 	}
 	UE_LOG(LogTemp, Warning, TEXT("UJRPGEncounterLibrary: luta com chefe (%s) sem linha no DT_Bosses — luta roteirizada por padrão"),
 		*FString::JoinBy(Enemies, TEXT(", "), [](const FJRPGEncounterCombatant& Enemy) { return Enemy.EnemyKey.ToString(); }));

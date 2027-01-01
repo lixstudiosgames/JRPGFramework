@@ -203,9 +203,14 @@ namespace JRPGBattleUITests
 	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FJRPGBattleUIFlowTest, "JRPG.Battle.UI.Flow", JRPG_BATTLE_UI_TEST_FLAGS)
 	bool FJRPGBattleUIFlowTest::RunTest(const FString& Parameters)
 	{
+		FJRPGBattleMenuContext Ctx = MakeContext();
+		FJRPGBattleMenuArt Unlearned;
+		Unlearned.bKnown = false;
+		Unlearned.Buttons = { Ar, Hi };
+		Ctx.Heroes[0].ArtList.Add(Unlearned);
 		FJRPGBattleMenu Menu;
 		Menu.ResetFight();
-		Menu.BeginRound(MakeContext());
+		Menu.BeginRound(Ctx);
 		TestEqual(TEXT("abre na tela Start"), AsInt(Menu.GetScreen()), AsInt(EScreen::Start));
 		TestEqual(TEXT("os três heróis no buffer"), Menu.GetPlan().Num(), 3);
 
@@ -234,6 +239,7 @@ namespace JRPGBattleUITests
 		TestEqual(TEXT("a entrada de botões"), AsInt(Menu.GetScreen()), AsInt(EScreen::Attack));
 		TestTrue(TEXT("migalhas: Begin > Vahn > Attack"), Menu.BuildViewJS(TEXT("")).Contains(TEXT("crumbs:['Begin','Vahn','Attack']")));
 		TestFalse(TEXT("a lista de Arts aparece na janela de entrada"), Menu.BuildViewJS(TEXT("")).Contains(TEXT("artlist:null")));
+		TestTrue(TEXT("a Art por aprender vai marcada"), Menu.BuildViewJS(TEXT("")).Contains(TEXT("cost:false,known:false,dirs:['left','up']")));
 		Menu.Press(EKey::Left);    // Arms (destro)
 		Menu.Press(EKey::Up);      // High
 		TestTrue(TEXT("Arms, High"), Menu.GetButtons() == TArray<EJRPGArtButton>({ Ar, Hi }));
@@ -403,6 +409,30 @@ namespace JRPGBattleUITests
 		TestEqual(TEXT("o gauge inteiro"), Menu.GetGaugeLeft(), 100);
 		Menu.Press(EKey::Cancel);
 		TestEqual(TEXT("volta ao menu do herói"), AsInt(Menu.GetScreen()), AsInt(EScreen::Command));
+
+		// A cadeia da rodada normal e a da rodada depois do Spirit ficam guardadas em separado
+		auto PlayRound = [&Menu, &Ctx](bool bSpirit, const TArray<EKey>& Typed)
+		{
+			Ctx.Heroes[0].Gauge = bSpirit ? 232 : 160;
+			Ctx.Heroes[0].bSpiritGauge = bSpirit;
+			Menu.BeginRound(Ctx);
+			Menu.Press(EKey::Left);   // Begin
+			Menu.Press(EKey::Left);   // Attack
+			const TArray<EJRPGArtButton> Opened = Menu.GetButtons();
+			for (const EKey Key : Typed)
+			{
+				Menu.Press(Key);
+			}
+			Menu.Press(EKey::Confirm);
+			Menu.Press(EKey::Confirm);   // o alvo
+			return Opened;
+		};
+		const TArray<EJRPGArtButton> Normal = { Hi, Lo };
+		const TArray<EJRPGArtButton> Spirit = { Ar, Ar, Se, Hi, Lo };
+		PlayRound(false, { EKey::Up, EKey::Down });
+		TestTrue(TEXT("o primeiro Spirit abre com a normal"), PlayRound(true, { EKey::Left, EKey::Left, EKey::Right, EKey::Up, EKey::Down }) == Normal);
+		TestTrue(TEXT("a normal volta inteira depois do Spirit"), PlayRound(false, {}) == Normal);
+		TestTrue(TEXT("e a do Spirit volta no Spirit seguinte"), PlayRound(true, {}) == Spirit);
 		return true;
 	}
 
